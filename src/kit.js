@@ -32,7 +32,7 @@ export function texture(file, size = 1) {
 }
 
 // Per-face repeat in metres, even when the building envelope is instanced.
-function masonry(map, color) {
+export function masonry(map, color) {
   const mat = new T.MeshLambertMaterial({ map, color })
   mat.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader.replace(
@@ -49,37 +49,41 @@ function masonry(map, color) {
   }
   return mat
 }
-export function makeKit(scene, sky) {
+export function makeKit(scene, sky, shared = null) {
   const boxGeo = new T.BoxGeometry()
   const batches = new Map(),
     shapes = new Map(),
     labels = new Map()
   const colliders = []
-  const brick = masonry(texture('red_brick', 1.63), 0xffe4dc)
-  const stone = masonry(texture('concrete_wall_007', 4.1), new T.Color(1.68, 1.8, 1.94))
+  const brick = shared?.brick ?? masonry(texture('red_brick', 1.63), 0xffe4dc)
+  const stone = shared?.stone ?? masonry(texture('concrete_wall_007', 4.1), new T.Color(1.68, 1.8, 1.94))
   const plain = new T.MeshLambertMaterial()
-  const glass = new T.MeshPhongMaterial({
-    color: 0x263344,
-    envMap: sky,
-    reflectivity: 0.37,
-    combine: T.MixOperation,
-    shininess: 65,
-  })
-  const tiles = canvasMap(256, 256, (g, w, h) => {
-    const grad = g.createLinearGradient(0, 0, w, 0)
-    for (const [at, c] of [
-      [0, '#252a34'],
-      [0.2, '#777d86'],
-      [0.4, '#444953'],
-      [0.73, '#323745'],
-      [1, '#242a32'],
-    ])
-      grad.addColorStop(at, c)
-    g.fillStyle = grad
-    g.fillRect(0, 0, w, h)
-    g.fillStyle = '#282c34'
-    g.fillRect(0, 0, w, 10)
-  })
+  const glass =
+    shared?.glass ??
+    new T.MeshPhongMaterial({
+      color: 0x263344,
+      envMap: sky,
+      reflectivity: 0.37,
+      combine: T.MixOperation,
+      shininess: 65,
+    })
+  const tiles =
+    shared?.tiles ??
+    canvasMap(256, 256, (g, w, h) => {
+      const grad = g.createLinearGradient(0, 0, w, 0)
+      for (const [at, c] of [
+        [0, '#252a34'],
+        [0.2, '#777d86'],
+        [0.4, '#444953'],
+        [0.73, '#323745'],
+        [1, '#242a32'],
+      ])
+        grad.addColorStop(at, c)
+      g.fillStyle = grad
+      g.fillRect(0, 0, w, h)
+      g.fillStyle = '#282c34'
+      g.fillRect(0, 0, w, 10)
+    })
   tiles.wrapS = tiles.wrapT = T.RepeatWrapping
   tiles.repeat.set(4.9, 2.8)
   const roofMat = new T.MeshLambertMaterial({ map: tiles, side: T.DoubleSide })
@@ -120,7 +124,8 @@ export function makeKit(scene, sky) {
     grouped(geo, labels.get(color))
   }
   function sign(str, x, y, z, w, h, rot = 0, style = 'gold') {
-    const map = canvasMap(1536, Math.max(90, Math.round((1536 * h) / w)), (g, width, height) => {
+    const pixels = Math.min(1536, Math.max(384, Math.ceil(w * 155)))
+    const map = canvasMap(pixels, Math.max(64, Math.round((pixels * h) / w)), (g, width, height) => {
       const size = Math.min(height * 0.94, (width / str.length) * 0.98)
       g.font = 'bold ' + size + 'px KaiTi, STKaiti, SimSun, serif'
       g.textBaseline = 'middle'
@@ -143,6 +148,13 @@ export function makeKit(scene, sky) {
     )
     plane.position.set(x, y, z)
     plane.rotation.y = rot
+  }
+  function poster(x, y, z, w, h, rot, draw) {
+    const width = Math.min(1024, Math.max(320, Math.ceil(210 * w)))
+    const map = canvasMap(width, Math.min(1024, Math.ceil((width * h) / w)), draw)
+    const p = mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map, toneMapped: false }), false)
+    p.position.set(x, y, z)
+    p.rotation.y = rot
   }
   function roof(x, y, z, w, d, rise, rot = 0) {
     if (d > w) {
@@ -223,5 +235,20 @@ export function makeKit(scene, sky) {
     batches.clear()
     shapes.clear()
   }
-  return { box, obstacle, mesh, grouped, cylinder, sign, roof, finish, brick, stone, glass, colliders }
+  return {
+    box,
+    obstacle,
+    mesh,
+    grouped,
+    cylinder,
+    sign,
+    poster,
+    roof,
+    finish,
+    brick,
+    stone,
+    glass,
+    tiles,
+    colliders,
+  }
 }

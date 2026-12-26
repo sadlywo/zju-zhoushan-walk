@@ -75,21 +75,84 @@ function contactShadow() {
   return shadow
 }
 
+// Distances travelled during the full left-to-left cycles in student.glb.
+// The shared model scale is applied before the per-person proportions.
+const MODEL_SCALE = 0.98
+export function strideLength(running) {
+  return MODEL_SCALE * THREE.MathUtils.lerp(1.58, 3.32, running)
+}
+
+// Blending two valid poses can straighten the knee enough to put the sole
+// underground. Re-bend that leg while preserving the foot angle and hip height.
+function footPlant(model, side) {
+  const skin = model.getObjectByName('casual-walker')
+  const sole = skin.userData.soles?.[side] ?? []
+  const bones = ['thigh', 'calf', 'foot'].map((name) => model.getObjectByName(name + side))
+  const saved = bones.map(() => new THREE.Quaternion())
+  const [hip, knee, ankle] = bones
+  const [upper, lower, axis, bend, target] = Array.from({ length: 5 }, () => new THREE.Vector3())
+  const [parentQ, upperQ, lowerQ, footQ, delta] = Array.from({ length: 5 }, () => new THREE.Quaternion())
+  let applied = false
+
+  function restore() {
+    if (applied) bones.forEach((bone, i) => bone.quaternion.copy(saved[i]))
+    applied = false
+  }
+  function solve() {
+    let low = 0
+    for (const i of sole) low = Math.min(low, skin.getVertexPosition(i, target).y)
+    if (low >= -0.001) return
+    applied = true
+    bones.forEach((bone, i) => saved[i].copy(bone.quaternion))
+    upper.setFromMatrixPosition(knee.matrixWorld).sub(target.setFromMatrixPosition(hip.matrixWorld))
+    lower.setFromMatrixPosition(ankle.matrixWorld).sub(target.setFromMatrixPosition(knee.matrixWorld))
+    axis.addVectors(upper, lower)
+    axis.y -= MODEL_SCALE * low
+    const distance = axis.length()
+    axis.normalize()
+    bend.copy(upper).addScaledVector(axis, -upper.dot(axis)).normalize()
+    const along = (upper.lengthSq() - lower.lengthSq() + distance ** 2) / (2 * distance)
+    const rise = Math.sqrt(Math.max(0, upper.lengthSq() - along ** 2))
+
+    hip.parent.getWorldQuaternion(parentQ)
+    hip.getWorldQuaternion(upperQ)
+    knee.getWorldQuaternion(lowerQ)
+    ankle.getWorldQuaternion(footQ)
+    target.copy(axis).multiplyScalar(along).addScaledVector(bend, rise)
+    upperQ.premultiply(delta.setFromUnitVectors(upper.normalize(), target.normalize()))
+    target
+      .copy(axis)
+      .multiplyScalar(distance - along)
+      .addScaledVector(bend, -rise)
+    lowerQ.premultiply(delta.setFromUnitVectors(lower.normalize(), target.normalize()))
+    hip.quaternion.copy(parentQ.invert().multiply(upperQ))
+    knee.quaternion.copy(upperQ.invert().multiply(lowerQ))
+    ankle.quaternion.copy(lowerQ.invert().multiply(footQ))
+  }
+  return { restore, solve }
+}
+
 export function createWalker(scene) {
   const root = new THREE.Group()
   root.name = '校园访客'
   const contact = contactShadow()
   const clips = {}
   scene.add(root)
-  let mixer, idle, walk, run, look
+  let mixer, idle, walk, run, look, spine, left, right
   let motion = 0,
     running = 0,
     still = 0,
-    phase = 0
+    phase = 0,
+    glance = 0,
+    bank = 0,
+    lastHeading
   const url = asset('character/student.glb')
   const ready = new GLTFLoader().loadAsync(url).then(({ scene: model, animations }) => {
     for (const clip of animations) clips[clip.name] = clip
-    model.scale.setScalar(0.98)
+    model.scale.setScalar(MODEL_SCALE)
+    spine = model.getObjectByName('spine')
+    left = footPlant(model, '_L')
+    right = footPlant(model, '_R')
     model.traverse((obj) => {
       // The jacket tint is stored relative to the neutral 101/255 vertex color.
       if (obj.isSkinnedMesh) obj.material.color.setScalar(255 / 101)
@@ -106,7 +169,7 @@ export function createWalker(scene) {
     walk = clip('walk')
     run = clip('run')
     look = clip('look_around')
-    walk.paused = run.paused = look.paused = true
+    idle.paused = walk.paused = run.paused = look.paused = true
     mixer.update(0)
   })
 
@@ -115,24 +178,40 @@ export function createWalker(scene) {
     root.rotation.y = Math.PI - heading
     if (!mixer) return
 
-    const { damp, smoothstep } = THREE.MathUtils
-    motion = damp(motion, smoothstep(speed, 0.04, 0.95), 16, dt)
-    running = damp(running, smoothstep(speed, 2.05, 3.5), 10, dt)
+    const { damp, smoothstep, clamp } = THREE.MathUtils
+    motion = damp(motion, smoothstep(speed, 0.04, 1.05), 15, dt)
+    running = damp(running, smoothstep(speed, 2.05, 3.8), 12, dt)
     contact.scale.z = 1 + 0.4 * motion
     still = speed > 0.04 ? 0 : (still + dt) % 18
-    const glance = smoothstep(still, 6, 7) * (1 - smoothstep(still, 10, 11))
-    look.time = Math.max(0, still - 6) % look.getClip().duration
+    const attention = smoothstep(still, 4, 5.5) * (1 - smoothstep(still, 11, 13))
+    glance = damp(glance, attention, 6, dt)
+    look.time = idle.time = (idle.time + dt) % idle.getClip().duration
     idle.setEffectiveWeight((1 - motion) * (1 - glance))
     look.setEffectiveWeight((1 - motion) * glance)
     walk.setEffectiveWeight(motion * (1 - running))
     run.setEffectiveWeight(motion * running)
 
-    // Match the left foot strike across gaits so accelerating never swaps feet.
-    const stride = 1.36 + 1.25 * running
-    phase = (phase + dt * Math.min(2.05, speed / stride)) % 1
-    walk.time = ((phase + 0.08) % 1) * walk.getClip().duration
+    // Both gaits start at the same heel strike. Speed controls the distance
+    // travelled, even when a wall or a tight turn interrupts the movement.
+    if (still > 0.4 && motion < 0.003) phase = (Math.round(phase * 2) * 0.5) % 1
+    phase = (phase + dt * Math.min(1.76, speed / strideLength(running))) % 1
+    walk.time = phase * walk.getClip().duration
     run.time = phase * run.getClip().duration
+    // Bank only the torso, so a turn doesn't tilt the supporting foot.
+    const delta = heading - (lastHeading ?? heading)
+    const turn = Math.atan2(Math.sin(delta), Math.cos(delta)) / Math.max(dt, 0.001)
+    lastHeading = heading
+    spine.rotateZ(-bank)
+    left.restore()
+    right.restore()
     mixer.update(dt)
+    bank = damp(bank, clamp(turn, -5, 5) * motion * (0.008 + 0.019 * running), 10, dt)
+    spine.rotateZ(bank)
+    if (!firstPerson && ((motion > 0.005 && motion < 0.995) || (running > 0.005 && running < 0.995))) {
+      root.updateMatrixWorld(true)
+      left.solve()
+      right.solve()
+    }
   }
   return { root, update, ready, clips }
 }

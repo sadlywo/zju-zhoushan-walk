@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
+import { strideLength } from './walker.js'
 
 // Coordinates are in the same local metre grid as the buildings. Each route
 // stays on one flat surface, away from entrances, lamps and roadside trees.
@@ -129,7 +130,7 @@ function makeActor(scene, walker) {
     walk.setEffectiveWeight(running ? 0 : motion)
     run.setEffectiveWeight(running ? motion : 0)
     const cycle = running ? run : walk
-    const stride = person.height * (running ? 2.61 : 1.36)
+    const stride = person.width * strideLength(running ? 1 : 0)
     cycle.time = (((person.distance || 0) / stride) % 1) * cycle.getClip().duration
     mixer.update(0)
   }

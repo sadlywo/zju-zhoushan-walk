@@ -18,7 +18,52 @@ export function inside(x, z, points) {
   }
   return yes
 }
+// Retain the actual walking surfaces in small horizontal cells. Sampling
+// rendered triangles also works on curved paths on the slope below the tower.
+export function makeSurfaceIndex() {
+  const cells = new Map()
+  const cell = (n) => Math.floor(n / 12)
+  function add(geometry) {
+    const vertices = geometry.attributes.position,
+      ids = geometry.index
+    const vertex = (i) => new T.Vector3().fromBufferAttribute(vertices, ids ? ids.getX(i) : i)
+    const count = ids ? ids.count : vertices.count
+    for (let i = 0; i < count; i += 3) {
+      const a = vertex(i),
+        b = vertex(i + 1),
+        c = vertex(i + 2)
+      const ab = b.sub(a),
+        ac = c.sub(a)
+      const determinant = ab.x * ac.z - ab.z * ac.x
+      if (Math.abs(determinant) < 1e-8) continue
+      const t = { a, ab, ac, determinant }
+      const lowX = cell(a.x + Math.min(0, ab.x, ac.x)),
+        highX = cell(a.x + Math.max(0, ab.x, ac.x))
+      const lowZ = cell(a.z + Math.min(0, ab.z, ac.z)),
+        highZ = cell(a.z + Math.max(0, ab.z, ac.z))
+      for (let i = lowX; i <= highX; i++)
+        for (let j = lowZ; j <= highZ; j++) {
+          const hash = i * 1024 + j
+          if (!cells.has(hash)) cells.set(hash, [])
+          cells.get(hash).push(t)
+        }
+    }
+  }
+  function height(x, z) {
+    let y = Math.max(-0.008, ground(x, z) - 0.01)
+    const bucket = cells.get(cell(x) * 1024 + cell(z))
+    if (!bucket) return y
+    for (const { a, ab, ac, determinant } of bucket) {
+      const u = ((x - a.x) * ac.z - (z - a.z) * ac.x) / determinant
+      const v = (ab.x * (z - a.z) - ab.z * (x - a.x)) / determinant
+      if (u >= -1e-6 && v >= -1e-6 && u + v <= 1.000001) y = Math.max(y, a.y + u * ab.y + v * ac.y)
+    }
+    return y
+  }
+  return { add, height }
+}
 export function grounds(scene, kit, data) {
+  const surfaces = makeSurfaceIndex()
   const { mesh, box, grouped, obstacle, cylinder } = kit
   const rand = random(107)
   const flora = createLandscape(scene, 76)
@@ -45,6 +90,7 @@ export function grounds(scene, kit, data) {
       .rotateY(rot)
       .translate(x, y, z)
     worldUV(g)
+    if (mat !== grass && mat !== stripe) surfaces.add(g)
     grouped(g, mat, false)
   }
   function worldUV(g) {
@@ -93,6 +139,7 @@ export function grounds(scene, kit, data) {
     g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
     g.setIndex(indices)
     g.computeVertexNormals()
+    surfaces.add(g)
     if (!curve) worldUV(g)
     grouped(g, mat, false)
   }
@@ -367,7 +414,14 @@ export function grounds(scene, kit, data) {
     }
   flora.finish()
   flowers(scene, lake)
-  return water
+  for (const site of data.sports) {
+    const g = new T.PlaneGeometry(site.w, site.d)
+      .rotateX(-PI / 2)
+      .rotateY(site.angle)
+      .translate(site.x, 0.06, site.z)
+    surfaces.add(g)
+  }
+  return { waterUpdate: water, surfaceHeight: surfaces.height }
 }
 
 function mountains(scene, kit, map) {

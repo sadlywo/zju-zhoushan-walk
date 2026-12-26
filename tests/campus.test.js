@@ -1,11 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { Vector3 } from 'three'
+import { Vector3, PlaneGeometry } from 'three'
 import { architecture } from '../src/architecture.js'
-import { ground, inside } from '../src/grounds.js'
+import { ground, inside, makeSurfaceIndex } from '../src/grounds.js'
 import { stops } from '../src/locations.js'
-import { moveWithCollisions } from '../src/walker.js'
+import { moveWithCollisions, strideLength } from '../src/walker.js'
 
 const campus = JSON.parse(readFileSync(new URL('../src/osm.json', import.meta.url)))
 const walls = []
@@ -25,6 +25,19 @@ architecture(
   ground,
 )
 
+test('鞋底高度取道路、草地与斜坡上重叠路面中的最高一层', () => {
+  const surfaces = makeSurfaceIndex()
+  const path = new PlaneGeometry(40, 12)
+    .rotateX(-Math.PI / 2)
+    .rotateZ(Math.PI / 6)
+    .translate(-15, 12, 0)
+  surfaces.add(path)
+  surfaces.add(new PlaneGeometry(12, 12).rotateX(-Math.PI / 2).translate(-15, 13, 0))
+  assert(Math.abs(surfaces.height(-15, 0) - 13) < 1e-5)
+  assert(Math.abs(surfaces.height(-5, 0) - (12 + 10 / Math.sqrt(3))) < 1e-5)
+  assert.equal(surfaces.height(-15, -9), -0.008)
+  assert(surfaces.height(128, 144) > 29.95)
+})
 test('地标与校园数据坐标一致', () => {
   assert.equal(campus.buildings.length, 23)
   assert.equal(campus.meta.unit, 'm')
@@ -78,4 +91,33 @@ test('离线角色文件包含所有必需的骨骼动画', () => {
     assert(clip?.channels.length > 0, name)
   }
   assert(model.skins[0].joints.length > 10)
+})
+
+test('步行与跑步的步频和移动速度匹配，骨骼动画可以连续循环', () => {
+  const spm = (speed, gait) => (120 * speed) / strideLength(gait)
+  assert(Math.abs(spm(2.05, 0) - 159) < 1)
+  assert(Math.abs(spm(5.25, 1) - 194) < 1)
+  const bytes = readFileSync(new URL('../public/character/student.glb', import.meta.url))
+  const end = 20 + bytes.readUInt32LE(12)
+  const model = JSON.parse(bytes.toString('utf8', 20, end))
+  for (const clip of model.animations.filter((c) =>
+    ['idle', 'look_around', 'walk', 'run'].includes(c.name),
+  )) {
+    for (const sampler of clip.samplers) {
+      const output = model.accessors[sampler.output]
+      const view = model.bufferViews[output.bufferView]
+      const offset = end + 8 + (view.byteOffset || 0) + (output.byteOffset || 0)
+      const n = output.type === 'VEC4' ? 4 : 3
+      const last = offset + (output.count - 1) * (view.byteStride || n * 4)
+      const firstFrame = [],
+        lastFrame = []
+      for (let i = 0; i < n; i++) {
+        firstFrame.push(bytes.readFloatLE(offset + i * 4))
+        lastFrame.push(bytes.readFloatLE(last + i * 4))
+      }
+      // Opposite quaternion signs represent the same orientation.
+      const near = (sign) => firstFrame.every((v, i) => Math.abs(v - sign * lastFrame[i]) < 1e-5)
+      assert(near(1) || (n === 4 && near(-1)), clip.name + ' 首尾帧不连续')
+    }
+  }
 })

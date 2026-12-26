@@ -4,6 +4,9 @@ import { createPedestrians } from './pedestrians.js'
 import data from './osm.json'
 import { makeKit } from './kit.js'
 import { architecture } from './architecture.js'
+import { addCampusDetails } from './campusDetails.js'
+import { createInteriors } from './interiors.js'
+import { pointAt, programs, relative } from './rooms.js'
 import { grounds, ground, inside } from './grounds.js'
 import { createSports } from './sports.js'
 import { createWalker, moveWithCollisions } from './walker.js'
@@ -81,10 +84,23 @@ async function start() {
   }
   light()
   const walker = createWalker(scene)
-  architecture(kit, data, ground)
+  const entries = architecture(kit, data, ground)
   createSports(scene, data.sports, kit.colliders)
-  const waterUpdate = grounds(scene, kit, data)
+  const { waterUpdate, surfaceHeight } = grounds(scene, kit, data)
+  addCampusDetails(scene, kit, data, ground)
   kit.finish()
+  const interiors = createInteriors(scene, kit, entries)
+  const tower = entries.find((e) => e.kind === 'tower')
+  const velocity = new T.Vector2(),
+    desired = new T.Vector2()
+  let room = null,
+    near = null,
+    deck = false,
+    tight = 0,
+    runBlend = 0,
+    normalFov = 52,
+    actionKey = ''
+  const action = $('#action')
   const pos = walker.root.position,
     fly = new T.Vector3(),
     focus = new T.Vector3()
@@ -127,12 +143,17 @@ async function start() {
       .querySelectorAll('[data-mode]')
       .forEach((el) => el.setAttribute('aria-pressed', Number(el.dataset.mode) === mode))
     camera.near = mode === 2 ? 1.4 : 0.19
-    camera.fov = mode === 1 ? 69 : mode === 2 ? 56 : 52
+    normalFov = mode === 1 ? 69 : mode === 2 ? 56 : 52
+    camera.fov = normalFov
+    velocity.set(0, 0)
     camera.updateProjectionMatrix()
   }
   function jump(i) {
     const [name, x, z, a] = stops[i]
     keys.clear()
+    room = near = null
+    deck = false
+    tight = 0
     setMode(0)
     yaw = bodyAngle = a
     pos.set(x, ground(x, z) + 0.042, z)
@@ -150,10 +171,84 @@ async function start() {
       camera.updateProjectionMatrix()
       distance = 5.3
     }
+    normalFov = camera.fov
     map(x, z, yaw, true)
     if (loading.classList.contains('done')) notify('已到达 · ' + name)
   }
-  const map = setupMap(data, jump)
+  function visit(e, where) {
+    keys.clear()
+    const exit = where === 'outside',
+      jumpUp = where === 'deck'
+    deck = jumpUp
+    const bay = where === 'left' ? -1 : where === 'right' ? 1 : 0
+    setMode(jumpUp || (bay && mode === 1) ? 1 : 0)
+    yaw = bodyAngle = jumpUp ? -0.76 : -e.rot
+    pitch = jumpUp ? -0.19 : bay ? -0.14 : -0.09
+    distance = exit ? 4.72 : 5.3
+    speed = 0
+    const u = jumpUp ? Math.sin(yaw) * 2.89 : bay * 6.4
+    const z = jumpUp
+      ? -4 - Math.cos(yaw) * 2.89
+      : exit
+        ? e.kind === 'tower'
+          ? 2.38
+          : 4.62
+        : bay
+          ? -8.54
+          : e.kind === 'tower'
+            ? -2.6
+            : -2.74
+    const [x, Z] = pointAt(e, u, z)
+    pos.set(x, deck ? e.base + 24.54 : e.base, Z)
+    tight = exit ? 0 : 1
+    room = exit ? null : { e, x: u, z }
+    $('#toast').classList.remove('show')
+    near = exit ? e : null
+    map(x, Z, yaw, true, room, deck)
+    if (jumpUp) notify('启真塔 · 观景台')
+  }
+  const map = setupMap(data, jump, entries, visit)
+  function interact() {
+    if (mode === 2 || !active()) return
+    if (deck) visit(tower, 'inside')
+    else if (room?.e.kind === 'tower') visit(tower, 'deck')
+    else if (room) visit(room.e, 'outside')
+    else if (near) visit(near, 'inside')
+  }
+  action.onclick = interact
+  const rooms = [$('#leftRoom'), $('#rightRoom')]
+  function visitSide(i) {
+    if (mode !== 2 && room?.e.half > 10) visit(room.e, i ? 'right' : 'left')
+  }
+  rooms.forEach((btn, i) => (btn.onclick = () => visitSide(i)))
+  function refreshAction() {
+    const label =
+      mode === 2
+        ? ''
+        : deck
+          ? '返回塔内'
+          : room?.e.kind === 'tower'
+            ? '登上观景台'
+            : room
+              ? '回到楼外'
+              : near
+                ? '进入' + near.name
+                : ''
+    const pair = mode !== 2 && room?.e.half > 10
+    const side = pair && room.z < -5 && Math.abs(room.x) > 2.3 ? Number(room.x > 0) : -1
+    const key = label + (room?.e.kind || '') + side
+    if (key === actionKey) return
+    actionKey = key
+    $('#indoor').hidden = !label
+    action.querySelector('span').textContent = label
+    rooms.forEach((btn, i) => {
+      btn.hidden = !pair
+      if (pair) {
+        btn.querySelector('span').textContent = programs[room.e.kind][i]
+        btn.setAttribute('aria-pressed', i === side)
+      }
+    })
+  }
   jump(0)
   document.querySelectorAll('[data-mode]').forEach((el) => (el.onclick = () => setMode(+el.dataset.mode)))
   $('#full').onclick = async () => {
@@ -174,7 +269,13 @@ async function start() {
   window.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return
     if (!active()) {
-      if (e.code === 'KeyM' && !e.repeat && $('#atlas').open) $('#atlas').close()
+      if (
+        (e.code === 'KeyM' || e.code === 'KeyB') &&
+        !e.repeat &&
+        $('#atlas').open &&
+        e.target.tagName !== 'INPUT'
+      )
+        $('#atlas').close()
       return
     }
     if (e.repeat) return
@@ -188,6 +289,16 @@ async function start() {
       case 'Digit2':
       case 'Digit3':
         setMode(Number(e.code.at(-1)) - 1)
+        break
+      case 'Digit4':
+      case 'Digit5':
+        visitSide(e.code === 'Digit4' ? 0 : 1)
+        break
+      case 'KeyE':
+        interact()
+        break
+      case 'KeyB':
+        $('#buildings').click()
         break
       case 'KeyM':
         $('#map').click()
@@ -238,6 +349,7 @@ async function start() {
   const touches = new Map()
   window.addEventListener('blur', () => {
     keys.clear()
+    velocity.set(0, 0)
     touches.clear()
     stick.onlostpointercapture()
   })
@@ -281,11 +393,12 @@ async function start() {
     const dx = -sz * Math.cos(pitch),
       dz = co * Math.cos(pitch),
       dy = -Math.sin(pitch)
-    let max = distance
+    let max = Math.min(distance, distance + (3.36 - distance) * tight)
     for (const b of kit.colliders) {
       const x = pos.x - b.x,
         z = pos.z - b.z
-      if (b.w < 0.5 || b.h < 1 || Math.abs(x) + Math.abs(z) > b.w + b.d + distance * 1.5) continue
+      if ((b.w < 0.48 && b.d < 0.48) || b.h < 1 || Math.abs(x) + Math.abs(z) > b.w + b.d + distance * 1.5)
+        continue
       const c = Math.cos(b.rot || 0),
         s = Math.sin(b.rot || 0)
       const px = c * x - s * z,
@@ -313,6 +426,7 @@ async function start() {
     let u = has('KeyD', 'ArrowRight') - has('KeyA', 'ArrowLeft') + joy.x
     let v = has('KeyW', 'ArrowUp') - has('KeyS', 'ArrowDown') - joy.y
     if (!active()) {
+      velocity.set(0, 0)
       keys.clear()
       u = v = 0
     }
@@ -320,10 +434,16 @@ async function start() {
       c = Math.cos(yaw),
       s = Math.sin(yaw)
     const fast = keys.has('ShiftLeft') || keys.has('ShiftRight') || run
-    const t = (dt * (mode === 2 ? (fast ? 175 : 78) : fast ? 5.25 : 2.05)) / Math.max(1, n)
-    const dx = (u * c + v * s) * t,
-      dz = (u * s - v * c) * t
-    if (n > 0.04 && active()) {
+    const maxSpeed = mode === 2 ? (fast ? 175 : 78) : fast ? 5.25 : 2.05
+    const t = maxSpeed / Math.max(1, n)
+    desired.set((u * c + v * s) * t, (u * s - v * c) * t)
+    // Short acceleration and braking phases avoid instantaneous changes in stride.
+    const gain = mode === 2 ? 25 : n < 0.04 ? 18 : fast ? 8.4 : 13
+    velocity.lerp(desired, 1 - Math.exp(-gain * dt))
+    if (velocity.lengthSq() < 0.0016) velocity.set(0, 0)
+    const dx = velocity.x * dt,
+      dz = velocity.y * dt
+    if (velocity.lengthSq() > 0 && active()) {
       lastMove = time
       if (mode === 2) {
         fly.x = clamp(fly.x + dx, -280, 452)
@@ -331,22 +451,50 @@ async function start() {
       } else {
         const x = pos.x,
           z = pos.z
-        moveWithCollisions(pos, dx, dz, kit.colliders)
+        if (deck) {
+          const lx = pos.x + dx - tower.x,
+            lz = pos.z + dz - tower.z + 4
+          const radius = Math.max(0.001, Math.hypot(lx, lz)),
+            scale = clamp(radius, 1.61, 3.45) / radius
+          pos.x = tower.x + lx * scale
+          pos.z = tower.z - 4 + lz * scale
+        } else moveWithCollisions(pos, dx, dz, kit.colliders)
         if (!permitted(pos.x, pos.z)) {
           if (permitted(x, pos.z)) pos.x = x
           else if (permitted(pos.x, z)) pos.z = z
           else pos.set(x, pos.y, z)
         }
-        speed = Math.hypot(pos.x - x, pos.z - z) / dt
+        speed = Math.min(maxSpeed, Math.hypot(pos.x - x, pos.z - z) / dt)
         if (!showedGateTip && pos.z > 292 && pos.z < 293 && Math.abs(pos.x + 3) < 13 && dz < 0) {
           notify('请从校名石墙两侧的通道入校')
           showedGateTip = true
         }
-        const turn = Math.atan2(dx, -dz) - bodyAngle
+        const turn = Math.atan2(speed > 0.1 ? pos.x - x : dx, speed > 0.1 ? z - pos.z : -dz) - bodyAngle
         bodyAngle += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt * 20))
       }
     } else speed = 0
-    pos.y = ground(pos.x, pos.z) + 0.048
+    ;({ room, near } = interiors.update(pos, dt, mode === 2))
+    if (deck) room = { e: tower, x: pos.x - tower.x, z: pos.z - tower.z }
+    refreshAction()
+    pos.y = surfaceHeight(pos.x, pos.z) + 0.005
+    if (near && near.kind !== 'tower') {
+      const [u, z] = relative(near, pos.x, pos.z)
+      if (z < 4.6 && Math.abs(u) < (near.kind === 'link' ? 3.6 : 6.35) && near.kind !== 'gate')
+        pos.y = Math.max(0.057, pos.y)
+    }
+    if (room)
+      pos.y = deck
+        ? tower.base + 24.54
+        : room.e.base + (room.z < -5 && Math.abs(room.x) > 2.3 ? 0.019 : 0.007)
+    if (!room && Math.hypot(pos.x - 4, pos.z + 5) < 5.47) pos.y = 0.37
+    const cramped = Boolean(room || near)
+    tight = T.MathUtils.damp(tight, cramped ? 1 : 0, 8, dt)
+    runBlend = T.MathUtils.damp(runBlend, mode !== 2 ? T.MathUtils.smoothstep(speed, 2.05, 5.25) : 0, 7, dt)
+    const nextFov = normalFov + (mode === 0 ? tight * (67 - normalFov) : 0) + runBlend * 3.2
+    if (Math.abs(nextFov - camera.fov) > 0.015) {
+      camera.fov = nextFov
+      camera.updateProjectionMatrix()
+    }
     if (Math.abs(pos.x + 4) < 6.5 && Math.abs(pos.z - 126) < 4.5)
       pos.y = Math.abs(pos.x + 4) < 5 && Math.abs(pos.z - 126) < 3.5 ? 0.36 : 0.264
     if (Math.abs(pos.x - 226) < 13 && pos.z > 123.04 && pos.z < 126.3)
@@ -362,9 +510,32 @@ async function start() {
       camera.position.set(pos.x, pos.y + 1.62, pos.z)
     } else {
       focus.copy(pos)
-      focus.y += 2.12
+      const focusHeight = T.MathUtils.lerp(1.025, 2.12, T.MathUtils.smoothstep(distance, 2.9, 5.65))
+      focus.y += T.MathUtils.lerp(focusHeight, 1.59, tight)
       let len = boomLength(s, c)
-      if (pitch > 0.04) len = Math.min(len, 1.59 / Math.sin(pitch))
+      if (deck) {
+        // Stay in the gap between the lantern shaft and the outside railing.
+        len = 2.6
+        const x = pos.x - tower.x,
+          z = pos.z - tower.z + 4
+        for (let t = 0.1; t <= 2.6; t += 0.1) {
+          const r = Math.hypot(x - s * t * Math.cos(pitch), z + c * t * Math.cos(pitch))
+          if (r < 1.44 || r > 3.69) {
+            len = t - 0.1
+            break
+          }
+        }
+      }
+      if (pitch > 0.04) len = Math.min(len, (1.59 - 0.54 * tight) / Math.sin(pitch))
+      if (cramped && pitch < -0.02) len = Math.min(len, 1.02 / -Math.sin(pitch))
+      if (len < 1.75) {
+        len = 0.01
+        focus.y = pos.y + 1.62
+      } else {
+        // Frame the full stride even when a doorway shortens the follow camera.
+        const eyeLimit = len * Math.tan(T.MathUtils.degToRad(camera.fov / 2)) * 0.76
+        focus.y = Math.min(focus.y, pos.y + Math.max(0.94, eyeLimit))
+      }
       camera.position.set(
         pos.x - s * len * Math.cos(pitch),
         focus.y - len * Math.sin(pitch),
@@ -392,8 +563,8 @@ async function start() {
     pedestrians(dt, camera)
     scene.fog.density = (evening ? 0.00185 : 0.00146) * (mode === 2 ? clamp(300 / drone, 0.36, 1) : 1)
     waterUpdate(time, camera)
-    map(target.x, target.z, yaw)
-    $('.tip').classList.toggle('fade', (time - lastMove < 3.3 && lastMove > 0) || mode === 2)
+    map(target.x, target.z, yaw, false, mode === 2 ? null : room, deck)
+    $('.tip').classList.toggle('fade', (time - lastMove < 3.3 && lastMove > 0) || mode === 2 || cramped)
   }
   await Promise.all([walker.ready, resources])
   const pedestrians = createPedestrians(scene, walker)

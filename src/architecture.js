@@ -4,6 +4,12 @@ import { local, PI, random } from './kit.js'
 export function architecture(kit, data, ground) {
   const { box, obstacle, sign, cylinder, roof, brick, stone, glass } = kit
   const rand = random(102)
+  const entries = []
+  let footprint
+  function register(name, x, z, a, d, kind, passage = false, half = 10.6, base = 0.064) {
+    const [X, Z] = local(x, z, a, 0, d / 2)
+    entries.push({ id: footprint?.id ?? name, name, x: X, z: Z, rot: a, d, half, kind, passage, base })
+  }
   const white = 0xe2ded4,
     trim = 0xc2bdb5,
     frame = 0x393433,
@@ -19,24 +25,50 @@ export function architecture(kit, data, ground) {
     }
     const passage = (lib && w > 50) || ['海工楼', '港工楼', '教学楼', '海科楼'].includes(name)
     const color = lib ? 0xe9b0a6 : 0xfff7f2
-    if (passage) {
-      const gap = lib ? 7.8 : 6.8
-      for (const s of [-1, 1]) {
-        const u = ((w + gap) * s) / 4,
-          span = (w - gap) / 2
-        const [cx, cz] = local(x, z, rot, u, 0)
-        obstacle(cx, cz, span + 0.4, d + 0.4, rot, h + 4)
-        part(u, 2, 0, span, 4, d, brick, color)
-        if (!lib) {
-          part(u, 2, 0, span + 0.22, 4, d + 0.22, stone)
-          part(u, 0.28, 0, span + 0.54, 0.56, d + 0.54, 0x968e81)
-        }
-        part((s * gap) / 2, 1.96, 0, 0.17, 3.91, d + 0.22, stone)
+    // The first storey has physical door openings. Each wing remains solid
+    // beyond the visitor rooms, with a clear route into the courtyard where present.
+    const link = mode === 'link'
+    if (name) {
+      const kind = link
+        ? 'link'
+        : dorm
+          ? 'dorm'
+          : lib
+            ? name === '图书馆'
+              ? 'library'
+              : 'teaching'
+            : {
+                教学楼: 'teaching',
+                智海楼: 'teaching',
+                行政楼: 'office',
+                医务楼: 'medical',
+                知味馆: 'canteen',
+                体育馆: 'sport',
+                海际酒店: 'hotel',
+                县工委旧址: 'history',
+              }[name] || 'lab'
+      const half = link ? 4.8 : 10.6
+      register(name, x, z, rot, d, kind, passage || link, half)
+      const fill = (lo, hi, near, far) => {
+        const W = hi - lo,
+          D = far - near,
+          u = (lo + hi) / 2,
+          v = d / 2 - (near + far) / 2
+        if (W < 0.001 || D < 0.001) return
+        const [cx, cz] = local(x, z, rot, u, v)
+        obstacle(cx, cz, W + 0.08, D + 0.08, rot, h + 3)
+        part(u, 2, v, W, 4, D, lib ? brick : stone, lib ? color : undefined)
+        if (!lib) part(u, 0.23, v, W + 0.045, 0.46, D + 0.13, 0x958e84)
       }
-      part(0, 2 + h / 2, 0, w, h - 4, d, brick, color)
-      part(0, 0.022, 0, gap, 0.046, d + 8, 0xa9a599)
-      part(0, 3.94, 0, gap, 0.12, d, white)
-      for (let j = -1; j <= 1; j++) part(0, 3.85, j * d * 0.33, 0.76, 0.07, 0.56, 0xfff7d5)
+      fill(-w / 2, -half, 0, d)
+      fill(half, w / 2, 0, d)
+      if (!link) {
+        if (passage) {
+          fill(-half, -2.22, 15.25, d)
+          fill(2.22, half, 15.25, d)
+        } else fill(-half, half, 15.25, d)
+      }
+      part(0, (h + 4) / 2, 0, w, h - 4, d, brick, color)
     } else {
       obstacle(x, z, w + 0.4, d + 0.4, rot, h + 4)
       part(0, h / 2, 0, w, h, d, brick, color)
@@ -66,12 +98,18 @@ export function architecture(kit, data, ground) {
       for (let i = 0; i < n; i++) {
         const u = bay * (i - (n - 1) / 2),
           ww = bay * (lib ? 0.62 : dorm ? 0.71 : 0.68)
-        if (!lib && !dorm) {
+        if (!lib && !dorm && floors > 1) {
           front(u, (h + 3.3) / 2, 0.064, ww + 0.38, h - 5.4, 0.16, 0xc9beb3)
           front(u - ww / 2 - 0.31, (h + 3.4) / 2, 0.19, 0.38, h - 5.2, 0.4, brick)
         }
         for (let j = 0; j < floors; j++) {
-          if (passage && side % 2 === 0 && j === 0 && Math.abs(u) < 5) continue
+          if (
+            j === 0 &&
+            name &&
+            (side === 0 || (side === 2 && (passage || link))) &&
+            Math.abs(u) < (link ? 6.45 : 12.15)
+          )
+            continue
           const lobby = j === 0,
             hh = lib ? (lobby ? 4.75 : 2.99) : lobby ? 2.62 : dorm ? 2.05 : 2.55
           const y = lobby ? (lib ? 2.42 : 2.13) : j * floor + floor * 0.5 + 0.22
@@ -90,7 +128,7 @@ export function architecture(kit, data, ground) {
       }
       if (lib) {
         for (let i = 0; i <= n; i++) {
-          const lift = passage && side % 2 === 0 && i === n / 2 ? 4 : 0
+          const lift = name && side % 2 === 0 && Math.abs((i - n / 2) * bay) < 11.7 ? 4 : 0
           front(
             (i - n / 2) * bay,
             h / 2 - 0.29 + lift * 0.5,
@@ -110,11 +148,27 @@ export function architecture(kit, data, ground) {
       if (hip) {
         for (let i = 0; i <= n; i++) front((i - n / 2) * bay, h + 1.02, 0.42, 0.34, 2.02, 1.43, trim)
       }
-      if (name && (side === 0 || side === 2) && width > 15) {
-        const canopy = Math.min(width * 0.48, lib ? 19 : 13)
-        if (!passage) front(0, 2.2, 0.46, canopy * 0.72, 4.38, 0.62, glass)
-        if (!passage)
-          for (let i = -2; i <= 2; i++) front(i * canopy * 0.175, 2.18, 0.82, 0.104, 4.3, 0.12, 0x372f2d)
+      // Extruded mullions, floor bands and lintels give depth at eye level.
+      if (!lib && !link) {
+        for (const s of [-1, 1]) {
+          const u = s * (width / 2 - 0.5)
+          front(u, 2, 0.11, 0.71, 4, 0.34, stone)
+          for (let r = 0; r < 8; r++) front(u, 0.53 + r * 0.45, 0.288, 0.71, 0.024, 0.036, 0x8f877f)
+          if (floors > 1) front(u, h / 2 + 1.91, 0.14, 0.58, h - 4.47, 0.37, brick)
+        }
+        for (let i = 0; i < n; i++) {
+          const u = bay * (i - (n - 1) / 2)
+          if (name && (side === 0 || (side === 2 && passage)) && Math.abs(u) < 12.15) continue
+          const span = bay * 0.68 + 0.45
+          front(u, 3.64, 0.29, span, 0.16, 0.36, white)
+          for (const s of [-1, 1]) front(u + span * 0.48 * s, 2.18, 0.28, 0.12, 2.8, 0.16, trim)
+        }
+        if (hip)
+          for (let i = 0; i < n * 2; i++)
+            front((i + 0.5 - n) * bay * 0.5, h + 1.97, 1.09, 0.15, 0.24, 1.6, 0x4f413d)
+      }
+      if (name && (side === 0 || (side === 2 && (passage || link)))) {
+        const canopy = link ? 6.8 : Math.min(width * 0.6, lib ? 18.6 : 12.3)
         front(0, 4.6, 1.82, canopy, 1, 3.82, lib ? 0x734643 : shadow)
         front(0, 5.18, 1.82, canopy + 0.5, 0.2, 4.15, trim)
         for (const s of [-1, 1]) {
@@ -125,6 +179,37 @@ export function architecture(kit, data, ground) {
         const [sx, sz] = local(x0, z0, a, 0, 3.745)
         sign(name, sx, 4.62, sz, Math.min(canopy - 0.4, name.length * 1.12), 0.92, a, 'white')
         front(0, 0.026, 2.3, canopy + 0.4, 0.052, 4.6, trim)
+        front(0, 4.06, 1.82, canopy + 0.03, 0.11, 3.84, 0x92765b)
+        for (let j = -3; j <= 3; j++) front((j * canopy) / 8, 3.99, 2.08, 0.31, 0.06, 0.31, 0xffefc8)
+        const finish = lib ? 0xa07a46 : dorm ? 0x935a47 : mode === 'link' ? 0x475f64 : 0x475667
+        for (const s of [-1, 1]) {
+          const post = s * (canopy / 2 - 0.48)
+          front(post, 0.31, 3, 0.77, 0.61, 0.79, 0x8b837a)
+          front(post, 0.61, 3, 0.834, 0.081, 0.84, finish)
+          front(post, 3.82, 3, 0.79, 0.24, 0.78, finish)
+          front(post, 2.46, 3.304, 0.241, 0.726, 0.088, frame)
+          front(post, 2.46, 3.361, 0.179, 0.603, 0.061, 0xffdeb0)
+          for (let j of [-1, 0, 1]) front(post, 2.46 + j * 0.256, 3.402, 0.216, 0.031, 0.046, finish)
+          if (lib) {
+            // Layered brick pilasters and a recessed bronze reveal at the library.
+            for (let i = 0; i < 8; i++) front(post, 0.83 + 0.36 * i, 3, 0.596, 0.043, 0.591, 0x9a8675)
+            front(post + s * 0.85, 2, 3, 0.61, 4, 0.59, brick)
+            front(post + s * 0.85, 0.31, 3, 0.76, 0.61, 0.76, stone)
+            obstacle(...local(x0, z0, a, post + s * 0.85, 3), 0.7, 0.7, a, 4)
+          } else if (dorm || name === '县工委旧址') {
+            for (let j = 0; j < 8; j++)
+              front(post - s * (0.25 + j * 0.16), 3.84 + j * 0.019, 3, 0.17, 0.26 - j * 0.015, 0.36, 0x794736)
+          }
+        }
+        front(0, 4.135, 3.758, canopy + 0.12, 0.074, 0.093, finish)
+        front(0, 5.052, 3.756, canopy + 0.12, 0.069, 0.089, finish)
+        if (!link) {
+          const margin = canopy / 2 - Math.min(canopy - 0.4, name.length * 1.12) / 2
+          for (const s of [-1, 1])
+            for (let i = 0; i < Math.floor((margin - 0.35) / 0.259); i++) {
+              front(s * (canopy / 2 - 0.18 - i * 0.259), 4.581, 3.765, 0.088, 0.76, 0.122, finish)
+            }
+        }
       }
     }
     if (hip) {
@@ -139,13 +224,14 @@ export function architecture(kit, data, ground) {
     }
   }
   for (const b of data.buildings) {
+    footprint = b
     const { x, z, w, d, name, angle: a } = b
     switch (b.id % 100000) {
       case 84013:
         // Four wings form the open central court of the library.
         block(0, 24, 65, 20, 7, 0, false, '图书馆', 'library')
         for (let s of [-1, 1]) block(s * 24, -1, 16, 29.9, 7, 0, false, '', 'library')
-        block(0, -25, 65, 18, 7, 0, false, '学生活动中心', 'library')
+        block(0, -25, 65, 18, 7, PI, false, '学生活动中心', 'library')
         cylinder(4, 0.18, -5, 5.3, 5.45, 0.36, trim, 8)
         for (let i = 0; i < 8; i++)
           cylinder(
@@ -160,8 +246,8 @@ export function architecture(kit, data, ground) {
         cylinder(4, 5, -5, 0.05, 5.3, 2.6, 0x373b41, 8)
         break
       case 96215:
-        block(51.4, 237.7, 21, 63, 4, 0, true, '行政楼')
-        block(84.2, 258, 44.5, 22.6, 4, 0, true)
+        block(51.4, 237.7, 21, 63, 4, 0, true)
+        block(84.2, 258, 44.5, 22.6, 4, 0, true, '行政楼')
         break
       case 96216:
       case 98182:
@@ -190,18 +276,31 @@ export function architecture(kit, data, ground) {
         break
       case 39016:
       case 39017:
-        block(x, z, w, d, 2, a, false)
+        block(x, z, d, w, 2, a + PI / 2, false, name, 'link')
         break
       case 94008:
       case 94010:
       case 94013:
       case 94015:
-        block(x, z, w, d, 6, a, false, name, 'dorm')
+        block(x, z, w, d, 6, a + (name.includes('北') ? PI : 0), false, name, 'dorm')
+        break
+      case 39021:
+        block(x, z, d, w, 4, a + PI / 2, false, name)
         break
       default:
-        block(x, z, w, d, /馆|医务/.test(name) ? 3 : 4, a, !/馆|实验/.test(name), name)
+        block(
+          x,
+          z,
+          w,
+          d,
+          /馆|医务/.test(name) ? 3 : 4,
+          a + (name === '水声馆' || name === '海研楼' ? PI : 0),
+          !/馆|实验/.test(name),
+          name,
+        )
     }
   }
+  footprint = null
   // South gate and the inscribed limestone wall.
   for (let side of [-1, 1]) {
     let x = -3 + side * 14
@@ -216,13 +315,9 @@ export function architecture(kit, data, ground) {
     ])
       box(x, y, 288, W, H, W, stone)
     x = -3 + side * 24.6
-    box(x, 1.91, 288, 6.8, 3.82, 5.5, brick)
-    obstacle(x, 288, 6.8, 5.5, 0, 5)
-    box(x, 1.97, 290.78, 4.65, 2.03, 0.1, glass)
-    box(x, 1.97, 290.86, 0.11, 2.08, 0.11, frame)
+    register(side < 0 ? '南门西门房' : '南门东门房', x, 288, 0, 5.5, 'gate', false, 3.3)
     box(x, 3.76, 288, 7.4, 0.22, 6.1, white)
-    box(x, 2.04, 291, 0.14, 2.13, 0.08, 0x383639)
-    box(x - side * 3.48, 2, 288, 0.18, 2.4, 4, glass)
+    box(x, 3.94, 288, 6.8, 0.25, 5.5, brick)
     roof(x, 4.26, 288, 8.45, 7.5, 1.7)
     for (let i of [-1, 1]) box(x + i * 2.61, 1.93, 290.88, 0.36, 3.82, 0.54, white)
     for (let i = 0; i < 14; i++) {
@@ -252,7 +347,7 @@ export function architecture(kit, data, ground) {
       box(x, 0.48, 292.62, 0.065, 0.91, 0.07, 0x6a7779)
     }
     for (const z of [290.98, 292.62]) box(-3 + s * 12.35, 0.91, z, 2.24, 0.057, 0.077, 0x939798)
-    box(-3 + s * 24.64, 2.08, 290.93, 4.76, 0.08, 0.09, frame)
+
     for (let i of [-1, 1]) box(-3 + s * 24.64 + 1.47 * i, 1.94, 290.955, 0.075, 2.03, 0.09, frame)
   }
   for (const [x, z, here, there] of [
@@ -289,16 +384,17 @@ export function architecture(kit, data, ground) {
     tz = 144.76,
     y = ground(tx, tz)
   const tube = (h, t, b, len, c, n) => cylinder(tx, y + h, tz, t, b, len, c, n)
-  tube(0.29, 5.24, 5.52, 0.6, trim, 24)
-  tube(1.2, 4.1, 4.52, 1.42, white, 24)
-  const shaft = new T.CylinderGeometry(3.19, 4.05, 21.6, 48, 1, true)
+  register('启真塔', tx, tz, 0, 8, 'tower', false, 4, y + 0.1)
+  tube(3.66, 4.02, 4.11, 0.45, white, 48)
+  const shaft = new T.CylinderGeometry(3.19, 4.05, 19.48, 48, 1, true)
   const uv = shaft.attributes.uv
   for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 22.6, uv.getY(i) * 21.6)
-  shaft.translate(tx, y + 12.55, tz)
+  shaft.translate(tx, y + 13.59, tz)
   kit.mesh(shaft, brick)
   tube(23.66, 3.9, 3.13, 1.15, 0x864632, 48)
   tube(24.37, 4.07, 4.07, 0.51, 0xd9c5ad, 48)
-  tube(25.9, 2.89, 2.89, 2.87, 0xa85f44)
+  tube(25.9, 1.18, 1.18, 2.87, 0xa85f44)
+  tube(27.22, 2.49, 1.18, 0.27, 0x9b715a)
   tube(27.45, 3.37, 3.4, 0.34, 0xcdbea5)
   tube(28.9, 2.27, 2.27, 2.8, 0x7595a0)
   tube(30.45, 0.61, 2.78, 0.97, 0x28363f)
@@ -318,7 +414,15 @@ export function architecture(kit, data, ground) {
         box(tx + r * Math.sin(a), y + 5 + j * 4.74, tz + r * Math.cos(a), 0.49, 1.54, 0.19, 0x2b3641, a)
       }
   }
-  tube(25.81, 3.98, 3.98, 0.074, frame, 40)
-  tube(28.78, 3.22, 3.22, 0.066, frame, 40)
-  obstacle(tx, tz, 8.42, 8.42, 0, 31 + y)
+  // Rails are hollow so the viewing platform has an unobstructed sight line.
+  const iron = new T.MeshStandardMaterial({ color: frame, roughness: 0.52, metalness: 0.26 })
+  for (const [height, radius, thickness] of [
+    [25.81, 3.94, 0.042],
+    [25.18, 3.94, 0.023],
+    [28.78, 3.2, 0.039],
+  ]) {
+    const rail = new T.TorusGeometry(radius, thickness, 8, 72).rotateX(PI / 2).translate(tx, y + height, tz)
+    kit.mesh(rail, iron)
+  }
+  return entries
 }

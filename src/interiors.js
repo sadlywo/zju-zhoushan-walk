@@ -1,0 +1,237 @@
+import * as T from 'three'
+import { makeKit, masonry, canvasMap, random, PI } from './kit.js'
+import { fitRoom, furnishedRoom, pointAt, relative, insideEntry } from './rooms.js'
+
+function surfaces() {
+  const rnd = random(1910)
+  const tile = canvasMap(768, 768, (g, w, h) => {
+    g.fillStyle = '#928e81'
+    g.fillRect(0, 0, w, h)
+    for (let j = 0; j < 4; j++)
+      for (let i = 0; i < 4; i++) {
+        const p = 202 + Math.floor(rnd() * 15)
+        g.fillStyle = 'rgb(' + p + ',' + (p - 3) + ',' + (p - 11) + ')'
+        g.fillRect(i * 192 + 1, j * 192 + 1, 190, 190)
+      }
+    for (let i = 0; i < 46800; i++) {
+      g.fillStyle = rnd() > 0.6 ? '#fff9ee30' : '#453c3719'
+      g.fillRect(rnd() * w, rnd() * h, rnd() * 3, 1.8)
+    }
+  })
+  const wood = canvasMap(512, 512, (g, w, h) => {
+    for (let j = 0; j < 16; j++) {
+      const t = 138 + Math.round(rnd() * 46)
+      g.fillStyle = 'rgb(' + t + ',' + (t - 44) + ',' + (t - 81) + ')'
+      g.fillRect(0, j * 32, 512, 32)
+      for (let i = 0; i < 115; i++) {
+        g.fillStyle = rnd() > 0.4 ? '#47201520' : '#fff0c51c'
+        g.fillRect(rnd() * 550 - 110, j * 32 + rnd() * 32, 90 + rnd() * 211, rnd() * 1.8)
+      }
+      g.fillStyle = '#55230570'
+      g.fillRect(0, j * 32, 512, 1.5)
+      g.fillRect((j * 179) % 512, j * 32, 1.2, 32)
+    }
+  })
+  for (const map of [tile, wood]) {
+    map.wrapS = map.wrapT = T.RepeatWrapping
+    map.repeat.setScalar(1 / 3.2)
+  }
+  // Subtle plaster grain with light falloff at the skirting and ceiling.
+  const plaster = canvasMap(512, 512, (g, w, h) => {
+    const wash = g.createLinearGradient(0, 0, 0, h)
+    for (const [stop, c] of [
+      [0, '#aaa394'],
+      [0.07, '#eae5da'],
+      [0.24, '#fffdf7'],
+      [0.72, '#f7f6f2'],
+      [0.96, '#cec9bf'],
+      [1, '#aaa8a1'],
+    ])
+      wash.addColorStop(stop, c)
+    g.fillStyle = wash
+    g.fillRect(0, 0, w, h)
+    const sides = g.createLinearGradient(0, 0, w, 0)
+    for (const [stop, c] of [
+      [0, '#40392c38'],
+      [0.105, '#40392c00'],
+      [0.895, '#40392c00'],
+      [1, '#40392c38'],
+    ])
+      sides.addColorStop(stop, c)
+    g.fillStyle = sides
+    g.fillRect(0, 0, w, h)
+    g.fillStyle = '#57493515'
+    for (let i = 0; i < 49000; i++) g.fillRect(rnd() * w, rnd() * h, 1, 1)
+  })
+  const shade = canvasMap(96, 96, (g, w, h) => {
+    for (let i = 0; i < 21; i++) {
+      g.fillStyle = '#20180c08'
+      g.fillRect(i, i, w - 2 * i, h - 2 * i)
+    }
+  })
+  return {
+    plaster: new T.MeshLambertMaterial({ map: plaster }),
+    tile: masonry(tile, 0xfffcfa),
+    wood: masonry(wood, 0xfffbef),
+    window: new T.MeshPhongMaterial({
+      color: 0x8cb8c7,
+      transparent: true,
+      opacity: 0.24,
+      depthWrite: false,
+      shininess: 90,
+      specular: 0xbccfd9,
+    }),
+    frost: new T.MeshBasicMaterial({ color: 0xd4eaeb, transparent: true, opacity: 0.65, depthWrite: false }),
+    lit: new T.MeshBasicMaterial({ color: 0xfff1c9, toneMapped: false }),
+    contact: new T.MeshBasicMaterial({ map: shade, transparent: true, depthWrite: false }),
+  }
+}
+
+function slidingGlass(m, r) {
+  const panel = new T.Group()
+  const frame = new T.MeshLambertMaterial({ color: 0x263840 })
+  function piece(x, y, z, w, h, d, mat) {
+    const part = new T.Mesh(new T.BoxGeometry(w, h, d), mat)
+    part.position.set(x, y, z)
+    panel.add(part)
+  }
+  piece(0, 1.432, 0, r - 0.036, 2.796, 0.037, m.window)
+  for (const sign of [-1, 1]) {
+    piece((sign * (r - 0.032)) / 2, 1.435, 0, 0.038, 2.87, 0.067, frame)
+    piece(0, 1.436 + sign * 1.399, 0, r, 0.076, 0.078, frame)
+  }
+  piece(0, 1.222, 0, r, 0.085, 0.045, m.frost)
+  piece(0, 1.09, 0, r, 0.023, 0.046, m.frost)
+  return panel
+}
+
+function contacts(group, m, boxes) {
+  const shadows = new T.InstancedMesh(new T.PlaneGeometry().rotateX(-PI / 2), m.contact, boxes.length)
+  const o = new T.Object3D()
+  for (const [i, b] of boxes.entries()) {
+    o.position.set(b.x, 0.013, b.z)
+    o.scale.set(b.w * 1.35 + 0.42, 1, b.d * 1.35 + 0.42)
+    o.rotation.y = b.rot || 0
+    o.updateMatrix()
+    shadows.setMatrixAt(i, o.matrix)
+  }
+  group.add(shadows)
+}
+function transformed(e, b, shiftX = 0, shiftZ = 0) {
+  const [x, z] = pointAt(e, b.x + shiftX, b.z + shiftZ)
+  return { ...b, x, z, rot: e.rot + (b.rot || 0), h: e.base + b.h }
+}
+export function createInteriors(scene, kit, entries) {
+  const m = surfaces(),
+    templates = new Map(),
+    doorLeaf = slidingGlass(m, 1.91),
+    smallLeaf = slidingGlass(m, 1.13)
+  const lamps = [
+    new T.PointLight(0xfff2dc, 0, 10, 2),
+    new T.PointLight(0xfff7ed, 0, 10, 2),
+    new T.PointLight(0xfff7ed, 0, 10, 2),
+  ]
+  scene.add(...lamps)
+  const sets = []
+  function build(kind, s) {
+    const key = kind + s
+    if (!templates.has(key)) {
+      const group = new T.Group(),
+        k = makeKit(group, null, kit)
+      furnishedRoom(k, kind, s)
+      k.finish()
+      contacts(group, m, k.colliders)
+      templates.set(key, { group, boxes: k.colliders })
+    }
+    return templates.get(key)
+  }
+  for (const e of entries) {
+    const group = new T.Group()
+    group.name = e.name + ' / 首层'
+    group.position.set(e.x, e.base, e.z)
+    group.rotation.y = e.rot
+    scene.add(group)
+    const k = makeKit(group, null, kit)
+    fitRoom(k, e, m)
+    k.finish()
+    for (const b of k.colliders) kit.colliders.push(transformed(e, b))
+    const detail = new T.Group()
+    const doors = []
+    if (e.half > 10) {
+      for (const s of [-1, 1]) {
+        const { group: template, boxes } = build(e.kind, s)
+        const room = template.clone()
+        room.position.set(s * 6.4, 0.017, -10.125)
+        detail.add(room)
+        for (const b of boxes) kit.colliders.push(transformed(e, b, s * 6.4, -10.125))
+      }
+      group.add(detail)
+    }
+    if (e.kind !== 'tower') {
+      for (const s of [-1, 1]) {
+        const leaf = (e.kind === 'gate' ? smallLeaf : doorLeaf).clone()
+        leaf.position.set(s * (e.kind === 'gate' ? 0.565 : 0.955), 0, 0.118)
+        group.add(leaf)
+        doors.push(leaf)
+      }
+    }
+    sets.push({ group, detail, doors, e, open: 0 })
+  }
+  function update(pos, dt, flying) {
+    let nearest = Infinity,
+      entry = null,
+      room = null,
+      near = null,
+      nearestDoor = 8.5
+    for (const set of sets) {
+      const { e, group, detail, doors } = set
+      const dist = Math.hypot(pos.x - e.x, pos.z - e.z)
+      detail.visible = !flying && dist < 56
+      group.visible = flying || dist < 173
+      if (dist > 36) continue
+      const [x, z] = relative(e, pos.x, pos.z)
+      const inside = insideEntry(e, x, z)
+      if (inside) {
+        room = { e, x, z }
+      }
+      if (dist < nearest) {
+        entry = e
+        nearest = dist
+      }
+      if (dist < nearestDoor && z >= 0 && Math.abs(x) < 5.4) {
+        near = e
+        nearestDoor = dist
+      }
+      if (!doors.length) continue
+      // The opening is fully clear before the player reaches the threshold.
+      const openness =
+        T.MathUtils.smoothstep(4.5 - Math.abs(z), 0, 3.15) *
+        (1 - T.MathUtils.smoothstep(Math.abs(x), 2.25, 4.5))
+      set.open = openness > set.open ? openness : T.MathUtils.damp(set.open, openness, 6.6, dt)
+      const shift = (e.kind === 'gate' ? 1.13 : 1.91) * (0.5 + set.open * 1.04)
+      doors[0].position.x = -shift
+      doors[1].position.x = shift
+    }
+    if (room) entry = room.e
+    const enabled = entry && !flying && nearest < 28
+    const spots =
+      entry?.half > 10
+        ? [
+            [0, -2.68],
+            [-6.4, -9.67],
+            [6.4, -9.67],
+          ]
+        : [[0, -Math.min(4, (entry?.d || 0) / 2)]]
+    for (let i = 0; i < 3; i++) {
+      const l = lamps[i]
+      l.intensity = 0
+      if (enabled && spots[i]) {
+        const [x, z] = pointAt(entry, ...spots[i])
+        l.position.set(x, entry.base + 3.31, z)
+        l.intensity = i ? 26 : 19
+      }
+    }
+    return { room, near }
+  }
+  return { update }
+}

@@ -55,26 +55,47 @@
         <span><kbd>V</kbd> 切换视角</span>
       </div>
       <button class="glass go" id="openMap"><i data-icon="map"></i>校园导览</button>
+      <button class="glass go" id="buildings" title="楼宇入口（B）"><i data-icon="door"></i>楼宇入口</button>
+      <div id="indoor" class="glass" hidden>
+        <button id="leftRoom" hidden><kbd>4</kbd><span></span></button>
+        <button id="rightRoom" hidden><kbd>5</kbd><span></span></button>
+        <button id="action"><kbd>E</kbd><span></span></button>
+      </div>
       <div id="joystick"><div></div></div>
       <button id="run" class="glass" aria-pressed="false">跑</button>
     </div>
     <dialog id="atlas" class="panel">
       <div class="bar">
-        <h2>校园导览</h2>
+        <div class="tabs">
+          <button id="landmarkTab" aria-pressed="true">校园导览</button>
+          <button id="buildingTab" aria-pressed="false">楼宇入口</button>
+        </div>
         <button class="close" aria-label="关闭"><i data-icon="close"></i></button>
       </div>
       <div class="atlasGrid">
         <div id="paper">
           <canvas id="overview" width="1080" height="1080"></canvas>
           <div id="dots"></div>
+          <div id="entryDots" hidden></div>
         </div>
-        <div class="side">
+        <div class="side" id="landmarkList">
           <p>选择地点，直接前往</p>
           <div id="places"></div>
         </div>
+        <div id="entryPanel" hidden>
+          <input
+            id="findEntry"
+            type="search"
+            aria-label="查找楼宇或房间"
+            placeholder="搜索楼名或房间"
+            autocomplete="off"
+          />
+          <p class="entryHelp">点楼名进楼，或选「门口」步行进入</p>
+          <div id="entryList"></div>
+        </div>
       </div>
       <footer>
-        示意模型，建筑高度与景观为估算。
+        室内按用途模拟，建筑高度与景观为估算。
         <a target="_blank" rel="noopener noreferrer" href="https://www.openstreetmap.org/copyright"
           >© OpenStreetMap contributors</a
         >
@@ -94,6 +115,12 @@
         <dd>1 跟随 · 2 第一人称 · 3 航拍</dd>
         <dt>校园导览</dt>
         <dd>M 打开地图，选择地点传送</dd>
+        <dt>楼宇入口</dt>
+        <dd>按 B 选择楼宇，前往门口或直接进楼</dd>
+        <dt>室内导航</dt>
+        <dd>沿门厅指示牌步行，或按 4 / 5 直达两侧房间</dd>
+        <dt>进出与登塔</dt>
+        <dd>走过门洞即可进出。按 E 快捷进出、登塔或下塔</dd>
         <dt>光照 / 拍照</dt>
         <dd>T 切换晴昼与黄昏，P 保存照片</dd>
         <dt>界面 / 全屏</dt>
@@ -102,7 +129,7 @@
         <dd>R 重置位置和相机</dd>
       </dl>
       <p>手机上用左侧摇杆移动，右侧滑动环视，双指缩放。航拍时可自由移动，切回步行后回到人物所在位置。</p>
-      <footer>非官方室外漫游，部分细节依据照片与地图重建。</footer>
+      <footer>非官方校园漫游，首层室内和观景台为模拟空间。</footer>
     </dialog>
     <div id="toast" role="status"></div>
     <div id="loading">

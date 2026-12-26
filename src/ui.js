@@ -1,4 +1,6 @@
+import { programs, roomName } from './rooms.js'
 const icons = {
+  door: '<path d="M3 21h18M5 21V4L16 2v19M16 5h3v16M12 12v1"/>',
   walk: '<circle cx="14" cy="4" r="2"/><path d="m6 13 1-4 5-2 3 5 4 1M12 8l-2 7 5 3 1 4m-6-7-2 4-4 2"/>',
   eye: '<path d="M2 12Q12 -4 22 12Q12 28 2 12Z"/><circle cx="12" cy="12" r="3"/>',
   bird: '<path d="m2 10 10-6 10 6-10 6ZM3 15l9 5 9-5"/>',
@@ -25,7 +27,7 @@ export function notify(msg) {
   timer = setTimeout(() => el.classList.remove('show'), 1900)
 }
 import { stops } from './locations.js'
-export function setupMap(data, jump) {
+export function setupMap(data, jump, entries, visit) {
   const atlas = $('#atlas'),
     mini = $('#locator'),
     big = $('#overview')
@@ -135,18 +137,20 @@ export function setupMap(data, jump) {
     )
     g.restore()
   }
-  function update(x, z, heading, force = false) {
-    const key = [Math.round(x * 2), Math.round(z * 2), Math.round(heading * 40)].join()
+  function update(x, z, heading, force = false, room = null, deck = false) {
+    const key = [Math.round(x * 3), Math.round(z * 3), Math.round(heading * 40), room?.e.name, deck].join()
     if (last === key && !force) return
     last = key
     cx = x
     cz = z
-    render(mini, x, z, heading, false)
+    if (room) floorPlan(mini, room, heading, deck)
+    else render(mini, x, z, heading, false)
     if (atlas.open) render(big, x, z, heading, true)
     const nearest = stops.map(([name, u, v]) => [name, Math.hypot(u - x, v - z)])
     for (const b of data.buildings)
       if (b.w > 22) nearest.push([b.name.replace('舟山校区', ''), Math.hypot(b.x - x, b.z - z)])
-    if (Math.abs(x + 4) < 32 && z > 110 && z < 263) $('#place').textContent = '校园中轴'
+    if (room) $('#place').textContent = room.e.name + ' · ' + roomName(room.e, room.x, room.z, deck)
+    else if (Math.abs(x + 4) < 32 && z > 110 && z < 263) $('#place').textContent = '校园中轴'
     else $('#place').textContent = nearest.sort((a, b) => a[1] - b[1])[0][0]
   }
   stops.forEach(([name, x, z], i) => {
@@ -164,7 +168,71 @@ export function setupMap(data, jump) {
     $('#dots').append(dot)
     $('#places').append(row)
   })
+  function chooseTab(show) {
+    $('#buildingTab').setAttribute('aria-pressed', show)
+    $('#landmarkTab').setAttribute('aria-pressed', !show)
+    $('#entryPanel').hidden = $('#entryDots').hidden = !show
+    $('#landmarkList').hidden = $('#dots').hidden = show
+    if (show) {
+      $('#findEntry').value = ''
+      filterEntries()
+    }
+  }
+  const filterEntries = () => {
+    const q = $('#findEntry').value.trim().toLowerCase()
+    const rows = $('#entryList').children
+    let found = 0
+    entries.forEach((e, i) => {
+      const hide = !(e.name + programs[e.kind].slice(0, 3).join(' ')).toLowerCase().includes(q)
+      rows[i].hidden = $('#entryDots').children[i].hidden = hide
+      if (!hide) found++
+    })
+    $('#entryList').classList.toggle('empty', !found)
+    $('#entryList').scrollTop = 0
+  }
+  $('#findEntry').oninput = filterEntries
+  $('#buildingTab').onclick = () => chooseTab(true)
+  $('#landmarkTab').onclick = () => chooseTab(false)
+  entries.forEach((e, i) => {
+    const row = document.createElement('div')
+    const dot = document.createElement('button')
+    const label = programs[e.kind].slice(0, 2).filter(Boolean).join(' · ')
+    row.innerHTML =
+      '<button class="enter" title="直接进入' +
+      e.name +
+      '"><b><em>' +
+      String(i + 1).padStart(2, '0') +
+      '</em>' +
+      e.name +
+      '</b><span>' +
+      label +
+      '</span></button><button class="porch" title="前往' +
+      e.name +
+      '门口">门口</button>'
+    dot.textContent = i + 1
+    dot.title = e.name
+    dot.style.left = 50 + (e.x - 72) / 9.02 + '%'
+    dot.style.top = 50 + (e.z + 75) / 9.02 + '%'
+    row.querySelector('.enter').onclick = dot.onclick = () => {
+      atlas.close()
+      visit(e, 'inside')
+    }
+    row.querySelector('.porch').onclick = () => {
+      atlas.close()
+      visit(e, 'outside')
+    }
+    row.onmouseenter = () => dot.classList.add('selected')
+    row.onmouseleave = () => dot.classList.remove('selected')
+    $('#entryList').append(row)
+    $('#entryDots').append(dot)
+  })
+  $('#buildings').onclick = () => {
+    chooseTab(true)
+    atlas.showModal()
+    last = ''
+  }
   $('#map').onclick = $('#openMap').onclick = () => {
+    chooseTab(false)
     atlas.showModal()
     document.querySelectorAll('#places span').forEach((span, i) => {
       const [, x, z] = stops[i]
@@ -180,4 +248,59 @@ export function setupMap(data, jump) {
     }
   })
   return update
+}
+
+function floorPlan(canvas, { e, x, z }, heading, deck) {
+  const g = canvas.getContext('2d'),
+    w = canvas.width,
+    h = canvas.height
+  const width = e.half,
+    depth = e.passage || width < 10 ? e.d : 15.25
+  const scale = Math.min((w - 58) / (width * 2), (h - 54) / depth)
+  const roomPrograms = programs[e.kind]
+  g.fillStyle = '#163148'
+  g.fillRect(0, 0, w, h)
+  g.save()
+  g.translate(w / 2, h / 2 + (depth * scale) / 2)
+  g.scale(scale, scale)
+  g.fillStyle = '#d4e6e2'
+  g.fillRect(-width, -depth, 2 * width, depth)
+  g.fillStyle = '#43d0ac'
+  g.fillRect(-1.24, -0.22, 2.48, 0.46)
+  g.font = 'bold ' + 18 / scale + 'px Microsoft YaHei'
+  g.textAlign = 'center'
+  if (width > 10) {
+    for (const s of [-1, 1]) {
+      g.fillStyle = '#72acb4'
+      g.fillRect(s * 6.4 - 4, -15, 8, 10)
+      g.fillStyle = '#e2f0eb'
+      g.fillRect(s * 6.4 - 1.18, -5.25, 2.36, 0.47)
+      if (depth > 15.25) {
+        g.fillStyle = '#284457'
+        g.fillRect(s * 6.4 - 4.19, -depth, 8.38, depth - 15)
+      }
+      g.fillStyle = '#102f41'
+      g.fillText(roomPrograms[+(s > 0)], s * 6.4, -9.5, 7.55)
+    }
+  } else {
+    g.fillStyle = '#184459'
+    g.fillText(roomPrograms[deck ? 1 : 0], 0, -depth + 0.94)
+  }
+  g.fillStyle = '#fff'
+  g.fillText('出口', 0, 21 / scale)
+  g.translate(x, z)
+  g.rotate(heading + e.rot)
+  g.scale(1 / scale, 1 / scale)
+  g.beginPath()
+  g.moveTo(0, -20)
+  g.lineTo(14, 14)
+  g.lineTo(0, 7)
+  g.lineTo(-14, 14)
+  g.closePath()
+  g.fillStyle = '#0074b5'
+  g.fill()
+  g.strokeStyle = 'white'
+  g.lineWidth = 3
+  g.stroke()
+  g.restore()
 }
