@@ -1,5 +1,8 @@
 import { programs, roomName } from './rooms.js'
 const icons = {
+  kick: '<circle cx="15" cy="4.5" r="2"/><path d="m19 10-4-3-6 5-6 1m8-3 2 4 9-6m-9 6-5 6-6 0M8 4h-6m3 4H2"/>',
+  basketball:
+    '<circle cx="12" cy="12" r="10"/><path d="M4.9 4.9 19.1 19.1M4.9 19.1 19.1 4.9M2 12a10 10 0 0 0 10-10m0 20a10 10 0 0 1 10-10"/>',
   profile: '<circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 6 0 0 1 16 0v2Z"/>',
   car: '<path d="m3 11 2.5-6h13l2.5 6v7H3Zm0 0h18M6 18v2m12-2v2M6 14h2m8 0h2"/>',
   bike: '<circle cx="5.5" cy="16" r="4"/><circle cx="18.5" cy="16" r="4"/><path d="m5.5 16 4-8h6.5l-4.5 8h-6m6 0L8 5H6m12.5 11-4-12H18"/>',
@@ -71,7 +74,7 @@ export function setupMap(data, jump, entries, visit, vehicles, locateVehicle) {
     path(data.boundary, '#e8ebdb')
     for (const a of data.green) path(a.points, '#b7d9b0')
     for (const a of data.water) path(a.points, '#86c6d9')
-    for (const a of data.sports) path(a.points, '#d9aa8f')
+    for (const a of data.sports) path(a.points, a.kind === 'basketball' ? '#e59159' : '#d9aa8f')
     for (const a of data.roads) path(a.points, '#fafaf7', a.width + 2)
     for (const a of data.buildings) {
       path(a.points, '#c39482')
@@ -81,6 +84,11 @@ export function setupMap(data, jump, entries, visit, vehicles, locateVehicle) {
     g.fillRect(-31, 282, 57, 36)
     g.fillStyle = '#9aaba2'
     g.fillRect(-17, 286, 28, 6)
+    g.save()
+    g.translate(151.185, -302.195)
+    g.rotate(0.797)
+    g.fillRect(-19, -2.5, 38, 5)
+    g.restore()
     if (!isBig) {
       g.fillStyle = '#39594d'
       g.font = 'bold 8px Microsoft YaHei'
@@ -210,7 +218,10 @@ export function setupMap(data, jump, entries, visit, vehicles, locateVehicle) {
         const { x, z } = v.position
         dot.style.left = 50 + (x - 72) / 9.02 + '%'
         dot.style.top = 50 + (z + 75) / 9.02 + '%'
-        row.querySelector('b').textContent = Math.round(Math.hypot(cx - x, cz - z)) + ' m'
+        const tag = v.type === 'm4' ? '主车' : v.body.autonomous ? '可接管' : v.bike ? '单车' : '停放'
+        row.dataset.status = dot.dataset.status = v.body.driven ? '驾驶中' : tag
+        row.querySelector('b').textContent =
+          row.dataset.status + ' · ' + Math.round(Math.hypot(cx - x, cz - z)) + ' m'
       })
       $('#fleet').scrollTop = 0
     }

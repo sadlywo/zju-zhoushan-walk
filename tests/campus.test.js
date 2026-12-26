@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { Vector3, PlaneGeometry } from 'three'
 import { architecture } from '../src/architecture.js'
 import { ground, inside, makeSurfaceIndex } from '../src/grounds.js'
+import { inNorthPlaza } from '../src/northGate.js'
 import { stops } from '../src/locations.js'
 import { moveWithCollisions, strideLength } from '../src/walker.js'
 
@@ -46,10 +47,11 @@ test('地标与校园数据坐标一致', () => {
   assert.equal(ground(0, 0), 0)
   assert(inside(220, 185, campus.water[0].points))
 })
-test('十个目的地位于室外且未落入湖中', () => {
-  assert.equal(stops.length, 10)
+test('十二个目的地位于室外且未落入湖中', () => {
+  assert.equal(stops.length, 12)
   for (const [name, x, z] of stops) {
-    if (name !== '南门广场') assert(inside(x, z, campus.boundary), name)
+    if (name === '北门') assert(inNorthPlaza(x, z), name)
+    else if (name !== '南门广场') assert(inside(x, z, campus.boundary), name)
     assert(!inside(x, z, campus.water[0].points), name)
     const p = new Vector3(x, 0, z)
     moveWithCollisions(p, 0, 0, walls)

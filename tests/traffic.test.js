@@ -2,8 +2,10 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { Scene, Vector3 } from 'three'
-import { createTraffic } from '../src/traffic.js'
+import { createTraffic, driving } from '../src/traffic.js'
 import { createBikes } from '../src/bikes.js'
+import { fieldPoint } from '../src/stadium.js'
+import { northPoint } from '../src/northGate.js'
 import { moveWithCollisions } from '../src/walker.js'
 import { architecture } from '../src/architecture.js'
 import { ground } from '../src/grounds.js'
@@ -30,13 +32,14 @@ function setup() {
   architecture(kit, data, ground)
   const cars = createTraffic(scene, kit, data, ground)
   const cycles = createBikes(scene, kit, data, ground)
-  return { cars, cycles, kit }
+  return { cars, cycles, kit, scene }
 }
 
-test('首辆汽车和自行车的上车、下车与再次上车位置可达', () => {
+test('全部汽车和自行车的上车、下车与再次上车位置可达', () => {
   const { cars, cycles, kit } = setup()
   assert.equal(cycles.bikes.length, 5)
-  assert.ok(cars.cars.length >= 5)
+  assert.equal(cars.cars.filter((v) => v.body.autonomous).length, 22)
+  assert.equal(new Set(cars.cars.map((v) => v.name)).size, cars.cars.length)
   for (const [api, rides] of [
     [cars, cars.cars],
     [cycles, cycles.bikes],
@@ -56,14 +59,15 @@ test('首辆汽车和自行车的上车、下车与再次上车位置可达', ()
   }
 })
 
-test('驾驶时遇到行人停车，反向操作倒车，墙体和路障不能穿过', () => {
+test('驾驶时避让无碰撞动作的行人，反向操作倒车，墙体和路障不能穿过', () => {
   const { cars, kit } = setup()
   const car = cars.cars[0]
   assert.ok(cars.enter(car))
   const person = { position: new Vector3(-9.2, 0, 310) }
   for (let i = 0; i < 105; i++) cars.drive(car, dt, 1, 0, false, [person])
   assert.equal(car.speed, 0)
-  assert.ok(car.position.z > 312.8 && car.position.z < 313.3)
+  const gap = car.position.z - car.body.d / 2 - person.position.z
+  assert.ok(gap >= 0.59 && gap < 0.75)
   const z = car.position.z
   for (let i = 0; i < 24; i++) cars.drive(car, dt, -1, 0, false, [])
   assert.ok(car.position.z > z + 0.5)
@@ -71,8 +75,32 @@ test('驾驶时遇到行人停车，反向操作倒车，墙体和路障不能�
   assert.equal(car.speed, 0)
   kit.obstacle(-9.2, 308, 5, 0.035)
   for (let i = 0; i < 60; i++) cars.drive(car, 0.18, 1, 0, false, [])
-  assert.ok(car.position.z > 310.28 && car.position.z < 310.55)
+  const clearance = car.position.z - car.body.d / 2 - 308 - 0.035 / 2
+  assert.ok(clearance >= 0.056 && clearance < 0.216)
   assert.equal(car.speed, 0)
+})
+
+test('南门首车为蓝色 M4，车辆模型跟随实际转向和位移，驾驶舱隐藏司机', () => {
+  const { cars, scene } = setup()
+  const car = cars.cars[0]
+  assert.equal(car.type, 'm4')
+  assert.equal(car.paint, 0x1268d9)
+  const coupe = scene.getObjectByName('traffic/M4')
+  const driver = coupe.getObjectByName('Driver')
+  const wheel = coupe.getObjectByName('Steering')
+  assert.ok(!driver.visible)
+  assert.ok(cars.enter(car))
+  const camera = { position: new Vector3(-8, 3, 322) }
+  for (let i = 0; i < 10; i++) {
+    cars.drive(car, dt, 1, 1, false)
+    cars.update(dt, null, camera)
+  }
+  assert.ok(coupe.position.equals(car.position))
+  assert.equal(coupe.rotation.y, car.body.rot)
+  assert.ok(driver.visible && Math.abs(wheel.rotation.z) > 0.1)
+  camera.position.copy(car.position).add(new Vector3(0.37, 1.116, -0.245))
+  cars.update(dt, null, camera)
+  assert.ok(!driver.visible)
 })
 
 test('自行车踏板随骑行转动，向右转弯，刹车和低速后退', () => {
@@ -116,10 +144,78 @@ test('南门接驳车遇到站立访客让行，访客走开后重新前行', ()
   for (let i = 0; i < 240; i++) cars.update(dt, p, null, [])
   const stopped = bus.z
   assert.ok(stopped > 308 && stopped < 313, p.z + ' ' + stopped)
+  assert.equal(cars.nearest(p)?.body, bus)
   for (let i = 0; i < 30; i++) cars.update(dt, p, null, [])
   assert.equal(bus.z, stopped)
   for (let i = 0; i < 90; i++) cars.update(dt, null, null, [])
   assert.ok(bus.z > stopped + 3)
+})
+
+test('地图临停车流，超时后恢复；接管不复制车辆，下车原地停放并可重新驾驶', () => {
+  const { cars, kit } = setup()
+  const fleet = cars.cars.filter((v) => v.body.autonomous)
+  const total = kit.colliders.length
+  for (const v of fleet) cars.requestStop(v)
+  const points = fleet.map((v) => v.position.clone())
+  for (let i = 0; i < 290; i++) cars.update(dt, null, null)
+  fleet.forEach((v, i) => {
+    assert.ok(v.position.equals(points[i]))
+    assert.ok(v.brake && v.body.autonomous)
+  })
+  for (let i = 0; i < 45; i++) cars.update(dt, null, null)
+  fleet.forEach((v, i) => {
+    assert.ok(v.position.distanceTo(points[i]) > 0.35)
+    const position = v.position.clone(),
+      speed = v.speed
+    assert.ok(cars.enter(v))
+    assert.equal(v.body.autonomous, false)
+    assert.equal(v.body.driven, true)
+    assert.equal(v.speed, speed)
+    cars.update(dt, null, null)
+    assert.ok(v.position.equals(position), v.name)
+    cars.drive(v, dt, 1, 0, false)
+    assert.ok(v.position.distanceTo(position) > 0, v.name)
+    const exit = cars.exit(v)
+    assert.equal(cars.nearest(exit), v)
+    assert.ok(cars.enter(v))
+    assert.ok(cars.exit(v))
+    assert.equal(v.body.moving, false)
+    assert.equal(kit.colliders.filter((b) => b === v.body).length, 1)
+    points[i].copy(v.position)
+  })
+  assert.equal(kit.colliders.length, total)
+  for (let i = 0; i < 90; i++) cars.update(dt, null, null)
+  fleet.forEach((v, i) => assert.ok(v.position.distanceTo(points[i]) < 0.01))
+})
+
+test('后车在被接管的巴士后等待，巴士驶离后通过原车道', () => {
+  const { cars } = setup()
+  const [bus, following] = cars.cars.filter((v) => v.body.autonomous)
+  for (let i = 0; i < 120; i++) cars.update(dt, null, null)
+  assert.ok(cars.enter(bus))
+  assert.ok(cars.exit(bus))
+  const stopped = bus.position.clone()
+  for (let i = 0; i < 810; i++) cars.update(dt, null, null)
+  assert.equal(following.speed, 0)
+  assert.ok(following.position.distanceTo(stopped) > (bus.body.d + following.body.d) / 2)
+  assert.ok(cars.enter(bus))
+  for (let i = 0; i < 85; i++) {
+    cars.drive(bus, dt, 1, 0, false)
+    cars.update(dt, null, null)
+  }
+  assert.ok(cars.exit(bus))
+  for (let i = 0; i < 135; i++) cars.update(dt, null, null)
+  assert.ok(following.position.z > stopped.z + 2)
+})
+
+test('车辆可通行南北门外广场，不能驶入下沉球场或踏上看台边缘', () => {
+  const controls = driving({ colliders: [] }, data, () => 0, [])
+  const blocked = ([x, z], rot = 0) => controls.blocked({ x, z, rot, w: 2, d: 4.6 }, null, [])
+  assert.equal(blocked([0, 326.55]), false)
+  assert.equal(blocked(northPoint(5.4, -16)), false)
+  assert.equal(blocked(fieldPoint(0, 0)), true)
+  const angle = data.sports.find((field) => field.kind === 'soccer').angle
+  assert.equal(blocked(fieldPoint(0, 60), angle), true)
 })
 
 test('南门两侧预留车道可通行，校名墙仍阻挡直行', () => {

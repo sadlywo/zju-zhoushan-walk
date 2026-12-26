@@ -149,7 +149,7 @@ export function createSpawn(walker, map, handlers) {
     add(String(i), pt[0], '#choices', '<b>' + String(i + 1).padStart(2, '0') + '</b>' + pt[0], pt),
   )
   add('pool', '圆池馆', '#special', icon('pin') + '圆池馆')
-  add('car', '汽车旁', '#special', icon('car') + '汽车旁')
+  add('car', '郭少的 M4 旁', '#special', icon('car') + '郭少的 M4')
   add('bike', '单车旁', '#special', icon('bike') + '单车旁')
   const marker = add('saved', '自定锚点', '#special', icon('pin') + '自定锚点')
   if (!targets.has(anchor) || (anchor === 'saved' && !custom)) anchor = '0'

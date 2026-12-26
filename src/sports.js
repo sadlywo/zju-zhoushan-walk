@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { INNER, LANE, STRAIGHT, TRACK_Y } from './stadium.js'
 
 const PI = Math.PI
 const WHITE = 0xf2f3e9,
@@ -7,9 +8,6 @@ const WHITE = 0xf2f3e9,
   BLUE = 0x206583
 const PAINT = '#fcf8e9'
 const Y = 0.06
-const STRAIGHT = 42.195,
-  INNER = 36.5,
-  LANE = 1.22
 const OUTER = INNER + LANE * 8
 
 function circle(ctx, x, y, r, fill = false) {
@@ -232,7 +230,8 @@ export function createSports(scene, sports, colliders) {
     const w = Math.max(site.w, site.d),
       d = Math.min(site.w, site.d)
     const rot = site.angle + (site.w < site.d ? PI / 2 : 0)
-    const matrix = new THREE.Matrix4().makeRotationY(rot).setPosition(site.x, Y, site.z)
+    const floorY = site.kind === 'soccer' ? TRACK_Y : Y
+    const matrix = new THREE.Matrix4().makeRotationY(rot).setPosition(site.x, floorY, site.z)
     floors.add(site, matrix, w, d)
 
     function block(x, z, width, depth) {
@@ -302,27 +301,6 @@ export function createSports(scene, sports, colliders) {
           }
           block(px, pz, 0.84, 0.84)
         }
-        // Two covered seating sections leave an entrance at midfield.
-        const cx = 14 * sign
-        for (let row = 0; row < 5; row++) {
-          const y = 0.39 + 0.34 * row,
-            z = -50.5 - 0.88 * row
-          cuboid(cx, (y - Y) / 2, z, 25, y + Y, 0.9, 0xbabcb8)
-          for (let seat = -20; seat <= 20; seat++) {
-            if (Math.abs(seat) < 2 || Math.abs(seat) > 18) continue
-            const sx = cx + seat * 0.61,
-              tone = row % 3 === 2 ? 0x77b3c5 : BLUE
-            cuboid(sx, y + 0.08, z, 0.53, 0.15, 0.44, tone)
-            cuboid(sx, y + 0.31, z - 0.19, 0.53, 0.39, 0.065, tone)
-          }
-        }
-        for (const post of [-12, 0, 12]) {
-          bar(vec(cx + post, 1.73, -54.22), vec(cx + post, 5.15, -54.22), 0.095, METAL)
-          bar(vec(cx + post, 3.9, -54.22), vec(cx + post, 5.15, -50.08), 0.08, METAL)
-          cuboid(cx + post, 5.03, -52.25, 0.18, 0.21, 5.64, WHITE)
-        }
-        cuboid(cx, 5.21, -52.25, 25.8, 0.22, 5.86, 0x56849a)
-        block(cx, -52.25, 25, 4.45)
       }
     } else if (site.kind === 'basketball') {
       for (const side of [-1, 1]) {

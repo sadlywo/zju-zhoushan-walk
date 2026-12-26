@@ -9,13 +9,15 @@ import { transport } from './ride.js'
 import { hallViews } from './halls.js'
 import { asset } from './assets.js'
 import { createPedestrians } from './pedestrians.js'
-import data from './osm.json'
+import data from './osm.json' with { type: 'json' }
 import { makeKit } from './kit.js'
 import { architecture } from './architecture.js'
 import { addCampusDetails } from './campusDetails.js'
 import { createInteriors } from './interiors.js'
 import { pointAt, programs, relative, roomName } from './rooms.js'
 import { grounds, ground, inside } from './grounds.js'
+import { inNorthPlaza } from './northGate.js'
+import { createBasketball } from './basketball.js'
 import { createSports } from './sports.js'
 import { createWalker, moveWithCollisions } from './walker.js'
 import { stops } from './locations.js'
@@ -98,6 +100,9 @@ async function start() {
   const { waterUpdate, surfaceHeight } = grounds(scene, kit, data)
   addCampusDetails(scene, kit, data, ground)
   const traffic = createTraffic(scene, kit, data, surfaceHeight)
+  const basketball = createBasketball(scene, data.sports, walker.root.position)
+  const driverEye = new T.Vector3(),
+    vertical = new T.Vector3(0, 1, 0)
   const cycles = createBikes(scene, kit, data, surfaceHeight)
   const rides = transport(traffic, cycles, kit.colliders)
   let social,
@@ -141,6 +146,7 @@ async function start() {
   }
   $('#selfie').onclick = () => {
     if (selfie) return endPortrait()
+    if (basketball.playing) return notify('请先按 E 放球')
     if (rides.vehicle || mode === 2) return notify('请先回到步行状态')
     if (mode !== 0) setMode(0)
     selfie = { orbit: 0.14, tilt: -0.045, height: 0.52 }
@@ -149,6 +155,7 @@ async function start() {
   function setMode(to) {
     endPortrait()
     if (to === 2 && mode !== 2) {
+      basketball.drop()
       social?.cancel()
       walkingYaw = yaw
       fly.set(64, 0, -38)
@@ -161,7 +168,16 @@ async function start() {
       if (rides.vehicle) {
         lastDrag = 0
         yaw = rides.vehicle.yaw
-        pitch = to === 1 ? (rides.vehicle.bike ? -0.23 : -0.13) : rides.vehicle.bike ? -0.145 : -0.288
+        pitch =
+          to === 1
+            ? rides.vehicle.bike
+              ? -0.23
+              : rides.vehicle.type === 'm4'
+                ? -0.17
+                : -0.13
+            : rides.vehicle.bike
+              ? -0.145
+              : -0.288
       }
     }
     mode = to
@@ -178,13 +194,15 @@ async function start() {
     document
       .querySelectorAll('[data-mode]')
       .forEach((el) => el.setAttribute('aria-pressed', Number(el.dataset.mode) === mode))
-    camera.near = mode === 2 ? 1.4 : 0.19
-    normalFov = mode === 1 ? 69 : mode === 2 ? 56 : 52
+    const cockpit = mode === 1 && rides.vehicle?.type === 'm4'
+    camera.near = mode === 2 ? 1.4 : cockpit ? 0.042 : 0.19
+    normalFov = cockpit ? 73 : mode === 1 ? 69 : mode === 2 ? 56 : 52
     camera.fov = normalFov
     velocity.set(0, 0)
     camera.updateProjectionMatrix()
   }
   function clearTraveller() {
+    basketball.drop()
     social?.cancel()
     rides.leave(true)
     run = false
@@ -203,10 +221,10 @@ async function start() {
     tight = 0
     setMode(0)
     yaw = bodyAngle = a
-    pos.set(x, ground(x, z) + 0.042, z)
+    pos.set(x, surfaceHeight(x, z) + 0.005, z)
     speed = 0
     distance = i === 0 ? 6.55 : 6.15
-    pitch = [-0.064, 0.068, -0.32, 0.063, 0.027, -0.063, 0, 0.04, 0.02, -0.048][i]
+    pitch = [-0.064, 0.068, -0.32, 0.063, 0.027, -0.267, 0, 0.04, 0.02, -0.048, -0.112, 0.025][i]
     if (i === 3 && camera.aspect < 0.85) {
       yaw = bodyAngle = -0.77
       pitch = 0.14
@@ -286,15 +304,22 @@ async function start() {
     notify(p.name)
   }
   function perform(kind) {
+    if (basketball.playing) return notify('请先按 E 放球')
     if (mode !== 2 && !rides.vehicle && active()) {
       social.begin(kind, yaw)
       if (kind === 'punch') velocity.multiplyScalar(0.1)
     }
   }
   $('#wave').onclick = () => perform('wave')
+  $('#kick').onclick = () => perform('kick')
   $('#punch').onclick = () => perform('punch')
   function interact() {
     if (mode === 2 || !active()) return
+    if (!rides.vehicle && (basketball.playing || basketball.label) && basketball.interact()) {
+      social.cancel()
+      endPortrait()
+      return
+    }
     if (rides.vehicle) {
       const heading = rides.vehicle.yaw,
         p = rides.leave()
@@ -307,7 +332,13 @@ async function start() {
       setMode(0)
       yaw = bodyAngle = rides.vehicle.yaw
       pitch = rides.vehicle.bike ? -0.145 : -0.288
-      distance = rides.vehicle.bike ? 5.5 : 8.1
+      distance = rides.vehicle.bike
+        ? 5.5
+        : rides.vehicle.type === 'bus'
+          ? 10.6
+          : rides.vehicle.type === 'm4'
+            ? 6.8
+            : 8.1
       pos.copy(rides.vehicle.position)
       lastDrag = 0
       return
@@ -325,19 +356,21 @@ async function start() {
   rooms.forEach((btn, i) => (btn.onclick = () => visitSide(i)))
   function refreshAction() {
     const label =
-      mode === 2
+      mode === 2 || basketball.playing
         ? ''
-        : rides.label
-          ? rides.label
-          : deck
-            ? '返回塔内'
-            : room?.e.kind === 'tower'
-              ? '登上观景台'
-              : room
-                ? '回到楼外'
-                : near
-                  ? '进入' + near.name
-                  : ''
+        : basketball.label
+          ? basketball.label
+          : rides.label
+            ? rides.label
+            : deck
+              ? '返回塔内'
+              : room?.e.kind === 'tower'
+                ? '登上观景台'
+                : room
+                  ? '回到楼外'
+                  : near
+                    ? '进入' + near.name
+                    : ''
     const pair = mode !== 2 && room?.e.half > 10
     const side =
       pair && room.e.hall
@@ -392,6 +425,7 @@ async function start() {
     keys.add(e.code)
     switch (e.code) {
       case 'Space':
+        basketball.press()
         e.preventDefault()
         break
       case 'KeyC':
@@ -402,6 +436,9 @@ async function start() {
         break
       case 'KeyG':
         perform('wave')
+        break
+      case 'KeyL':
+        perform('kick')
         break
       case 'KeyJ':
         perform('punch')
@@ -454,7 +491,10 @@ async function start() {
         break
     }
   })
-  window.addEventListener('keyup', (e) => keys.delete(e.code))
+  window.addEventListener('keyup', (e) => {
+    keys.delete(e.code)
+    if (e.code === 'Space') active() ? basketball.release() : basketball.cancel()
+  })
   const stick = $('#joystick')
   function handleStick(e) {
     const rect = stick.getBoundingClientRect()
@@ -476,6 +516,7 @@ async function start() {
   }
   const touches = new Map()
   window.addEventListener('blur', () => {
+    basketball.cancel()
     keys.clear()
     velocity.set(0, 0)
     touches.clear()
@@ -561,21 +602,23 @@ async function start() {
     return Math.max(0.1, max)
   }
   function permitted(x, z) {
-    return inside(x, z, data.boundary) || (z >= 290 && z < 324 && x > -42 && x < 36)
+    return inside(x, z, data.boundary) || inNorthPlaza(x, z) || (z >= 290 && z < 331 && x > -42 && x < 36)
   }
   const has = (a, b) => Number(keys.has(a) || keys.has(b))
   function update(dt, time) {
     let u = has('KeyD', 'ArrowRight') - has('KeyA', 'ArrowLeft') + joy.x
     let v = has('KeyW', 'ArrowUp') - has('KeyS', 'ArrowDown') - joy.y
     if (!active()) {
+      basketball.cancel()
       velocity.set(0, 0)
       keys.clear()
       u = v = 0
     }
     const vehicle = rides.vehicle
     social.tick(dt)
+    const kick = social.action?.kind === 'kick' ? social.action : null
     const punch = social.action?.kind === 'punch'
-    if (punch) {
+    if (punch || kick || basketball.aiming) {
       u = v = 0
     }
     if (vehicle && mode !== 2) {
@@ -591,7 +634,7 @@ async function start() {
     const n = Math.hypot(u, v),
       c = Math.cos(yaw),
       s = Math.sin(yaw)
-    if (selfie && (n > 0.04 || vehicle || punch)) endPortrait()
+    if (selfie && (n > 0.04 || vehicle || punch || kick)) endPortrait()
     const fast = keys.has('ShiftLeft') || keys.has('ShiftRight') || run
     const maxSpeed = mode === 2 ? (fast ? 175 : 78) : fast ? 5.25 : 2.05
     const t = maxSpeed / Math.max(1, n)
@@ -600,9 +643,10 @@ async function start() {
     const gain = mode === 2 ? 25 : n < 0.04 ? 18 : fast ? 8.4 : 13
     velocity.lerp(desired, 1 - Math.exp(-gain * dt))
     if (velocity.lengthSq() < 0.0016) velocity.set(0, 0)
-    const dx = velocity.x * dt,
-      dz = velocity.y * dt
-    if (velocity.lengthSq() > 0 && active()) {
+    if (kick || basketball.aiming) velocity.set(0, 0)
+    const dx = velocity.x * dt + (kick ? Math.sin(kick.angle) * kick.advance : 0),
+      dz = velocity.y * dt - (kick ? Math.cos(kick.angle) * kick.advance : 0)
+    if ((dx || dz) && active()) {
       lastMove = time
       if (mode === 2) {
         fly.x = clamp(fly.x + dx, -280, 452)
@@ -626,7 +670,7 @@ async function start() {
           else if (permitted(pos.x, z)) pos.z = z
           else pos.set(x, pos.y, z)
         }
-        speed = Math.min(maxSpeed, Math.hypot(pos.x - x, pos.z - z) / dt)
+        speed = kick ? 0 : Math.min(maxSpeed, Math.hypot(pos.x - x, pos.z - z) / dt)
         if (!showedGateTip && pos.z > 292 && pos.z < 293 && Math.abs(pos.x + 3) < 13 && dz < 0) {
           notify('请从校名石墙两侧的通道入校')
           showedGateTip = true
@@ -642,7 +686,6 @@ async function start() {
     ;({ room, near } = interiors.update(pos, dt, mode === 2))
     if (deck) room = { e: tower, x: pos.x - tower.x, z: pos.z - tower.z }
     rides.refresh(pos, mode, room)
-    refreshAction()
     pos.y = surfaceHeight(pos.x, pos.z) + 0.005
     if (near && near.kind !== 'tower') {
       const [u, z] = relative(near, pos.x, pos.z)
@@ -667,6 +710,20 @@ async function start() {
     if (Math.abs(pos.x - 226) < 13 && pos.z > 123.04 && pos.z < 126.3)
       pos.y = 0.11 + 0.06 * Math.round((126 - pos.z) / 0.54)
     if (vehicle) pos.copy(vehicle.position)
+    social.resolve()
+    basketball.track(pos, !room && !vehicle && mode !== 2)
+    if (basketball.playing) {
+      $('#social').hidden = true
+      if (basketball.aiming) {
+        const angle = basketball.aimYaw
+        const diff = angle - yaw
+        yaw += Math.atan2(Math.sin(diff), Math.cos(diff)) * (1 - Math.exp(-dt * 12))
+        bodyAngle = angle
+        pitch = T.MathUtils.damp(pitch, mode === 1 ? 0.173 : 0.022, 10, dt)
+      }
+    }
+    basketball.step(dt, yaw, bodyAngle, speed)
+    refreshAction()
     const target = mode === 2 ? fly : pos
     if (mode === 2) {
       const altitude = Math.max(86, -drone * Math.sin(pitch))
@@ -675,8 +732,20 @@ async function start() {
       camera.position.set(fly.x - s * drone * Math.cos(pitch), altitude, fly.z + c * drone * Math.cos(pitch))
       speed = 0
     } else if (mode === 1) {
-      // A raised view over the windshield avoids clipping through the roof.
-      camera.position.set(pos.x, pos.y + (vehicle ? (vehicle.bike ? 1.61 : 2.04) : 1.62), pos.z)
+      if (vehicle?.type === 'm4') {
+        driverEye.set(0.37, 1.116, -0.245).applyAxisAngle(vertical, vehicle.body.rot)
+        camera.position.copy(pos).add(driverEye)
+      } else
+        camera.position.set(
+          pos.x,
+          pos.y +
+            (vehicle
+              ? vehicle.bike
+                ? 1.61
+                : Math.max(2.04, vehicle.body.h + 0.35)
+              : 1.62 + (kick?.lift ?? 0)),
+          pos.z,
+        )
       if (vehicle?.bike) {
         camera.position.x += Math.sin(bodyAngle) * 0.1
         camera.position.z -= Math.cos(bodyAngle) * 0.1
@@ -712,7 +781,11 @@ async function start() {
       focus.y += vehicle
         ? vehicle.bike
           ? 1.51
-          : 1.36
+          : vehicle.type === 'bus'
+            ? 1.95
+            : vehicle.type === 'm4'
+              ? 1.14
+              : 1.36
         : room?.e.hall
           ? 2.04
           : T.MathUtils.lerp(focusHeight, 1.59, tight)
@@ -732,9 +805,9 @@ async function start() {
       }
       if (pitch > 0.04) len = Math.min(len, (1.59 - 0.54 * tight) / Math.sin(pitch))
       if (cramped && !room?.e.hall && pitch < -0.02) len = Math.min(len, 1.02 / -Math.sin(pitch))
-      if (vehicle && !vehicle.bike && len < 3.3) {
+      if (vehicle && !vehicle.bike && len < (vehicle.type === 'bus' ? 4.5 : 3.3)) {
         len = 0.01
-        focus.y = pos.y + 2.04
+        focus.y = pos.y + Math.max(2.04, vehicle.body.h + 0.35)
       } else if (len < 1.75) {
         len = 0.01
         focus.y = pos.y + 1.62
@@ -748,7 +821,10 @@ async function start() {
         focus.y - len * Math.sin(pitch),
         pos.z + c * len * Math.cos(pitch),
       )
-      camera.position.y = Math.max(ground(camera.position.x, camera.position.z) + 0.48, camera.position.y)
+      camera.position.y = Math.max(
+        surfaceHeight(camera.position.x, camera.position.z) + 0.48,
+        camera.position.y,
+      )
     }
     camera.rotation.set(pitch, -yaw, 0, 'YXZ')
     if (mode === 2) camera.lookAt(fly)
@@ -764,6 +840,7 @@ async function start() {
         (!selfie && mode === 0 && Math.hypot(camera.position.x - pos.x, camera.position.z - pos.z) < 0.94),
       social.action,
       vehicle?.bike && (mode !== 1 || Math.cos(bodyAngle - yaw) > 0.78) ? vehicle : null,
+      basketball.pose,
     )
     if (selfie) {
       head.getWorldPosition(focus)
@@ -784,13 +861,20 @@ async function start() {
     pedestrians.update(dt, camera)
     traffic.update(dt, pos, camera, pedestrians.people)
     cycles.update(dt, pos, camera, pedestrians.people)
-    social.draw(camera, yaw, mode !== 2 && !vehicle, rides.nearby)
+    social.draw(camera, yaw, mode !== 2 && !vehicle && !basketball.playing, rides.nearby)
+    basketball.draw(camera)
     scene.fog.density = (evening ? 0.00185 : 0.00146) * (mode === 2 ? clamp(300 / drone, 0.36, 1) : 1)
     waterUpdate(time, camera)
     map(target.x, target.z, yaw, false, mode === 2 ? null : room, deck)
     $('.tip').classList.toggle(
       'fade',
-      (time - lastMove < 3.3 && lastMove > 0) || mode === 2 || cramped || !!vehicle || !!rides.label,
+      (time - lastMove < 3.3 && lastMove > 0) ||
+        mode === 2 ||
+        cramped ||
+        !!vehicle ||
+        !!rides.label ||
+        !!basketball.label ||
+        basketball.playing,
     )
   }
   await Promise.all([walker.ready, resources, loadPortraits()])
@@ -831,6 +915,7 @@ async function start() {
     const dt = clamp((now - previous) / 1000, 0.001, 0.1)
     previous = now
     if ($('#start').open) {
+      basketball.cancel()
       keys.clear()
       velocity.set(0, 0)
       spawn.draw(dt)

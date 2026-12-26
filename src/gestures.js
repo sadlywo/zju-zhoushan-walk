@@ -1,8 +1,40 @@
 import { MathUtils, Vector3, Quaternion, Matrix4, Euler } from 'three'
 
-export const durations = { wave: 1.8, punch: 0.63, hit: 0.8 }
+export const durations = { wave: 1.8, punch: 0.63, hit: 0.8, kick: 0.99 }
 export const contactAt = 0.245
-const { smoothstep, lerp, degToRad } = MathUtils
+export const kickContact = 0.452
+const { smoothstep, degToRad } = MathUtils
+
+const takeoff = 0.19,
+  landing = 0.73
+function load(t) {
+  return (
+    smoothstep(t, 0, 0.12) * (1 - smoothstep(t, 0.12, takeoff)) +
+    smoothstep(t, landing, 0.81) * (1 - smoothstep(t, 0.81, durations.kick))
+  )
+}
+function kickWeight(t) {
+  return smoothstep(t, 0, 0.14) * (1 - smoothstep(t, 0.825, durations.kick))
+}
+// The pelvis follows a ballistic arc. The ground shadow and collision checks
+// stay in the walker's ground frame, even when launching from a slope.
+export function kickLift(t) {
+  const w = kickWeight(t)
+  const bent = 22 * Math.sqrt(load(t)) * w
+  // Match the lost vertical reach of the support leg as the knee flexes.
+  const drop =
+    0.39 * (Math.cos(degToRad(14)) - Math.cos(degToRad(14 + bent))) +
+    0.423 * (Math.cos(degToRad(4)) - Math.cos(degToRad(4 + bent)))
+  // Partial blends rotate the calf relative to the already blended thigh.
+  const clearance = w * (0.005 + 0.056 * (1 - w))
+  return Math.max(0, 4.905 * (t - takeoff) * (landing - t)) - drop + clearance
+}
+
+// Cumulative distance, so integration does not depend on the frame rate.
+export function kickTravel(t) {
+  const u = MathUtils.clamp((t - 0.11) / (landing - 0.11), 0, 1)
+  return u * u * (6 + u * (3 * u - 8))
+}
 
 // Overlay a gesture on the active gait. Bones are aimed in the model's own
 // coordinate frame, so the pose also works for rotated or scaled pedestrians.
@@ -20,6 +52,8 @@ export function createGesture(root) {
     z = new Vector3()
   const basis = new Matrix4(),
     euler = new Euler()
+  const hips = bones.get('hips')
+  let restHeight
   let applied = false
   function save(bone) {
     if (!restored.has(bone)) restored.set(bone, new Quaternion())
@@ -28,6 +62,10 @@ export function createGesture(root) {
   function reset() {
     if (!applied) return
     for (const [bone, q] of restored) bone.quaternion.copy(q)
+    if (restHeight !== undefined) {
+      hips.position.y = restHeight
+      restHeight = undefined
+    }
     applied = false
   }
   function tilt(name, pitch, yaw = 0, roll = 0) {
@@ -62,11 +100,69 @@ export function createGesture(root) {
     aim('hand' + side, [-0.25 * s, 0.87, 0.3], [-1, 0, 0], w)
     fingers(side, 0.84 * w)
   }
+  // The rig's long axis is local +Y. Aim the shin independently of the thigh
+  // to keep the knee flexed until extension and avoid hyperextension on recoil.
+  function leg(suffix, upper, lower, ankle, open, w) {
+    const side = suffix === '_L' ? 1 : -1
+    const a = degToRad(upper),
+      b = degToRad(lower),
+      t = degToRad(ankle),
+      pitch = t - 0.42
+    aim('thigh' + suffix, [side * open, -Math.cos(a), Math.sin(a)], [-1, 0, 0], w)
+    aim('calf' + suffix, [-0.03 * side, -Math.cos(b), Math.sin(b)], [-1, 0, 0], w)
+    const c = Math.cos(t),
+      s = Math.sin(t)
+    aim(
+      'foot' + suffix,
+      [side * 0.07, Math.sin(pitch), Math.cos(pitch)],
+      [-0.96, -side * 0.263 * c, side * 0.263 * s],
+      w,
+    )
+    aim(
+      'toe' + suffix,
+      [side * 0.07, Math.sin(t - 0.05), Math.cos(t - 0.05)],
+      [-0.364, -side * 0.931 * c, side * 0.931 * s],
+      w,
+    )
+  }
+  function flyingKick(t, firstPerson) {
+    const w = kickWeight(t)
+    const crouch = load(t)
+    const chamber = smoothstep(t, 0.15, 0.34) * (1 - smoothstep(t, 0.56, 0.743))
+    const tuck = smoothstep(t, takeoff, 0.37) * (1 - smoothstep(t, 0.548, landing))
+    const strike = smoothstep(t, 0.327, kickContact) * (1 - smoothstep(t, 0.506, 0.637))
+    restHeight = hips.position.y
+    hips.position.y += kickLift(t)
+    tilt('hips', 0, chamber * 13, 3 * tuck)
+    tilt('spine', 13 * crouch - 16 * tuck, -21 * chamber, -4 * tuck)
+    tilt('chest', 3 * crouch - 7 * strike, -11 * chamber, -5 * tuck)
+    tilt('neck', -8 * crouch + 10 * tuck, 8 * chamber)
+    tilt('head', -4 * crouch + 10 * tuck, 9 * chamber, 4 * tuck)
+    // The support leg folds back under the centre of mass while the striking
+    // leg leads with the knee, extends heel first, then returns to the ground.
+    const flex = 22 * Math.sqrt(crouch)
+    leg('_L', 14 + flex + 23 * tuck, -4 - flex - 62 * tuck, -21 * tuck, 0.06 + 0.19 * tuck, w)
+    leg(
+      '_R',
+      7 + flex + 91 * chamber + 11 * strike,
+      -13 - flex - 26 * chamber + 118 * strike,
+      -27 * chamber + 104 * strike,
+      0.07 - 0.14 * strike,
+      w,
+    )
+    guard('_L', w)
+    const reach = firstPerson ? 0.56 : 0.18
+    aim('upperarm_R', [-0.48, -0.76, reach - 0.73 * tuck], [-1, 0, 0], w)
+    aim('forearm_R', [-0.21, 0.58 - 0.93 * tuck, 0.83], [-1, 0.05, 0], w)
+    aim('hand_R', [-0.1, 0.69 - 1.02 * tuck, 0.77], [-1, 0, 0], w)
+    fingers('_R', 0.9 * w)
+  }
   function apply(kind, t, firstPerson = false) {
     if (!kind || t <= 0 || t >= durations[kind]) return
     // Save all previously touched joints, including joints unused in this pose.
     for (const [bone, q] of restored) q.copy(bone.quaternion)
     applied = true
+    if (kind === 'kick') return flyingKick(t, firstPerson)
     if (kind === 'wave') {
       const w = smoothstep(t, 0, 0.37) * (1 - smoothstep(t, 1.36, 1.8))
       const wave = Math.sin((t - 0.38) * Math.PI * 4.4)

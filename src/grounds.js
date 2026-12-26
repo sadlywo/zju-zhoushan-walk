@@ -3,8 +3,12 @@ import { Reflector } from 'three/addons/objects/Reflector.js'
 import { texture, random, PI, local, canvasMap } from './kit.js'
 import { createForest } from './forest.js'
 import { createLandscape } from './landscape.js'
+import { inNorthPlaza, northSquare } from './northGate.js'
+import { buildStadium, insideStadium, stadiumApron, stadiumHeight, stadiumTerrain } from './stadium.js'
 
 export function ground(x, z) {
+  const stadium = stadiumHeight(x, z)
+  if (stadium !== undefined) return stadium
   const r = Math.hypot((x - 128.27) / 77, (z - 144.76) / 68)
   if (r >= 1) return 0
   return 30 * (1 - T.MathUtils.smoothstep(r, 0.105, 1))
@@ -50,7 +54,9 @@ export function makeSurfaceIndex() {
     }
   }
   function height(x, z) {
-    let y = Math.max(-0.008, ground(x, z) - 0.01)
+    const terrain = ground(x, z)
+    if (terrain < 0) return terrain
+    let y = Math.max(-0.008, terrain - 0.01)
     const bucket = cells.get(cell(x) * 1024 + cell(z))
     if (!bucket) return y
     for (const { a, ab, ac, determinant } of bucket) {
@@ -97,7 +103,13 @@ export function grounds(scene, kit, data) {
     const { position: p, uv } = g.attributes
     for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i), -p.getZ(i))
   }
-  plane(0, 0, 3100, 3100, -0.008, grass)
+  const field = stadiumTerrain(3100)
+  worldUV(field)
+  grouped(field, grass, false)
+  const apron = stadiumApron()
+  worldUV(apron)
+  grouped(apron, paving, false)
+  buildStadium(kit)
   const hill = new T.PlaneGeometry(156, 138, 156, 138).rotateX(-PI / 2).translate(128.27, 0, 144.76)
   const hp = hill.attributes.position
   for (let i = 0; i < hp.count; i++) hp.setY(i, ground(hp.getX(i), hp.getZ(i)) - 0.01)
@@ -173,6 +185,7 @@ export function grounds(scene, kit, data) {
             lz < 277 &&
             ground(lx, lz) === 0 &&
             !blocked(lx, lz, 1) &&
+            !insideStadium(lx, lz, 5.5) &&
             Math.hypot(lx - 52, lz + 280) > 10 &&
             !(lx > -32 && lx < 28 && lz > 60)
           )
@@ -181,6 +194,7 @@ export function grounds(scene, kit, data) {
       }
     }
   }
+  northSquare({ plane, asphalt, paving, sidewalk, stripe, curb, flora, tree, bench, lamp })
   plane(-3, 302, 61, 48, 0.042, asphalt)
   plane(-3, 279, 57, 8, 0.038, asphalt)
   plane(-4, 245, 32, 7, 0.039, asphalt)
@@ -263,6 +277,7 @@ export function grounds(scene, kit, data) {
   const lake = data.water[0].points
   const water = createWater(scene, kit, lake)
   function blocked(x, z, padding) {
+    if (insideStadium(x, z, padding + 2) || inNorthPlaza(x, z)) return true
     for (const b of data.buildings) {
       if (Math.abs(x - b.x) + Math.abs(z - b.z) > b.w + b.d + padding * 2) continue
       const [u, v] = local(0, 0, -b.angle, x - b.x, z - b.z)
@@ -348,8 +363,12 @@ export function grounds(scene, kit, data) {
     )
       continue
     if (blocked(x, z, 5) || nearRoad(x, z) || ground(x, z) > 0) continue
-    tree(x, z, 5 + rand() * 6, rand() < 0.08 ? 'autumn' : rand() < 0.18 ? 'pine' : 'camphor')
-    if (i % 3 === 0) flora.shrub(x + 0.87, z + 1.6, 1 + rand() * 1.2)
+    const h = 5 + rand() * 6,
+      kind = rand() < 0.08 ? 'autumn' : rand() < 0.18 ? 'pine' : 'camphor',
+      shrubSize = i % 3 === 0 ? 1 + rand() * 1.2 : 0
+    if (Math.abs(x - 127.4) < 18 && Math.abs(z - 257.52) < 15) continue
+    tree(x, z, h, kind)
+    if (shrubSize) flora.shrub(x + 0.87, z + 1.6, shrubSize)
   }
   for (let i = 0; i < 660; i++) {
     const x = 52 + rand() * 148,
@@ -402,6 +421,9 @@ export function grounds(scene, kit, data) {
       plane(x, z, 0.09, 5.6, 0.053, stripe)
       if (i === 10 || rand() < 0.46) continue
       const color = [0xe4e4e2, 0x6c7781, 0x345270, 0x272d30, 0x9c3026][Math.floor(rand() * 5)]
+      // Leave every third bay to the driveable fleet, preserving the other
+      // cars' original positions and paint colours from the seeded sequence.
+      if (i % 3 === 0) continue
       box(x + 1.4, 0.65, z, 1.78, 0.7, 4.36, color)
       box(x + 1.4, 1.17, z, 1.56, 0.54, 2.41, 0x34454f)
       box(x + 1.4, 1.48, z, 1.58, 0.095, 2.19, color)
@@ -415,6 +437,7 @@ export function grounds(scene, kit, data) {
   flora.finish()
   flowers(scene, lake)
   for (const site of data.sports) {
+    if (site.kind === 'soccer') continue
     const g = new T.PlaneGeometry(site.w, site.d)
       .rotateX(-PI / 2)
       .rotateY(site.angle)
@@ -431,6 +454,9 @@ function mountains(scene, kit, map) {
   const colors = [],
     rand = random(2077)
   function heightAt(x, z) {
+    // This distant mesh runs underneath campus on a 12.67 m grid. Lower all
+    // corners of any possible intersecting triangle, not just its centroid.
+    if (insideStadium(x, z, 19)) return -5
     const distance = Math.hypot(x, z)
     const edge = T.MathUtils.smoothstep(distance, 748, 1230)
     const slope =

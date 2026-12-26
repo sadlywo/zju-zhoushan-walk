@@ -8,6 +8,7 @@
     <link rel="icon" href="./tower.svg" />
     <link rel="stylesheet" href="./src/style.css" />
     <link rel="stylesheet" href="./src/explore.css" />
+    <link rel="stylesheet" href="./src/playing.css" />
   </head>
   <body>
     <canvas id="world" aria-label="浙江大学舟山校区三维场景"></canvas>
@@ -68,11 +69,28 @@
       <div id="social" class="glass">
         <button id="wave" title="打招呼（G）"><i data-icon="wave"></i>招呼<kbd>G</kbd></button>
         <button id="selfie" aria-pressed="false" title="人像近景（6）"><i data-icon="profile"></i>人像<kbd>6</kbd></button>
+        <button id="kick" title="飞踢（L）"><i data-icon="kick"></i>飞踢<kbd>L</kbd></button>
         <button id="punch" title="挥拳（J）"><i data-icon="fist"></i>挥拳<kbd>J</kbd></button>
       </div>
       <div id="rideStatus" class="glass" hidden>
         <strong>0</strong> km/h <button id="brake">刹车 <kbd>空格</kbd></button>
       </div>
+      <div id="courtHUD" hidden>
+        <div id="scoreboard" class="glass">
+          <i data-icon="basketball"></i>
+          <div><small>篮球练习</small><div id="accuracy"></div></div>
+          <strong><span id="points">0</span> 分</strong>
+        </div>
+        <div id="shotPanel" class="glass">
+          <div id="aimPanel">
+            <span id="courtHint" role="status"></span>
+            <div id="power"><i id="sweet"></i><b></b></div>
+          </div>
+          <button id="shoot"><i data-icon="basketball"></i>投篮<kbd>空格</kbd></button>
+          <button id="putBall">放球<kbd>E</kbd></button>
+        </div>
+      </div>
+      <div id="ballCue" hidden></div>
       <div id="callout" hidden></div>
       <div id="vehiclePin" hidden></div>
       <div id="joystick"><div></div></div>
@@ -143,7 +161,7 @@
           <div id="places"></div>
         </div>
         <div id="fleetPanel" hidden>
-          <p>选车前往车旁，按 E 上下车</p>
+          <p>选车前往车旁。行驶车辆会临停 10 秒，按 E 接管。</p>
           <div id="fleet"></div>
         </div>
         <div id="entryPanel" hidden>
@@ -192,9 +210,13 @@
         <dt>角色与出生点</dt>
         <dd>C 换脸、换装或选起点 · K 存锚点 · R 返回</dd>
         <dt>与行人互动</dt>
-        <dd>面向行人按 G 打招呼，靠近后按 J 挥拳</dd>
+        <dd>面向行人按 G 打招呼，按 J 挥拳，按 L 飞踢</dd>
+        <dt>篮球练习</dt>
+        <dd>前往篮球场，按 E 捡球或放球。近距离轻按空格投篮，远投按住蓄力，在绿色区松开。</dd>
+        <dt>主车与车流</dt>
+        <dd>按 C 选「郭少的 M4」，按 E 上车，按 2 看驾驶舱。路上靠近车流按 E 接管，也可以按 M 找车。</dd>
         <dt>驾驶 / 骑车</dt>
-        <dd>靠近停放车辆按 E 上下车，W 加速，S 倒车，A / D 转向，空格刹车</dd>
+        <dd>E 上下车，W 加速，S 倒车，A / D 转向，空格刹车。玩家开车达到约 12 km/h 后，撞到行人可将其击飞。</dd>
       </dl>
       <p>手机上用左侧摇杆移动，右侧滑动环视，双指缩放。航拍时可自由移动，切回步行后回到人物所在位置。</p>
       <footer>非官方校园漫游，首层室内和观景台为模拟空间。</footer>

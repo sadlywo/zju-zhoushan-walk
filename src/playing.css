@@ -1,0 +1,225 @@
+#scoreboard,
+#shotPanel,
+#ballCue {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #fff;
+  background: #0d2a3ded;
+  border: 1px solid #ffffff38;
+  box-shadow: 0 4px 20px #05233d26;
+}
+#scoreboard {
+  right: var(--edge);
+  top: calc(var(--edge) + 70px);
+  padding: 12px 19px 12px 14px;
+  border-radius: 20px;
+  font-variant-numeric: tabular-nums;
+}
+#scoreboard i {
+  color: #ff9d53;
+}
+#scoreboard svg {
+  width: 30px;
+  height: 30px;
+}
+#scoreboard small {
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  font-size: 14px;
+}
+#accuracy {
+  font-size: 12px;
+  margin-top: 2px;
+  color: #c4e4eb;
+}
+#scoreboard strong {
+  border-left: 1px solid #fff3;
+  padding-left: 14px;
+  color: #ffc28a;
+  font-size: 13px;
+}
+#points {
+  font: 700 30px Arial;
+}
+#shotPanel {
+  bottom: calc(var(--edge) + 15px);
+  left: 50%;
+  transform: translateX(-50%);
+  border-radius: 24px;
+  padding: 10px 12px 10px 19px;
+}
+#courtHint {
+  font-size: 12px;
+  white-space: nowrap;
+}
+#power {
+  position: relative;
+  height: 8px;
+  margin: 8px 0 3px;
+  width: 179px;
+  border-radius: 5px;
+  background: linear-gradient(to right, #e19347 var(--power, 0%), #456371 var(--power, 0%));
+}
+#power i,
+#power b {
+  position: absolute;
+  height: 100%;
+  border-radius: 4px;
+  background: #45da98;
+}
+#power b {
+  left: var(--power, 0%);
+  width: 4px;
+  top: -4px;
+  height: 16px;
+  background: white;
+  box-shadow: 0 0 0 1px #081b2966;
+}
+#shotPanel button {
+  padding: 13px 12px;
+  font-weight: 600;
+  border-radius: 17px;
+  touch-action: none;
+}
+#shoot {
+  background: #f6a453;
+  color: #1f2934;
+}
+#shoot kbd {
+  color: #583515;
+  border-color: #523e2c4a;
+  background: #ffffff24;
+}
+#shoot.charging {
+  background: #ffd88c;
+}
+#shoot:disabled {
+  opacity: 0.55;
+}
+#ballCue {
+  transform: translate(-50%, -100%);
+  padding: 6px 12px;
+  border-radius: 15px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #ffda9f;
+  white-space: nowrap;
+}
+#ballCue:after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: calc(50% - 5px);
+  border: 5px solid transparent;
+  border-top-color: #0d2a3ded;
+}
+#fleet button[data-status='主车'] {
+  background: #d9eaf8;
+  border-radius: 10px;
+}
+#fleet button[data-status='可接管'] b {
+  color: #aa5521;
+}
+#fleetPins [data-status='可接管'] {
+  background: #be642a;
+}
+#fleetPins [data-status='主车'] {
+  background: #0966b0;
+  outline: 3px solid #4698e677;
+  z-index: 2;
+}
+#fleet b {
+  white-space: nowrap;
+}
+#fleet button {
+  font-size: 12px;
+}
+#fleetPanel p {
+  line-height: 1.45;
+}
+#choices button {
+  padding-block: 4px;
+}
+#places button {
+  padding-block: 6px;
+}
+@media (max-width: 1030px), (pointer: coarse) {
+  #scoreboard {
+    right: 12px;
+    top: 79px;
+    padding: 7px 10px;
+    gap: 7px;
+  }
+  #scoreboard small,
+  #accuracy {
+    font-size: 11px;
+  }
+  #scoreboard svg {
+    width: 20px;
+    height: 20px;
+  }
+  #points {
+    font-size: 21px;
+  }
+  #scoreboard strong {
+    padding-left: 8px;
+  }
+  #shotPanel {
+    gap: 5px;
+    padding: 7px 8px 7px 13px;
+    bottom: 76px;
+  }
+  #shotPanel button {
+    padding: 12px;
+  }
+  #shotPanel kbd {
+    display: none;
+  }
+  #power {
+    width: 146px;
+  }
+  #fleet b {
+    font-size: 10px;
+  }
+  #choices button {
+    padding-block: 2px;
+  }
+}
+@media (max-width: 650px) {
+  #scoreboard {
+    top: 67px;
+  }
+  #courtHUD:not([hidden]) ~ #joystick,
+  #courtHUD:not([hidden]) ~ #run {
+    bottom: calc(139px + env(safe-area-inset-bottom));
+  }
+  #shotPanel {
+    bottom: calc(74px + env(safe-area-inset-bottom));
+  }
+  #shotPanel button {
+    font-size: 13px;
+    padding: 11px 9px;
+  }
+  #courtHint {
+    font-size: 11px;
+  }
+  #power {
+    width: 129px;
+  }
+  #places button {
+    padding-block: 4px;
+  }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  #shotPanel {
+    bottom: 13px;
+  }
+  #choices button {
+    padding-block: 1px;
+  }
+  #places button {
+    padding-block: 3px;
+  }
+}

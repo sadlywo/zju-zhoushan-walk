@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { local, PI, random } from './kit.js'
+import { northGate } from './northGate.js'
 
 export function architecture(kit, data, ground) {
   const { box, obstacle, sign, cylinder, roof, brick, stone, glass } = kit
@@ -331,6 +332,7 @@ export function architecture(kit, data, ground) {
     }
   }
   footprint = null
+  northGate(kit)
   // South gate and the inscribed limestone wall.
   for (let side of [-1, 1]) {
     let x = -3 + side * 14

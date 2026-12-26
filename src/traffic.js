@@ -2,9 +2,14 @@ import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { canvasMap } from './kit.js'
 import { inside } from './grounds.js'
+import { clearPath } from './encounters.js'
+import { insideStadium } from './stadium.js'
+import { inNorthPlaza } from './northGate.js'
+import { createM4, m4Dimensions } from './m4.js'
 
 const PI = Math.PI
 const models = {
+  m4: m4Dimensions,
   sedan: { w: 1.82, d: 4.49, h: 1.48, axle: 1.36, wheel: 0.325 },
   suv: { w: 1.91, d: 4.62, h: 1.77, axle: 1.39, wheel: 0.363 },
   bus: { w: 2.14, d: 6.65, h: 2.77, axle: 1.98, wheel: 0.402 },
@@ -101,7 +106,7 @@ const lines = [
       [278.6, 24],
       [278.65, 112.8],
       [199.5, 111.5],
-      [186.4, 105.35],
+      [187.4, 105.35],
       [181.5, 92],
     ],
     fleet: [
@@ -172,11 +177,16 @@ function orient(car) {
 }
 
 function safeSpeed(car, player, people, parked) {
-  const { lane, s, body, line, next } = car
+  const { lane, s, body, line, convoy } = car
   let speed = line.speed
-  const lead = (next.s - s + lane.length) % lane.length
-  const gap = lead - (body.d + next.body.d) * 0.5 - 2.7
-  if (gap < 12) speed = Math.min(speed, Math.max(0, gap * 0.68))
+  // A convoy can lose any number of vehicles to the player. Only cars still
+  // on this lane have meaningful route distances, including across the seam.
+  for (const next of convoy) {
+    if (next === car || next.lane !== lane) continue
+    const lead = (next.s - s + lane.length) % lane.length
+    const gap = lead - (body.d + next.body.d) * 0.5 - 2.7
+    if (gap < 12) speed = Math.min(speed, Math.max(0, gap * 0.68))
+  }
   // Check along the actual curve so a pedestrian around a bend is seen early.
   const look = body.d * 0.5 + 9.6
   function pedestrian(p) {
@@ -236,21 +246,45 @@ function hit(a, b, pad = 0) {
   )
 }
 
-function containsPerson(b, p, r = 0.59) {
+const contactGap = 0.35,
+  stoppingGap = 0.59
+
+// Signed clearance to the same oriented rectangle used for both thresholds.
+function personGap(b, p) {
   const x = p.x - b.x,
     z = p.z - b.z
-  if (Math.abs(x) > 5 || Math.abs(z) > 5) return false
+  if (Math.abs(x) > 5 || Math.abs(z) > 5) return Infinity
   const c = Math.cos(b.rot),
     s = Math.sin(b.rot)
-  return Math.abs(x * c - z * s) < b.w * 0.5 + r && Math.abs(z * c + x * s) < b.d * 0.5 + r
+  return Math.max(Math.abs(x * c - z * s) - b.w * 0.5, Math.abs(z * c + x * s) - b.d * 0.5)
+}
+
+function containsPerson(b, p, r = stoppingGap) {
+  return personGap(b, p) < r
+}
+
+// Cars yield before reaching a pedestrian. Include that stopping gap in the
+// boarding distance so a player in front of a stopped bus can still press E.
+export function boardingRange(v) {
+  return v.body.autonomous ? v.body.d * 0.5 + 2.85 : v.type === 'bus' ? 5 : 4.5
+}
+
+function chassisHeight(surfaceHeight, body) {
+  const h = surfaceHeight(body.x, body.z)
+  // The south return strip is an extra mesh above the indexed plaza surface.
+  return body.bike ? h : Math.max(body.z > 325 ? 0.039 : 0, h)
 }
 
 export function driving(kit, data, surfaceHeight, available) {
   let active = null,
     lastPeople = []
   function land(x, z) {
-    const plaza = z >= 290 && z < 324 && x > -42 && x < 36
-    return (plaza || inside(x, z, data.boundary)) && !inside(x, z, data.water[0].points)
+    const plaza = z >= 290 && z < 331 && x > -42 && x < 36
+    return (
+      (plaza || inNorthPlaza(x, z) || inside(x, z, data.boundary)) &&
+      !inside(x, z, data.water[0].points) &&
+      !insideStadium(x, z, 0.16)
+    )
   }
   function blocked(probe, own, people) {
     const c = Math.cos(probe.rot),
@@ -259,18 +293,18 @@ export function driving(kit, data, surfaceHeight, available) {
       for (const sz of [-1, 1]) {
         const x = probe.x + (sx * probe.w * c + sz * probe.d * s) / 2
         const z = probe.z + (-sx * probe.w * s + sz * probe.d * c) / 2
-        if (!land(x, z) || surfaceHeight(x, z) > 0.35) return true
+        if (!land(x, z) || Math.abs(surfaceHeight(x, z)) > 0.35) return true
       }
     for (const b of kit.colliders) if (b !== own && hit(probe, b, 0.056)) return true
     return people.some((p) => containsPerson(probe, p.position))
   }
   function nearest(p) {
     let best = null,
-      dist = 4.5
+      dist = Infinity
     if (active) return null
     for (const car of available) {
       const d = Math.hypot(car.body.x - p.x, car.body.z - p.z)
-      if (d <= dist) {
+      if (d <= dist && d <= boardingRange(car)) {
         dist = d
         best = car
       }
@@ -293,7 +327,9 @@ export function driving(kit, data, surfaceHeight, available) {
       const x = b.x + u * c + v * s,
         z = b.z - u * s + v * c
       const p = { x, z, w: 0.94, d: 0.94, rot: 0 }
-      return blocked(p, b, lastPeople) ? null : new T.Vector3(x, surfaceHeight(x, z) + 0.005, z)
+      if (blocked(p, b, lastPeople)) return null
+      const point = new T.Vector3(x, surfaceHeight(x, z) + 0.005, z)
+      return clearPath(point, b, kit.colliders, b) ? point : null
     }
     for (const v of car.bike ? [0, 0.44, -0.44] : [0, -0.82, 0.91, -1.46, 1.46]) {
       for (const side of [-1, 1]) {
@@ -338,7 +374,21 @@ export function driving(kit, data, surfaceHeight, available) {
       probe.rot = b.rot + turn
       probe.x = b.x + Math.sin(b.rot + turn * 0.5) * ds
       probe.z = b.z + Math.cos(b.rot + turn * 0.5) * ds
-      if (blocked(probe, b, people)) {
+      if (
+        blocked(probe, b, []) ||
+        people.some((person) => {
+          if (!bike && person.airborne) return false
+          const canLaunch = !bike && Math.abs(car.speed) >= 3.2 && person.carImpact
+          const gap = personGap(probe, person.position)
+          if (gap >= (canLaunch ? contactGap : stoppingGap)) return false
+          // Braking can expand the stopping buffer around a pedestrian already
+          // beside the car. Allow a parallel exit or a retreat, never a closer
+          // approach. Inside the contact footprint require actual separation.
+          const previous = personGap(b, person.position)
+          if (gap > previous || (gap >= contactGap && gap >= previous - 1e-8)) return false
+          return !canLaunch || !person.carImpact(car, probe)
+        })
+      ) {
         car.speed = 0
         car.brake = true
         break
@@ -347,7 +397,7 @@ export function driving(kit, data, surfaceHeight, available) {
       car.spin = (car.spin + ds / m.wheel) % (2 * PI)
       if (bike) car.phase = (car.phase + ds * 1.28) % (2 * PI)
     }
-    car.position.set(b.x, surfaceHeight(b.x, b.z), b.z)
+    car.position.set(b.x, chassisHeight(surfaceHeight, b), b.z)
     car.yaw = Math.atan2(Math.sin(b.rot), -Math.cos(b.rot))
   }
   return {
@@ -411,42 +461,55 @@ export function createTraffic(scene, kit, data, surfaceHeight) {
     if (surfaceHeight(x, z) < 0)
       kit.box(x, -0.014, z, m.w + 0.59, 0.032, m.d + 0.52, 0x969b99, rot, 0xffffff, false)
   }
-  park('南门 · 海蓝轿车', 'sedan', 0x226fa2, -9.2, 316.2, 0)
+  park('郭少的宝马 · M4', 'm4', 0x1268d9, -9.2, 316.2, 0)
   park('图书馆 · 白色 SUV', 'suv', white, -33.5, 48.5, PI)
   park('教学楼 · 银灰轿车', 'sedan', silver, 212.1, 119.5, PI / 2)
   park('宿舍 · 红色轿车', 'sedan', red, 45, -269, PI * 0.75)
   park('圆池馆 · 蓝色 SUV', 'suv', navy, -248, 130.54, PI / 2)
   for (const line of lines) {
     const lane = route(line)
-    const convoy = line.fleet.map(([fraction, type, color]) => {
+    const convoy = line.fleet.map(([fraction, type, color], i) => {
       const car = add(type, color, 0, 0, 0, true)
-      Object.assign(car, { lane, line, s: fraction * lane.length, speed: line.speed * 0.5 })
+      const label = type === 'bus' ? '巴士' : type === 'suv' ? 'SUV' : '轿车'
+      Object.assign(car, {
+        name: line.name + ' · ' + label + ' ' + (i + 1),
+        lane,
+        line,
+        s: fraction * lane.length,
+        speed: line.speed * 0.5,
+        wait: 0,
+      })
       orient(car)
       return car
     })
-    convoy.forEach((car, i) => (car.next = convoy[(i + 1) % convoy.length]))
+    convoy.forEach((car) => (car.convoy = convoy))
   }
   // Only vacant bays, including clearance for existing cars and trees.
   const paint = [silver, red, white, navy, grey]
-  for (const side of [-1, 1]) {
-    let parked = 0
-    for (let i = 0; i < 10 && parked < 3; i++) {
+  const bays = []
+  for (let i = 0; i < 10; i++) {
+    for (const side of [-1, 1]) {
       const x = 114.8 + i * 2.8,
         z = 257.52 + side * 8
       if (kit.colliders.some((b) => Math.abs(b.x - x) < 1.11 + b.w / 2 && Math.abs(b.z - z) < 2.5 + b.d / 2))
         continue
-      const before = available.length
-      park(
-        '行政楼停车场 ' + (i + 1) + (side > 0 ? ' 南' : ' 北'),
-        i % 2 ? 'sedan' : 'suv',
-        paint[(i + 2) % 5],
-        x,
-        z,
-        side < 0 ? PI : 0,
-      )
-      if (available.length > before) parked++
+      bays.push({ x, z, i, side })
     }
   }
+  const limit = available.length + 6
+  for (const { x, z, i, side } of bays) {
+    if (available.length === limit) break
+    park(
+      '行政楼停车场 ' + (i + 1) + (side > 0 ? ' 南' : ' 北'),
+      i % 2 ? 'sedan' : 'suv',
+      paint[(i + 2) % 5],
+      x,
+      z,
+      side < 0 ? PI : 0,
+    )
+  }
+  const moving = cars.filter((car) => car.body.autonomous)
+  available.push(...moving)
   for (const car of available) {
     const p = controls.exit(car)
     if (p) car.spawn = { x: p.x, z: p.z }
@@ -457,6 +520,27 @@ export function createTraffic(scene, kit, data, surfaceHeight) {
   let count = 0,
     blockers = []
   draw(time)
+  function requestStop(car) {
+    if (!car.body.autonomous) return
+    // Selecting a moving car on the map brings the player to its side.
+    // Keep the same world position until they board or the timeout expires.
+    car.wait = 10
+    car.speed = 0
+    car.brake = true
+  }
+  function enter(car) {
+    if (!controls.enter(car)) return false
+    if (car.body.autonomous) {
+      // Transfer the existing collider, mesh and pose directly to the player.
+      // No replacement car or dormant lane obstacle remains after takeover.
+      car.body.autonomous = false
+      car.lane = car.convoy = null
+      car.wait = 0
+      car.signal = 0
+      count = -1
+    }
+    return true
+  }
   function update(dt, player, camera, people = []) {
     if (count !== kit.colliders.length) {
       count = kit.colliders.length
@@ -464,8 +548,12 @@ export function createTraffic(scene, kit, data, surfaceHeight) {
     }
     time += dt
     controls.people(people)
-    for (const car of cars) {
+    for (const car of moving) {
       if (!car.lane) continue
+      if (car.wait > 0) {
+        car.wait = Math.max(0, car.wait - dt)
+        continue
+      }
       const target = safeSpeed(car, controls.active ? null : player, people, blockers)
       car.brake = target + 0.22 < car.speed || target < 0.04
       const change = T.MathUtils.clamp(target - car.speed, -4.3 * dt, 1.54 * dt)
@@ -487,8 +575,8 @@ export function createTraffic(scene, kit, data, surfaceHeight) {
     }
     draw(time, camera)
   }
-  const { nearest, enter, exit, drive } = controls
-  return { update, cars: available, nearest, enter, exit, drive }
+  const { nearest, exit, drive } = controls
+  return { update, cars: available, nearest, enter, exit, drive, requestStop }
 }
 
 // Build the body from bevelled transverse sections. Lower edges trace the
@@ -1065,6 +1153,8 @@ function contactShade() {
 }
 
 function vehicleMeshes(scene, kit, cars, surfaceHeight) {
+  const featured = cars.find((c) => c.type === 'm4')
+  const coupe = featured && createM4(scene, kit, featured)
   const metal = new T.MeshPhongMaterial({
     vertexColors: true,
     shininess: 62,
@@ -1136,6 +1226,7 @@ function vehicleMeshes(scene, kit, cars, surfaceHeight) {
     matrix = new T.Matrix4(),
     color = new T.Color()
   for (const type of Object.keys(models)) {
+    if (type === 'm4') continue
     const group = cars.filter((c) => c.type === type)
     const [shell, trim] = coachwork(type)
     const body = batch(type, shell, metal, group.length),
@@ -1159,13 +1250,16 @@ function vehicleMeshes(scene, kit, cars, surfaceHeight) {
       pi = 0
     for (const car of cars) {
       const { body: b, model: m } = car
-      const y = Math.max(b.z > 325 ? 0.039 : 0, surfaceHeight(b.x, b.z))
-      car.position.set(b.x, y, b.z)
+      car.position.set(b.x, chassisHeight(surfaceHeight, b), b.z)
       car.yaw = Math.atan2(Math.sin(b.rot), -Math.cos(b.rot))
       transform.position.copy(car.position)
       transform.rotation.y = b.rot
       transform.updateMatrix()
       part(shade, si++, 0, 0.021, 0, 0, 0, m.w * 1.45, 1, m.d * 1.225)
+      if (car === featured) {
+        coupe(time, camera)
+        continue
+      }
       if (camera?.position && camera.position.distanceToSquared(car.position) > 95 ** 2) {
         car.distant.setColorAt(car.distant.count, color.set(car.paint))
         car.distant.setMatrixAt(car.distant.count++, transform.matrix)

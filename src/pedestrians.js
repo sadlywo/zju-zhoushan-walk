@@ -4,6 +4,9 @@ import { dress } from './appearance.js'
 import { updatePortrait } from './faces.js'
 import { createGesture } from './gestures.js'
 import { local, random } from './kit.js'
+import { fieldPoint, runningLane } from './stadium.js'
+import { advanceFlight, createFallPose, launch, shortRecoil } from './knockback.js'
+import { clearPath } from './encounters.js'
 import { moveWithCollisions, strideLength } from './walker.js'
 
 const { PI } = Math
@@ -26,32 +29,18 @@ const nicknames = [
   .join(' ')
   .split(' ')
 
-// The infield and running lanes share the stadium's local metre grid.
-function track(lane) {
-  const radius = 36.5 + (lane - 0.5) * 1.22
-  const points = []
-  for (const end of [1, -1]) {
-    for (let j = 0; j <= 36; j++) {
-      const a = (PI * j) / 36
-      points.push(
-        local(171.3, -173.73, -0.80685, end * (42.195 + radius * Math.sin(a)), -end * radius * Math.cos(a)),
-      )
-    }
-  }
-  return points
-}
-
 function population(entries) {
   const people = []
   const rand = random(1018)
-  function add(points, speed = 0, facing = 0, floor, loop = false) {
+  function add(points, speed = 0, facing = 0, floor, lane = 0, start = 0) {
     const index = people.length
     const [x, z] = points[0]
     const segments = []
-    let length = 0
-    for (let i = 1; i < points.length + Number(loop); i++) {
+    const course = lane ? runningLane(lane) : null
+    let length = course?.length ?? 0
+    for (let i = 1; i < points.length; i++) {
       const [px, pz] = points[i - 1]
-      const [nx, nz] = points[i % points.length]
+      const [nx, nz] = points[i]
       const size = Math.hypot(nx - px, nz - pz)
       segments.push({
         x: px,
@@ -81,11 +70,14 @@ function population(entries) {
       distance: rand() * 9,
       motion: 0,
       action: null,
+      airborne: false,
+      rejoin: [],
       segments,
       length,
-      loop,
-      progress: length * rand(),
-      direction: !loop && index % 2 ? -1 : 1,
+      course,
+      lane,
+      progress: course ? start : length * rand(),
+      direction: !course && index % 2 ? -1 : 1,
       wait: 0,
     }
     if (speed) {
@@ -195,14 +187,12 @@ function population(entries) {
   )
   stroll(171.5, 231, 175.4, 216)
 
-  // Continuous laps, short sprints on the grass and spectators beyond the line.
-  for (const lane of [1, 3, 5, 7]) add(track(lane), 2.8 + rand(), 0, 0.064, true)
-  for (const z of [-17, 0, 15]) {
-    const field = (x) => local(171.3, -173.73, -0.80685, x, z)
-    add([field(-32), field(32)], 2.8 + rand() * 0.7, 0, 0.064)
-  }
-  chat(169.8, -146.82)
-  stand(190.35, -204.44, -0.8)
+  // One runner per lane. The spectators stay on the apron rather than
+  // standing on the football pitch or interfering with the outside lane.
+  const starts = [76, 184, 47, 247, 365, 24, 130, 302]
+  starts.forEach((start, i) => add([fieldPoint(0, 0)], 2.95 + rand() * 1.17, 0, undefined, i + 1, start))
+  chat(...fieldPoint(17, 48.42), 0.764)
+  stand(...fieldPoint(-15, -48.5), -0.8)
   stroll(256.5, -144, 276.5, -144, 2.42)
   stroll(258.2, -127.73, 277, -127.73, 2.55)
   stroll(24, -307.37, 51, -280.15)
@@ -257,6 +247,10 @@ function population(entries) {
 }
 
 function samplePath(person, distance, out) {
+  if (person.course) {
+    person.heading = person.course.sample(distance, out)
+    return
+  }
   const leg = person.segments.find((s) => distance <= s.end) || person.segments.at(-1)
   const along = distance - leg.start
   person.heading = Math.atan2(leg.dx * person.direction, leg.dz * person.direction)
@@ -269,12 +263,50 @@ function turnToward(p, target, dt, rate) {
   p.yaw += Math.atan2(Math.sin(diff), Math.cos(diff)) * (1 - Math.exp(-rate * dt))
 }
 
+function walkBack(p, dt, player, vehicles, surfaceHeight, next) {
+  const pos = p.position,
+    destination = p.rejoin.at(-1)
+  const dx = destination.x - pos.x,
+    dz = destination.z - pos.z
+  const distance = Math.hypot(dx, dz)
+  turnToward(p, Math.atan2(dx, dz), dt, 11)
+  const step = Math.min(distance, dt * 1.59)
+  const fraction = distance ? step / distance : 1
+  next.set(pos.x + dx * fraction, pos.y, pos.z + dz * fraction)
+  const x = next.x,
+    z = next.z
+  moveWithCollisions(next, 0, 0, vehicles, 0.38)
+  const approaching =
+    next.distanceToSquared(player) < 0.68 ** 2 &&
+    next.distanceToSquared(player) < pos.distanceToSquared(player)
+  if (x !== next.x || z !== next.z || approaching) {
+    p.motion = 0
+    return
+  }
+  pos.set(x, p.floor ?? surfaceHeight(x, z) + 0.004, z)
+  p.motion = Math.min(1, p.motion + dt * 5)
+  p.distance += step
+  if (step === distance) {
+    p.rejoin.pop()
+    p.motion = 0
+  }
+}
+
 // Routes have disjoint footprints. Only vehicles, the avatar and temporary
 // recoil can move into a route. Never advance the stride while yielding.
 function advance(p, dt, player, vehicles, surfaceHeight, next) {
   p.idleTime += dt
   const pos = p.position
   const act = p.action
+  if (p.airborne) {
+    turnToward(p, act.yaw, dt, 18)
+    advanceFlight(p, dt, surfaceHeight, vehicles)
+    return
+  }
+  if (!act && p.rejoin.length) {
+    walkBack(p, dt, player, vehicles, surfaceHeight, next)
+    return
+  }
   if (act) {
     act.elapsed += dt
     const t = act.elapsed
@@ -290,10 +322,10 @@ function advance(p, dt, player, vehicles, surfaceHeight, next) {
       p.motion = Math.max(0, p.motion - dt * 5)
     } else {
       const end = p.direction === 1 ? p.length - p.progress : p.progress
-      const braking = p.loop ? 1 : clamp(Math.sqrt(end / (p.speed * 0.32)), 0.12, 1)
+      const braking = p.course ? 1 : clamp(Math.sqrt(end / (p.speed * 0.32)), 0.12, 1)
       p.motion = Math.min(braking, p.motion + dt * 3.4)
-      const step = Math.min(end, p.speed * dt * p.motion)
-      const target = p.progress + p.direction * step
+      const step = Math.min(p.course ? Infinity : end, p.speed * dt * p.motion)
+      const target = p.course ? (p.progress + step) % p.length : p.progress + p.direction * step
       samplePath(p, target, next)
       next.y = pos.y
       const approaching =
@@ -308,13 +340,10 @@ function advance(p, dt, player, vehicles, surfaceHeight, next) {
         p.progress = target
         p.distance += step
         pos.copy(next)
-        if (step >= end) {
-          if (p.loop) p.progress = 0
-          else {
-            p.direction *= -1
-            p.wait = 1.36 + 0.41 * (p.index % 4)
-            p.heading += PI
-          }
+        if (!p.course && step >= end) {
+          p.direction *= -1
+          p.wait = 1.36 + 0.41 * (p.index % 4)
+          p.heading += PI
         }
       }
     }
@@ -339,6 +368,7 @@ function makeActor(scene, walker) {
   const walk = action('walk'),
     run = action('run')
   const gesture = createGesture(root)
+  const fall = createFallPose(root)
   function pose(p, dt) {
     if (this.person !== p) {
       this.person = p
@@ -350,7 +380,7 @@ function makeActor(scene, walker) {
     root.visible = true
     root.position.copy(p.position)
     root.rotation.y = p.yaw
-    const running = p.speed > 2
+    const running = p.speed > 2 && !p.rejoin.length
     const look = p.action ? 0 : 0.27 * (1 + Math.sin(p.idleTime * 0.68)) * (1 - p.motion)
     idle.time = p.idleTime % idle.getClip().duration
     glance.time = p.idleTime % glance.getClip().duration
@@ -361,10 +391,12 @@ function makeActor(scene, walker) {
     const cycle = running ? run : walk
     const stride = p.width * strideLength(running ? 1 : 0)
     cycle.time = ((p.distance / stride) % 1) * cycle.getClip().duration
+    fall.reset()
     gesture.reset()
     mixer.update(0)
     updatePortrait(root, dt, p.action?.kind === 'wave')
-    gesture.apply(p.action?.kind ?? null, p.action?.elapsed ?? 0)
+    if (p.airborne) fall.apply(p)
+    else gesture.apply(p.action?.kind ?? null, p.action?.elapsed ?? 0)
   }
   return { root, pose, person: null }
 }
@@ -373,6 +405,7 @@ export function createPedestrians(scene, walker, colliders, surfaceHeight, entri
   const people = population(entries)
   for (const p of people) {
     if (p.floor === undefined) p.position.y = surfaceHeight(p.position.x, p.position.z) + 0.004
+    p.carImpact = (car, probe) => launch(p, probe, car, colliders, surfaceHeight)
   }
   const actors = [],
     nearby = [],
@@ -384,18 +417,22 @@ export function createPedestrians(scene, walker, colliders, surfaceHeight, entri
   const budget = globalThis.matchMedia?.('(pointer:coarse)').matches ? 9 : 13
 
   function react(p, kind, playerPos) {
-    if (!p || (kind !== 'wave' && kind !== 'hit')) return
+    if (!p || p.airborne || !['wave', 'hit', 'kick'].includes(kind)) return false
+    if (Math.abs(p.position.y - playerPos.y) > 0.85 || !clearPath(playerPos, p.position, colliders))
+      return false
+    if (kind === 'kick') {
+      if (launch(p, playerPos, null, colliders, surfaceHeight)) return true
+      // No space for a safe landing against a wall. Keep a short recoil.
+      kind = 'hit'
+    }
     // Repeated gestures always return to the route rather than accumulating
     // displacement into a desk, a wall or the shore.
     const origin = p.action?.origin ?? p.position.clone()
     const yaw = Math.atan2(playerPos.x - origin.x, playerPos.z - origin.z)
-    const offset = new THREE.Vector3()
-    if (kind === 'hit') {
-      const back = origin.clone()
-      moveWithCollisions(back, -0.37 * Math.sin(yaw), -0.37 * Math.cos(yaw), colliders, 0.38)
-      offset.subVectors(back, origin)
-    }
+    const offset =
+      kind === 'hit' ? shortRecoil(p, origin, yaw, colliders, surfaceHeight) : new THREE.Vector3()
     p.action = { kind, yaw, origin, offset, elapsed: 0, duration: kind === 'hit' ? 0.8 : 1.8 }
+    return true
   }
 
   function update(dt, camera) {
@@ -408,7 +445,7 @@ export function createPedestrians(scene, walker, colliders, surfaceHeight, entri
     for (const p of people) {
       advance(p, dt, player, vehicles, surfaceHeight, next)
       const dist = camera.position.distanceToSquared(p.position)
-      if (dist > 105 ** 2) continue
+      if (dist > (p.lane ? 212 : 105) ** 2) continue
       bounds.center.copy(p.position).y += 0.91
       const close = player.distanceToSquared(p.position) < 6.2 ** 2
       if (!close && !view.intersectsSphere(bounds)) continue

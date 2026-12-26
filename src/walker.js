@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { updatePortrait } from './faces.js'
+import { createShootingPose } from './shooting.js'
 import { createCyclist } from './cycling.js'
 import { createGesture } from './gestures.js'
 import { asset } from './assets.js'
@@ -137,19 +138,17 @@ function footPlant(model, side) {
 
 // First-person gestures use the same skinned arms as the full character.
 // Keep the head and backpack out of the camera, including when looking down.
-function createSleeves(root, scene) {
+function firstPersonLimbs(root, scene, pattern) {
   const body = root.getObjectByName('casual-walker')
   const source = body.geometry
   const geo = new THREE.BufferGeometry()
   Object.assign(geo.attributes, source.attributes)
   const indices = []
   const a = geo.attributes.skinIndex
-  const arms = body.skeleton.bones.map((b) =>
-    /^(upperarm|forearm|hand|thumb|index|middle|ring|pinky)/.test(b.name),
-  )
+  const limbs = body.skeleton.bones.map((b) => pattern.test(b.name))
   for (let i = 0; i < source.index.count; i += 3) {
     const tri = [source.index.getX(i), source.index.getX(i + 1), source.index.getX(i + 2)]
-    if (tri.every((v) => arms[a.getX(v)])) indices.push(...tri)
+    if (tri.every((v) => limbs[a.getX(v)])) indices.push(...tri)
   }
   geo.setIndex(indices)
   const mesh = new THREE.SkinnedMesh(geo, body.material)
@@ -174,7 +173,7 @@ export function createWalker(scene) {
   const contact = contactShadow()
   const clips = {}
   scene.add(root)
-  let mixer, idle, walk, run, look, spine, left, right, gesture, cyclist, sleeves
+  let mixer, idle, walk, run, look, spine, left, right, gesture, cyclist, sleeves, legs, shooter
   let motion = 0,
     running = 0,
     still = 0,
@@ -200,6 +199,7 @@ export function createWalker(scene) {
     root.add(model, contact)
     gesture = createGesture(root)
     cyclist = createCyclist(root)
+    shooter = createShootingPose(root)
     mixer = new THREE.AnimationMixer(model)
     const clip = (name) =>
       mixer.clipAction(THREE.AnimationClip.findByName(animations, name)).setEffectiveWeight(0).play()
@@ -211,7 +211,7 @@ export function createWalker(scene) {
     mixer.update(0)
   })
 
-  function update(dt, speed, heading, firstPerson, action, bike) {
+  function update(dt, speed, heading, firstPerson, action, bike, ball) {
     root.visible = !firstPerson
     root.rotation.y = Math.PI - heading
     if (!mixer) return
@@ -239,6 +239,7 @@ export function createWalker(scene) {
     const delta = heading - (lastHeading ?? heading)
     const turn = Math.atan2(Math.sin(delta), Math.cos(delta)) / Math.max(dt, 0.001)
     lastHeading = heading
+    shooter.reset()
     cyclist.reset()
     gesture.reset()
     spine.rotateZ(-bank)
@@ -255,9 +256,14 @@ export function createWalker(scene) {
     updatePortrait(root, dt, action?.kind === 'wave')
     if (action) gesture.apply(action.kind, action.time, firstPerson)
     if (bike) cyclist.apply(bike.phase, bike.steer)
-    const hands = !!(firstPerson && (action || bike))
-    if (hands && !sleeves) sleeves = createSleeves(root, scene)
+    if (ball) shooter.apply(ball)
+    const hands = !!(firstPerson && (action || bike || ball))
+    if (hands && !sleeves)
+      sleeves = firstPersonLimbs(root, scene, /^(upperarm|forearm|hand|thumb|index|middle|ring|pinky)/)
     sleeves?.(hands)
+    const kicking = firstPerson && action?.kind === 'kick'
+    if (kicking && !legs) legs = firstPersonLimbs(root, scene, /^(thigh|calf|foot|toe)/)
+    legs?.(kicking)
   }
   return { root, update, ready, clips }
 }

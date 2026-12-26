@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { clearPath } from './encounters.js'
+import { boardingRange } from './traffic.js'
 import { $, notify } from './ui.js'
 
 export function transport(traffic, cycles, walls) {
@@ -10,7 +11,13 @@ export function transport(traffic, cycles, walls) {
   const status = $('#rideStatus'),
     stop = $('#brake')
   const controls = (v) => (v.bike ? cycles : traffic)
-  const vehicles = [...traffic.cars, ...cycles.bikes]
+  // Keep the original parking and cycle numbers stable. A takeover changes
+  // the car's state, never its position in the map's list or its marker ID.
+  const vehicles = [
+    ...traffic.cars.filter((v) => !v.body.autonomous),
+    ...cycles.bikes,
+    ...traffic.cars.filter((v) => v.body.autonomous),
+  ]
   stop.onpointerdown = (e) => {
     stop.setPointerCapture(e.pointerId)
     brake = true
@@ -28,7 +35,7 @@ export function transport(traffic, cycles, walls) {
     } else if (!indoor && mode !== 2) {
       if (
         preferred &&
-        pos.distanceTo(preferred.position) < 3.1 &&
+        pos.distanceTo(preferred.position) <= boardingRange(preferred) &&
         clearPath(pos, preferred.position, walls, preferred.body)
       ) {
         nearby = preferred
@@ -47,7 +54,7 @@ export function transport(traffic, cycles, walls) {
     }
   }
   function canEnter() {
-    return nearby && nearby.position.distanceToSquared(current) <= 4.5 ** 2
+    return nearby && nearby.position.distanceToSquared(current) <= boardingRange(nearby) ** 2
   }
   const current = new T.Vector3()
   return {
@@ -59,7 +66,11 @@ export function transport(traffic, cycles, walls) {
       return nearby
     },
     get label() {
-      return mount ? '下车' : canEnter() ? (nearby.bike ? '骑单车' : '驾驶汽车') : ''
+      if (mount) return '下车'
+      if (!canEnter()) return ''
+      if (nearby.bike) return '骑单车'
+      if (nearby.body.autonomous) return nearby.type === 'bus' ? '接管巴士' : '接管车辆'
+      return nearby.type === 'm4' ? '驾驶 M4' : nearby.type === 'bus' ? '驾驶巴士' : '驾驶汽车'
     },
     refresh(pos, ...args) {
       current.copy(pos)
@@ -69,17 +80,24 @@ export function transport(traffic, cycles, walls) {
       const v = car || (bike ? cycles.bikes[0] : traffic.cars[0])
       if (!v) return null
       const p = controls(v).exit(v)
-      if (p) preferred = v
-      return p
-        ? { x: p.x, z: p.z, yaw: Math.atan2(v.position.x - p.x, p.z - v.position.z), name: v.name }
-        : null
+      if (!p) return null
+      preferred = v
+      if (v.body.autonomous) traffic.requestStop(v)
+      return {
+        x: p.x,
+        z: p.z,
+        yaw: Math.atan2(v.position.x - p.x, p.z - v.position.z),
+        name: v.body.autonomous ? v.name + ' · 临停 10 秒，可接管' : v.name,
+      }
     },
     board() {
-      if (!canEnter() || !controls(nearby).enter(nearby)) return false
+      if (!canEnter() || !clearPath(current, nearby.position, walls, nearby.body)) return false
+      const takeover = nearby.body.autonomous
+      if (!controls(nearby).enter(nearby)) return false
       preferred = null
       mount = nearby
       nearby = null
-      notify(mount.name + ' · 前后移动，左右转向')
+      notify((takeover ? '已接管 ' : '') + mount.name + ' · 前后移动，左右转向')
       return true
     },
     leave(force = false) {
