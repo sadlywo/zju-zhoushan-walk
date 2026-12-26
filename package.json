@@ -1,0 +1,20 @@
+{
+  "name": "zju-zhoushan-walk",
+  "version": "1.0.0",
+  "description": "浙江大学舟山校区 3D 漫游",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build --base=./",
+    "preview": "vite preview",
+    "offline": "npm run build && node tools/portable.mjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "vite": "7.3.8"
+  }
+}
