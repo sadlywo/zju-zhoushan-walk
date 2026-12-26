@@ -7,6 +7,7 @@
     <title>浙江大学舟山校区 · 三维漫游</title>
     <link rel="icon" href="./tower.svg" />
     <link rel="stylesheet" href="./src/style.css" />
+    <link rel="stylesheet" href="./src/explore.css" />
   </head>
   <body>
     <canvas id="world" aria-label="浙江大学舟山校区三维场景"></canvas>
@@ -31,6 +32,9 @@
           </button>
         </nav>
         <div class="tools glass">
+          <button id="personal" title="角色与出生点（C）" aria-label="角色与出生点">
+            <i data-icon="profile"></i>
+          </button>
           <button id="time" title="切换至黄昏（T）" aria-label="切换光照">
             <i data-icon="sun"></i><span>晴昼</span>
           </button>
@@ -61,14 +65,65 @@
         <button id="rightRoom" hidden><kbd>5</kbd><span></span></button>
         <button id="action"><kbd>E</kbd><span></span></button>
       </div>
+      <div id="social" class="glass">
+        <button id="wave" title="打招呼（G）"><i data-icon="wave"></i>招呼<kbd>G</kbd></button>
+        <button id="punch" title="挥拳（J）"><i data-icon="fist"></i>挥拳<kbd>J</kbd></button>
+      </div>
+      <div id="rideStatus" class="glass" hidden>
+        <strong>0</strong> km/h <button id="brake">刹车 <kbd>空格</kbd></button>
+      </div>
+      <div id="callout" hidden></div>
+      <div id="vehiclePin" hidden></div>
       <div id="joystick"><div></div></div>
       <button id="run" class="glass" aria-pressed="false">跑</button>
     </div>
+    <dialog id="start" aria-label="角色与出生点">
+      <div class="startGrid">
+        <section id="studio">
+          <div class="studioTitle">
+            <img src="./tower.svg" width="37" alt="" />
+            <div><b>浙江大学舟山校区</b><small>ZHOUSHAN CAMPUS</small></div>
+          </div>
+          <canvas id="preview" aria-label="角色预览，拖动旋转，双击放大"></canvas>
+          <button id="inspect" title="切换全身与近景">近景</button>
+          <div class="wardrobe">
+            <span><i data-icon="rotate"></i> 拖动旋转</span>
+            <div id="looks"></div>
+          </div>
+        </section>
+        <section id="choose">
+          <div class="welcome">
+            <div>
+              <small>START POINT</small>
+              <h2>选择出生锚点</h2>
+            </div>
+            <button id="back" aria-label="关闭">×</button>
+          </div>
+          <div class="pointGrid">
+            <div id="chart"><canvas width="864" height="864" id="chartMap"></canvas></div>
+            <div id="choices"></div>
+          </div>
+          <div id="special"></div>
+          <div id="again" hidden>
+            <button id="saveHere"><i data-icon="pin"></i>将当前位置设为锚点</button>
+            <button id="outfit">仅换装</button>
+          </div>
+          <button id="begin" autofocus><span>从南门广场出发</span><i data-icon="arrow"></i></button>
+          <p>
+            按 C 重新选择，按 R 回到锚点<span> · </span
+            ><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener"
+              >© OpenStreetMap</a
+            >
+          </p>
+        </section>
+      </div>
+    </dialog>
     <dialog id="atlas" class="panel">
       <div class="bar">
         <div class="tabs">
           <button id="landmarkTab" aria-pressed="true">校园导览</button>
           <button id="buildingTab" aria-pressed="false">楼宇入口</button>
+          <button id="fleetTab" aria-pressed="false">找车</button>
         </div>
         <button class="close" aria-label="关闭"><i data-icon="close"></i></button>
       </div>
@@ -77,10 +132,15 @@
           <canvas id="overview" width="1080" height="1080"></canvas>
           <div id="dots"></div>
           <div id="entryDots" hidden></div>
+          <div id="fleetPins" hidden></div>
         </div>
         <div class="side" id="landmarkList">
           <p>选择地点，直接前往</p>
           <div id="places"></div>
+        </div>
+        <div id="fleetPanel" hidden>
+          <p>选车前往车旁，按 E 上下车</p>
+          <div id="fleet"></div>
         </div>
         <div id="entryPanel" hidden>
           <input
@@ -114,7 +174,7 @@
         <dt>视角模式</dt>
         <dd>1 跟随 · 2 第一人称 · 3 航拍</dd>
         <dt>校园导览</dt>
-        <dd>M 打开地图，选择地点传送</dd>
+        <dd>M 打开地图，选择地标或「找车」</dd>
         <dt>楼宇入口</dt>
         <dd>按 B 选择楼宇，前往门口或直接进楼</dd>
         <dt>室内导航</dt>
@@ -125,8 +185,12 @@
         <dd>T 切换晴昼与黄昏，P 保存照片</dd>
         <dt>界面 / 全屏</dt>
         <dd>H 隐藏或显示界面，F 全屏</dd>
-        <dt>回到南门</dt>
-        <dd>R 重置位置和相机</dd>
+        <dt>角色与出生点</dt>
+        <dd>C 换装或选择起点 · K 在脚下存锚点 · R 返回</dd>
+        <dt>与行人互动</dt>
+        <dd>面向行人按 G 打招呼，靠近后按 J 挥拳</dd>
+        <dt>驾驶 / 骑车</dt>
+        <dd>靠近停放车辆按 E 上下车，W 加速，S 倒车，A / D 转向，空格刹车</dd>
       </dl>
       <p>手机上用左侧摇杆移动，右侧滑动环视，双指缩放。航拍时可自由移动，切回步行后回到人物所在位置。</p>
       <footer>非官方校园漫游，首层室内和观景台为模拟空间。</footer>

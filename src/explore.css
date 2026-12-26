@@ -1,0 +1,692 @@
+#start {
+  width: min(934px, 95vw);
+  max-width: 96vw;
+  max-height: 96dvh;
+  border: 0;
+  border-radius: 23px;
+  padding: 0;
+  box-shadow: 0 30px 100px #01172470;
+  color: #13364b;
+  background: #f6f9f9;
+  scrollbar-width: thin;
+}
+#start::backdrop {
+  background: #061c30a8;
+  backdrop-filter: blur(9px);
+}
+.startGrid {
+  display: grid;
+  grid-template-columns: 36% 64%;
+}
+#studio {
+  position: relative;
+  color: white;
+  min-height: 390px;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 51% 51%, #a8c5c9 0%, #427590 45%, #1d475e 78%, #102f46 100%);
+}
+#studio::before {
+  position: absolute;
+  inset: 0;
+  content: '';
+  opacity: 0.31;
+  background: repeating-radial-gradient(
+    ellipse at 50% 87%,
+    transparent 0 29%,
+    #bddeea50 29.1% 29.3%,
+    transparent 29.4% 34%
+  );
+}
+.studioTitle {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  position: absolute;
+  left: 23px;
+  top: 23px;
+  font-size: 16px;
+  letter-spacing: 1px;
+}
+.studioTitle small {
+  display: block;
+  margin-top: 3px;
+  font-size: 8px;
+}
+#preview {
+  position: absolute;
+  top: 11%;
+  width: 100%;
+  height: 74%;
+  touch-action: none;
+  cursor: grab;
+}
+#preview:active {
+  cursor: grabbing;
+}
+#inspect {
+  position: absolute;
+  right: 16px;
+  top: 20px;
+  border: 1px solid #ffffff42;
+  background: #18364e50;
+  border-radius: 24px;
+  font-size: 12px;
+  padding: 7px 11px;
+}
+.wardrobe {
+  position: absolute;
+  bottom: 18px;
+  left: 18px;
+  right: 18px;
+}
+.wardrobe > span {
+  font-size: 11px;
+  color: #e4f3f8;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.wardrobe svg {
+  width: 15px;
+  height: 15px;
+}
+#looks {
+  display: flex;
+  padding: 4px;
+  border-radius: 16px;
+  background: #0e2d43a1;
+  gap: 1px;
+}
+#looks button {
+  border-radius: 12px;
+  padding: 11px 0;
+  gap: 7px;
+  flex: 1;
+}
+#looks button[aria-pressed='true'] {
+  background: white;
+  color: #123c52;
+  font-weight: 700;
+}
+#looks i {
+  width: 11px;
+  height: 11px;
+  border: 1.5px solid #fffb;
+  border-radius: 50%;
+}
+#choose {
+  padding: 28px 32px 17px;
+  min-width: 0;
+}
+.welcome,
+.pointGrid,
+#special,
+#again,
+#begin,
+#social,
+#rideStatus {
+  display: flex;
+  align-items: center;
+}
+.welcome {
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+.welcome small {
+  color: #327689;
+  font-size: 10px;
+  letter-spacing: 2.8px;
+}
+.welcome h2 {
+  font-size: 24px;
+  margin-top: 3px;
+}
+#back {
+  height: 34px;
+  width: 34px;
+  border-radius: 50%;
+  background: #e2edf1;
+  color: #204251;
+  font-size: 23px;
+}
+.pointGrid {
+  align-items: stretch;
+  gap: 18px;
+}
+#chart {
+  width: 64%;
+  position: relative;
+  align-self: center;
+  margin: auto;
+}
+#chartMap {
+  width: 100%;
+  display: block;
+  border-radius: 17px;
+}
+#chart button {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 23px;
+  height: 23px;
+  background: #194a64;
+  color: white;
+  border-radius: 50%;
+  border: 2px solid white;
+  box-shadow: 0 2px 6px #15334c47;
+  font: 600 11px Arial;
+}
+#chart button[aria-pressed='true'] {
+  background: #ed7739;
+  outline: 4px solid #f085484c;
+  z-index: 2;
+}
+#choices {
+  display: grid;
+  flex: 1;
+  gap: 1px;
+}
+#choices button {
+  justify-content: flex-start;
+  gap: 13px;
+  padding: 6px 10px;
+  font-size: 13px;
+  border-radius: 9px;
+}
+#choices b {
+  font: 600 11px Arial;
+  color: #69909c;
+}
+#choices button:hover,
+#special button:hover,
+#back:hover {
+  background: #dcebf0;
+}
+#choices button[aria-pressed='true'],
+#special button[aria-pressed='true'] {
+  background: #194f68;
+  color: white;
+}
+#choices button[aria-pressed='true'] b {
+  color: #abdeeb;
+}
+#special {
+  gap: 8px;
+  margin: 18px 0;
+}
+#special button {
+  border: 1px solid #c9dadf;
+  border-radius: 12px;
+  flex: 1;
+  gap: 6px;
+  font-size: 13px;
+  padding: 10px 4px;
+}
+#special svg,
+#again svg {
+  width: 16px;
+  height: 16px;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#again {
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+#again button {
+  font-size: 13px;
+  color: #1a637e;
+}
+#again button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+#begin {
+  width: 100%;
+  color: white;
+  background: #12617a;
+  border-radius: 13px;
+  padding: 15px 20px;
+  font-size: 16px;
+  letter-spacing: 1px;
+  font-weight: 600;
+  justify-content: space-between;
+}
+#begin:hover {
+  background: #154960;
+}
+#begin:focus-visible {
+  outline-offset: 2px;
+  outline-color: #73b5cd;
+}
+#choose p {
+  color: #617a89;
+  font-size: 11px;
+  text-align: center;
+  margin-top: 13px;
+}
+#social,
+#rideStatus {
+  position: absolute;
+  right: var(--edge);
+  top: calc(var(--edge) + 66px);
+  border-radius: 32px;
+  gap: 2px;
+  padding: 4px;
+}
+#social button,
+#rideStatus button {
+  font-size: 13px;
+  padding: 10px 13px;
+  gap: 6px;
+  border-radius: 26px;
+}
+#social button:hover,
+#rideStatus button:hover,
+#social button:active,
+#rideStatus button.applied {
+  background: #f5fcff;
+  color: #143749;
+}
+#social kbd,
+#rideStatus kbd {
+  font-size: 10px;
+  min-width: 17px;
+  height: 19px;
+}
+#rideStatus {
+  padding-left: 18px;
+  font: 12px Arial;
+  gap: 7px;
+}
+#rideStatus strong {
+  font-size: 22px;
+}
+#brake {
+  touch-action: none;
+  background: #fff2;
+}
+#callout,
+#vehiclePin {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  white-space: nowrap;
+  z-index: -1;
+  font-size: 12px;
+  padding: 5px 10px;
+  border-radius: 10px;
+  color: white;
+  background: #10344fe6;
+  box-shadow: 0 2px 10px #0c253242;
+}
+#vehiclePin {
+  background: #12645de0;
+}
+#callout:after,
+#vehiclePin:after {
+  content: '';
+  position: absolute;
+  left: calc(50% - 4px);
+  bottom: -4px;
+  width: 9px;
+  height: 9px;
+  transform: rotate(45deg);
+  background: inherit;
+}
+#callout.reply {
+  color: #12384a;
+  background: white;
+  font-weight: bold;
+  font-size: 15px;
+  padding: 9px 14px;
+}
+#callout.impact {
+  background: #ffdc9e;
+}
+#guide {
+  overflow: auto;
+}
+#guide dl {
+  row-gap: 11px;
+}
+@media (max-width: 960px) {
+  #choose {
+    padding: 19px 20px 15px;
+  }
+  .startGrid {
+    grid-template-columns: 34% 66%;
+  }
+  #chart {
+    width: 59%;
+  }
+  .studioTitle {
+    left: 14px;
+    top: 15px;
+    font-size: 14px;
+  }
+  #inspect {
+    top: 56px;
+  }
+  .wardrobe {
+    left: 8px;
+    right: 8px;
+  }
+  #looks button {
+    font-size: 12px;
+    gap: 4px;
+  }
+}
+@media (max-width: 840px), (pointer: coarse), (max-height: 520px) and (max-width: 1030px) {
+  #social,
+  #rideStatus {
+    top: auto;
+    bottom: calc(148px + env(safe-area-inset-bottom));
+    right: 18px;
+    padding: 4px;
+    flex-direction: column;
+    gap: 3px;
+  }
+  #social button,
+  #rideStatus button {
+    gap: 3px;
+    font-size: 11px;
+    padding: 9px 7px;
+  }
+  #social kbd,
+  #rideStatus kbd {
+    display: none;
+  }
+  #rideStatus {
+    padding: 10px 7px;
+    bottom: calc(121px + env(safe-area-inset-bottom));
+  }
+  #rideStatus button {
+    padding: 11px;
+  }
+  #social svg {
+    width: 16px;
+    height: 16px;
+  }
+}
+@media (max-width: 650px) and (orientation: portrait) {
+  #start {
+    width: 94vw;
+    border-radius: 17px;
+  }
+  .startGrid {
+    display: block;
+  }
+  #studio {
+    min-height: 0;
+    height: clamp(212px, 34dvh, 330px);
+  }
+  #preview {
+    height: 98%;
+    width: 65%;
+    left: 0;
+    top: 1%;
+  }
+  .studioTitle {
+    display: none;
+  }
+  #inspect {
+    top: 12px;
+    left: 12px;
+    right: auto;
+  }
+  .wardrobe {
+    left: auto;
+    right: 18px;
+    bottom: 50%;
+    transform: translateY(50%);
+    width: 29%;
+  }
+  #looks {
+    flex-direction: column;
+    padding: 4px;
+    border-radius: 14px;
+  }
+  #looks button {
+    font-size: 13px;
+  }
+  #choose {
+    padding: 12px 14px;
+  }
+  .welcome {
+    margin-bottom: 9px;
+  }
+  .welcome h2 {
+    font-size: 17px;
+  }
+  .welcome small {
+    display: none;
+  }
+  #special {
+    gap: 4px;
+    margin: 9px 0;
+  }
+  #special button {
+    font-size: 11px;
+    gap: 2px;
+    padding: 9px 2px;
+  }
+  #choices button {
+    padding: 3px 4px;
+    font-size: 11px;
+    gap: 6px;
+  }
+  #chart {
+    width: 63%;
+  }
+  #chart button {
+    width: 17px;
+    height: 17px;
+    border-width: 1px;
+    font-size: 8px;
+  }
+  .pointGrid {
+    gap: 7px;
+  }
+  #begin {
+    font-size: 14px;
+    padding: 11px 14px;
+  }
+  #choose p {
+    font-size: 9px;
+    margin-top: 9px;
+  }
+  #again {
+    margin-bottom: 9px;
+  }
+}
+@media (max-width: 570px) {
+  #social {
+    bottom: calc(189px + env(safe-area-inset-bottom));
+    right: 24px;
+  }
+  .tools {
+    padding: 3px;
+  }
+  .tools button {
+    width: 28px;
+  }
+  .brand small {
+    letter-spacing: 0.3px;
+  }
+  .brand img {
+    width: 26px;
+  }
+  h1 {
+    font-size: 14px;
+    letter-spacing: 0.5px;
+  }
+  .brand {
+    gap: 3px;
+  }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  #social,
+  #rideStatus {
+    top: 47%;
+    bottom: auto;
+    right: 14px;
+    flex-direction: row;
+  }
+  #social button {
+    width: 39px;
+    height: 39px;
+    font-size: 0;
+  }
+  #chart {
+    width: min(42vw, 57vh);
+  }
+  #start {
+    width: min(99vw, 820px);
+  }
+  #choose {
+    padding: 12px;
+  }
+  .welcome {
+    margin-bottom: 6px;
+  }
+  .welcome small,
+  .wardrobe > span,
+  #choose p {
+    display: none;
+  }
+  .welcome h2 {
+    font-size: 17px;
+  }
+  #choices button {
+    font-size: 11px;
+    padding: 2px 6px;
+  }
+  #special {
+    margin: 6px 0;
+  }
+  #special button,
+  #begin {
+    padding: 7px 3px;
+    font-size: 12px;
+  }
+  #begin {
+    padding: 9px 13px;
+  }
+  #studio {
+    min-height: 0;
+  }
+  #preview {
+    height: 70%;
+    top: 13%;
+  }
+  .wardrobe {
+    bottom: 8px;
+  }
+  #again {
+    margin: 6px 0;
+  }
+}
+#fleetPanel {
+  display: flex;
+  flex-direction: column;
+  height: min(55vw, 66vh, 620px);
+  min-height: 0;
+}
+#fleetPanel p {
+  font-size: 12px;
+  padding: 5px 0;
+}
+#fleet {
+  overflow: auto;
+  scrollbar-width: thin;
+  counter-reset: vehicle;
+}
+#fleet button {
+  counter-increment: vehicle;
+  display: flex;
+  justify-content: flex-start;
+  width: 100%;
+  padding: 12px 5px;
+  gap: 6px;
+  border-bottom: 1px solid #dce8ed;
+  font-size: 13px;
+}
+#fleet button:before {
+  content: counter(vehicle, decimal-leading-zero);
+  font: 600 10px Arial;
+  color: #528399;
+}
+#fleet button:hover {
+  background: #dcebf0;
+}
+#fleet button span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#fleet b {
+  color: #628294;
+  margin-left: auto;
+  font-size: 10px;
+}
+#fleetPins {
+  position: absolute;
+  inset: 0;
+}
+#fleetPins button {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  height: 21px;
+  width: 21px;
+  background: #145775;
+  color: white;
+  font: 600 10px Arial;
+  border-radius: 50%;
+  border: 1px solid white;
+  box-shadow: 0 2px 5px #203e5255;
+}
+#fleetPins .bike {
+  background: #168667;
+}
+#fleetPins button.selected,
+#fleetPins button:hover {
+  background: #d1652c;
+  z-index: 3;
+  scale: 1.15;
+}
+@media (max-width: 840px), (pointer: coarse) {
+  #fleetPanel {
+    height: min(49vw, 62vh);
+  }
+  #fleet button {
+    font-size: 11px;
+    gap: 4px;
+  }
+  #fleet button i {
+    display: none;
+  }
+  #fleetPins button {
+    width: 16px;
+    height: 16px;
+    font-size: 8px;
+  }
+}
+@media (max-width: 570px) {
+  #fleetPanel {
+    height: 31dvh;
+  }
+  #fleet button i {
+    display: inline-flex;
+  }
+  .tabs {
+    gap: 13px;
+  }
+  .tabs button {
+    font-size: 14px;
+    letter-spacing: 0;
+  }
+}

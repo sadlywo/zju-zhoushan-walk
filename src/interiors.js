@@ -82,6 +82,8 @@ function surfaces() {
       specular: 0xbccfd9,
     }),
     frost: new T.MeshBasicMaterial({ color: 0xd4eaeb, transparent: true, opacity: 0.65, depthWrite: false }),
+    skyPanel: new T.MeshBasicMaterial({ color: 0xc4e3ef, toneMapped: false }),
+    aqua: new T.MeshPhongMaterial({ color: 0x2196a7, transparent: true, opacity: 0.79, depthWrite: false }),
     lit: new T.MeshBasicMaterial({ color: 0xfff1c9, toneMapped: false }),
     contact: new T.MeshBasicMaterial({ map: shade, transparent: true, depthWrite: false }),
   }
@@ -152,12 +154,13 @@ export function createInteriors(scene, kit, entries) {
     group.rotation.y = e.rot
     scene.add(group)
     const k = makeKit(group, null, kit)
-    fitRoom(k, e, m)
+    const hall = fitRoom(k, e, m)
+    const animate = hall?.(group)
     k.finish()
     for (const b of k.colliders) kit.colliders.push(transformed(e, b))
     const detail = new T.Group()
     const doors = []
-    if (e.half > 10) {
+    if (e.half > 10 && !e.hall) {
       for (const s of [-1, 1]) {
         const { group: template, boxes } = build(e.kind, s)
         const room = template.clone()
@@ -175,7 +178,7 @@ export function createInteriors(scene, kit, entries) {
         doors.push(leaf)
       }
     }
-    sets.push({ group, detail, doors, e, open: 0 })
+    sets.push({ group, detail, doors, e, open: 0, animate })
   }
   function update(pos, dt, flying) {
     let nearest = Infinity,
@@ -188,9 +191,11 @@ export function createInteriors(scene, kit, entries) {
       const dist = Math.hypot(pos.x - e.x, pos.z - e.z)
       detail.visible = !flying && dist < 56
       group.visible = flying || dist < 173
-      if (dist > 36) continue
       const [x, z] = relative(e, pos.x, pos.z)
       const inside = insideEntry(e, x, z)
+      // Only the current hall renders an extra planar reflection pass.
+      set.animate?.(dt, !flying && (inside || (Math.abs(x) < 9 && z > 0 && z < 10)))
+      if (dist > (e.hall ? 90 : 36)) continue
       if (inside) {
         room = { e, x, z }
       }
@@ -214,8 +219,13 @@ export function createInteriors(scene, kit, entries) {
     }
     if (room) entry = room.e
     const enabled = entry && !flying && nearest < 28
-    const spots =
-      entry?.half > 10
+    const spots = entry?.hall
+      ? [
+          [0, -3.8],
+          [-9, -6],
+          [9, -6],
+        ]
+      : entry?.half > 10
         ? [
             [0, -2.68],
             [-6.4, -9.67],
@@ -228,7 +238,7 @@ export function createInteriors(scene, kit, entries) {
       if (enabled && spots[i]) {
         const [x, z] = pointAt(entry, ...spots[i])
         l.position.set(x, entry.base + 3.31, z)
-        l.intensity = i ? 26 : 19
+        l.intensity = entry.hall ? 38 : i ? 26 : 19
       }
     }
     return { room, near }

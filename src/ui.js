@@ -1,5 +1,12 @@
 import { programs, roomName } from './rooms.js'
 const icons = {
+  profile: '<circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 6 0 0 1 16 0v2Z"/>',
+  car: '<path d="m3 11 2.5-6h13l2.5 6v7H3Zm0 0h18M6 18v2m12-2v2M6 14h2m8 0h2"/>',
+  bike: '<circle cx="5.5" cy="16" r="4"/><circle cx="18.5" cy="16" r="4"/><path d="m5.5 16 4-8h6.5l-4.5 8h-6m6 0L8 5H6m12.5 11-4-12H18"/>',
+  wave: '<path d="M5 13 3 9a1.4 1.4 0 0 1 2.5-1.2L8 12 5.2 5a1.4 1.4 0 0 1 2.6-1l2.9 6-2-6.5a1.4 1.4 0 0 1 2.7-.8L14 10l-.9-4.6A1.4 1.4 0 0 1 16 5l1.5 8 1.2-2a1.55 1.55 0 0 1 2.8 1.3c-1.2 4-1.7 8.9-7 9.5C9 22 7 18 5 13ZM2 16q1 4 4 5M19 3l2 3"/>',
+  fist: '<path d="m5 20-2-8V7c0-2 3-2.5 4-.5V5c0-2.5 4-2.5 4 0v-.5c0-2.3 4-2.3 4 0v1c0-2.3 4-2 4 .5v4l2 2v4l-3 4ZM7 6v4m4-5v5m4-5v4m4 1h-7c-2 0-2 3 0 3h3l-2 3M6 20v2m11-2v2"/>',
+  arrow: '<path d="M4 12h16m-6-6 6 6-6 6"/>',
+  rotate: '<path d="M20 10c-4-4-18-3-18 2s16 6 20 1M16 6l4 4-5 1M11 4v16"/>',
   door: '<path d="M3 21h18M5 21V4L16 2v19M16 5h3v16M12 12v1"/>',
   walk: '<circle cx="14" cy="4" r="2"/><path d="m6 13 1-4 5-2 3 5 4 1M12 8l-2 7 5 3 1 4m-6-7-2 4-4 2"/>',
   eye: '<path d="M2 12Q12 -4 22 12Q12 28 2 12Z"/><circle cx="12" cy="12" r="3"/>',
@@ -27,7 +34,7 @@ export function notify(msg) {
   timer = setTimeout(() => el.classList.remove('show'), 1900)
 }
 import { stops } from './locations.js'
-export function setupMap(data, jump, entries, visit) {
+export function setupMap(data, jump, entries, visit, vehicles, locateVehicle) {
   const atlas = $('#atlas'),
     mini = $('#locator'),
     big = $('#overview')
@@ -80,36 +87,38 @@ export function setupMap(data, jump, entries, visit) {
       g.textAlign = 'center'
       for (const b of data.buildings) if (b.w > 39) g.fillText(b.name.replace('舟山校区', ''), b.x, b.z + 3)
     }
-    g.translate(px, pz)
-    g.rotate(heading)
-    g.scale(1 / scale, 1 / scale)
-    g.fillStyle = '#2376a92b'
-    g.beginPath()
-    g.moveTo(0, 0)
-    g.arc(0, 0, 59, -2.18, -0.96)
-    g.fill()
-    g.shadowColor = '#0d425477'
-    g.shadowBlur = 7
-    path(
-      [
-        [0, -23],
-        [16, 17],
-        [0, 10],
-        [-16, 17],
-      ],
-      '#047bc3',
-    )
-    path(
-      [
-        [0, -23],
-        [16, 17],
-        [0, 10],
-        [-16, 17],
-        [0, -23],
-      ],
-      '#fff',
-      4,
-    )
+    if (heading !== null) {
+      g.translate(px, pz)
+      g.rotate(heading)
+      g.scale(1 / scale, 1 / scale)
+      g.fillStyle = '#2376a92b'
+      g.beginPath()
+      g.moveTo(0, 0)
+      g.arc(0, 0, 59, -2.18, -0.96)
+      g.fill()
+      g.shadowColor = '#0d425477'
+      g.shadowBlur = 7
+      path(
+        [
+          [0, -23],
+          [16, 17],
+          [0, 10],
+          [-16, 17],
+        ],
+        '#047bc3',
+      )
+      path(
+        [
+          [0, -23],
+          [16, 17],
+          [0, 10],
+          [-16, 17],
+          [0, -23],
+        ],
+        '#fff',
+        4,
+      )
+    }
     g.restore()
     g.save()
     g.translate(38, 50)
@@ -168,11 +177,43 @@ export function setupMap(data, jump, entries, visit) {
     $('#dots').append(dot)
     $('#places').append(row)
   })
-  function chooseTab(show) {
+  const fleet = vehicles.map((v, i) => {
+    const row = document.createElement('button'),
+      dot = document.createElement('button')
+    const name = v.bike ? 'bike' : 'car'
+    row.innerHTML = '<i>' + icon(name) + '</i><span></span><b></b>'
+    row.querySelector('span').textContent = v.name
+    dot.className = name
+    dot.title = v.name
+    dot.textContent = i + 1
+    row.onclick = dot.onclick = () => {
+      atlas.close()
+      locateVehicle(v)
+    }
+    row.onmouseenter = () => dot.classList.add('selected')
+    row.onmouseleave = () => dot.classList.remove('selected')
+    $('#fleet').append(row)
+    $('#fleetPins').append(dot)
+    return { row, dot, v }
+  })
+  function chooseTab(which) {
+    const show = which === true,
+      cars = which === 'cars'
+    $('#fleetTab').setAttribute('aria-pressed', cars)
     $('#buildingTab').setAttribute('aria-pressed', show)
-    $('#landmarkTab').setAttribute('aria-pressed', !show)
+    $('#landmarkTab').setAttribute('aria-pressed', !show && !cars)
+    $('#fleetPanel').hidden = $('#fleetPins').hidden = !cars
     $('#entryPanel').hidden = $('#entryDots').hidden = !show
-    $('#landmarkList').hidden = $('#dots').hidden = show
+    $('#landmarkList').hidden = $('#dots').hidden = show || cars
+    if (cars) {
+      fleet.forEach(({ row, dot, v }) => {
+        const { x, z } = v.position
+        dot.style.left = 50 + (x - 72) / 9.02 + '%'
+        dot.style.top = 50 + (z + 75) / 9.02 + '%'
+        row.querySelector('b').textContent = Math.round(Math.hypot(cx - x, cz - z)) + ' m'
+      })
+      $('#fleet').scrollTop = 0
+    }
     if (show) {
       $('#findEntry').value = ''
       filterEntries()
@@ -191,6 +232,7 @@ export function setupMap(data, jump, entries, visit) {
     $('#entryList').scrollTop = 0
   }
   $('#findEntry').oninput = filterEntries
+  $('#fleetTab').onclick = () => chooseTab('cars')
   $('#buildingTab').onclick = () => chooseTab(true)
   $('#landmarkTab').onclick = () => chooseTab(false)
   entries.forEach((e, i) => {
@@ -241,12 +283,13 @@ export function setupMap(data, jump, entries, visit) {
     last = ''
   }
   $('#help').onclick = () => $('#guide').showModal()
-  document.querySelectorAll('dialog').forEach((el) => {
+  document.querySelectorAll('dialog.panel').forEach((el) => {
     el.querySelector('.close').onclick = () => el.close()
     el.onclick = (e) => {
       if (e.target === el && !el.matches(':hover')) el.close()
     }
   })
+  update.drawBase = (canvas) => render(canvas, 0, 0, null, true)
   return update
 }
 
@@ -255,7 +298,7 @@ function floorPlan(canvas, { e, x, z }, heading, deck) {
     w = canvas.width,
     h = canvas.height
   const width = e.half,
-    depth = e.passage || width < 10 ? e.d : 15.25
+    depth = e.hall || e.passage || width < 10 ? e.d : 15.25
   const scale = Math.min((w - 58) / (width * 2), (h - 54) / depth)
   const roomPrograms = programs[e.kind]
   g.fillStyle = '#163148'
@@ -269,7 +312,25 @@ function floorPlan(canvas, { e, x, z }, heading, deck) {
   g.fillRect(-1.24, -0.22, 2.48, 0.46)
   g.font = 'bold ' + 18 / scale + 'px Microsoft YaHei'
   g.textAlign = 'center'
-  if (width > 10) {
+  if (e.hall) {
+    g.fillStyle = '#4598b3'
+    if (e.kind === 'round') {
+      g.beginPath()
+      g.arc(0, -depth / 2, 22.5, 0, 2 * Math.PI)
+      g.fill()
+    } else if (e.kind === 'coastal') {
+      g.fillRect(-37.5, -19, 75, 2)
+      g.fillRect(-28.5, -8.5, 25, 1)
+      for (const a of [15, 23]) {
+        g.beginPath()
+        g.arc(a, -8.7, 1.85, 0, 2 * Math.PI)
+        g.fill()
+      }
+    } else g.fillRect(-25, -depth / 2 - 7.5, 50, 15)
+    g.fillStyle = e.kind === 'coastal' ? '#244864' : 'white'
+    g.font = 'bold ' + 26 / scale + 'px Microsoft YaHei'
+    g.fillText(roomPrograms[0], 0, -depth / 2 + 1, 2 * width - 6)
+  } else if (width > 10) {
     for (const s of [-1, 1]) {
       g.fillStyle = '#72acb4'
       g.fillRect(s * 6.4 - 4, -15, 8, 10)

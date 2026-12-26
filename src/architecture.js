@@ -28,18 +28,43 @@ export function architecture(kit, data, ground) {
     // The first storey has physical door openings. Each wing remains solid
     // beyond the visitor rooms, with a clear route into the courtyard where present.
     const link = mode === 'link'
-    if (name) {
+    const hall = { 圆池馆: 'round', 近海馆: 'coastal', 水声馆: 'acoustic' }[name]
+    if (hall) {
+      // The three test halls occupy the entire footprint up to the roof trusses.
+      register(name, x, z, rot, d, hall, false, w / 2 - 0.55)
+      entries.at(-1).hall = true
+      const skin = (u, v, W, D, base = 0) => {
+        part(u, (base + h) / 2, v, W, h - base, D, brick)
+        if (!base) {
+          const [X, Z] = local(x, z, rot, u, v)
+          obstacle(X, Z, W, D, rot, h)
+          part(u, 1.96, v, W + 0.07, 3.92, D + 0.07, stone)
+        }
+      }
+      const jaw = w / 2 - 10.6
+      for (const s of [-1, 1]) {
+        skin(s * (w / 2 - 0.25), 0, 0.5, d)
+        skin(s * (10.6 + jaw / 2), d / 2 - 0.25, jaw, 0.5)
+      }
+      skin(0, -d / 2 + 0.25, w, 0.5)
+      skin(0, d / 2 - 0.25, 21.2, 0.5, 3.9)
+    } else if (name) {
       const kind = link
         ? 'link'
         : dorm
-          ? 'dorm'
+          ? { 龙泉北楼: 'dorm2', 遵义南楼: 'dorm3', 遵义北楼: 'dorm4' }[name] || 'dorm'
           : lib
             ? name === '图书馆'
               ? 'library'
-              : 'teaching'
+              : 'student'
             : {
                 教学楼: 'teaching',
-                智海楼: 'teaching',
+                智海楼: 'robot',
+                海工楼: 'engineering',
+                港工楼: 'harbor',
+                海科楼: 'science',
+                实验附楼: 'workshop',
+                海研楼: 'fluid',
                 行政楼: 'office',
                 医务楼: 'medical',
                 知味馆: 'canteen',
@@ -77,7 +102,12 @@ export function architecture(kit, data, ground) {
         part(0, 0.28, 0, w + 0.54, 0.56, d + 0.54, 0x968e81)
       }
     }
-    if (!lib) {
+    if (hall) {
+      for (const s of [-1, 1]) {
+        part((s * w) / 2, 4.12, 0, 0.76, 0.33, d + 0.72, white)
+        part(0, 4.12, (s * d) / 2, w + 0.72, 0.33, 0.76, white)
+      }
+    } else if (!lib) {
       part(0, 4.12, 0, w + 0.72, 0.33, d + 0.72, white)
       part(0, 4.42, 0, w + 0.45, 0.18, d + 0.45, trim)
       part(0, h - 0.28, 0, w + 0.65, 0.28, d + 0.65, trim)
@@ -336,7 +366,7 @@ export function architecture(kit, data, ground) {
   obstacle(-3, 289.78, 26.6, 4.94, 0, 2.45)
   // Retractable gate, bollards and information signs along the main axis.
   for (let s of [-1, 1]) {
-    for (let i = 0; i < 4; i++) {
+    for (const i of [0, 3]) {
       const x = -3 + s * (15.5 + i * 1.55)
       cylinder(x, 0.43, 292.8, 0.094, 0.107, 0.84, 0x545f63, 12)
       cylinder(x, 0.75, 292.8, 0.105, 0.106, 0.09, 0xf1d476, 12)

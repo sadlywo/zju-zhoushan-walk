@@ -1,11 +1,29 @@
 import { PI, local } from './kit.js'
+import { buildHall } from './halls.js'
+import { furnishLab } from './labRooms.js'
 import { furnish } from './furniture.js'
 
 // Coordinates in each entry are relative to its threshold. Negative Z leads in.
+export const labs = {
+  engineering: ['自循环水槽', '深海压力筒', 'MARINE ENGINEERING', 0x264c69],
+  harbor: ['港口沙盘', '海岸波浪水槽', 'COASTAL ENGINEERING', 0x2c6c74],
+  science: ['海洋地质', '海洋观测仪器', 'OCEAN SCIENCE', 0x315c69],
+  robot: ['水下机器人', '无人艇工坊', 'OCEAN ROBOTICS', 0x275678],
+  workshop: ['模型加工', '仪器标定', 'MODEL WORKSHOP', 0x784e34],
+  fluid: ['地球物理流体转台', '流场观测室', 'FLUID MECHANICS', 0x175958],
+}
 export const programs = {
+  ...labs,
+  round: ['操纵性水池', '回转桥观测区', 'MANOEUVRING BASIN', 0x0e5177],
+  acoustic: ['消声水池', '水听器测量区', 'ACOUSTIC TANK', 0x2d4364],
+  coastal: ['大型断面水槽', '环形水槽', 'COASTAL FLUMES', 0x1b635e],
   library: ['海洋文献阅览室', '开架书库', 'LIBRARY', 0x235362],
   teaching: ['海洋物理教室', '教学研讨室', 'LEARNING', 0x255877],
   lab: ['海洋观测实验室', '海洋工程实验室', 'RESEARCH', 0x21666b],
+  student: ['社团活动室', '文创工坊', 'STUDENT CENTRE', 0x28676b],
+  dorm2: ['晨曦寝室', '宿舍自习室', 'RESIDENCE', 0x6d5648],
+  dorm3: ['拾光寝室', '交流休闲室', 'RESIDENCE', 0x31596b],
+  dorm4: ['望海寝室', '自助洗衣房', 'RESIDENCE', 0x486456],
   dorm: ['听潮寝室', '追风寝室', 'RESIDENCE', 0x804b3f],
   canteen: ['家常风味', '面点小食', 'DINING', 0x345c4a],
   office: ['服务大厅', '综合办公室', 'ADMINISTRATION', 0x305065],
@@ -24,11 +42,16 @@ export function relative(entry, x, z) {
   return local(0, 0, -entry.rot, x - entry.x, z - entry.z)
 }
 export function insideEntry(entry, x, z) {
+  if (entry.hall) return z <= 0 && z >= -entry.d && Math.abs(x) < entry.half
   if (entry.kind === 'tower') return Math.hypot(x, z + 4) < 4.05
   if (z > 0 || z < -(entry.passage || entry.kind === 'gate' ? entry.d : 15.25)) return false
   return Math.abs(x) < (entry.kind !== 'link' && z < -15.25 ? 2.22 : entry.half)
 }
 export function roomName(e, x, z, deck = false) {
+  if (e.hall)
+    return programs[e.kind][
+      +(e.kind === 'coastal' ? x > 8 && z > -11 : e.kind === 'round' ? z < -e.d * 0.54 : x > 14)
+    ]
   if (e.kind === 'tower') return programs.tower[+deck]
   if (e.kind === 'gate' || e.kind === 'link') return programs[e.kind][0]
   if (z < -5 && Math.abs(x) > 2.3) return programs[e.kind][Number(x > 0)]
@@ -154,6 +177,10 @@ export function fitRoom(k, e, m) {
     plant(2.49, -4.74)
     return
   }
+  if (e.hall) {
+    entrance(10.6, 1.91, 3.86)
+    return buildHall(k, e, m)
+  }
   const gate = kind === 'gate',
     link = kind === 'link'
   const depth = e.passage || gate ? D : 15.25
@@ -201,12 +228,13 @@ export function fitRoom(k, e, m) {
   // Room modules use the wall planes at ±4 and ±5 m as their references.
   for (const s of both) {
     const x = 6.4 * s
-    const clinic = kind === 'lab' || kind === 'medical'
-    const woodwork = ['dorm', 'library', 'history', 'hotel'].includes(kind)
+    const clinic = !!labs[kind] || kind === 'lab' || kind === 'medical'
+    const woodwork = kind.startsWith('dorm') || ['student', 'library', 'history', 'hotel'].includes(kind)
     const lining = woodwork ? oak : clinic ? 0xd0e2df : 0xe4e2da
     const rail = woodwork ? brass : accent
     // A pair of real windows into the corridor leaves room for display boards.
-    const glazed = ['teaching', 'lab', 'library', 'office', 'sport', 'canteen'].includes(kind)
+    const glazed =
+      !!labs[kind] || ['student', 'teaching', 'lab', 'library', 'office', 'sport', 'canteen'].includes(kind)
     if (glazed) {
       const u = s * 2.31
       hit(u, -10.13, 0.18, 10.22, 0, 3.86)
@@ -321,5 +349,6 @@ export function fitRoom(k, e, m) {
   }
 }
 export function furnishedRoom(k, kind, s) {
+  if (labs[kind]) return furnishLab(k, kind, s)
   furnish(k, kind, s)
 }

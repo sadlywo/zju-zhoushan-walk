@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { architecture } from '../src/architecture.js'
 import { ground } from '../src/grounds.js'
+import { hallViews } from '../src/halls.js'
 import { fitRoom, furnishedRoom, insideEntry, pointAt, programs, relative, roomName } from '../src/rooms.js'
 import { moveWithCollisions } from '../src/walker.js'
 
@@ -22,7 +23,8 @@ const kit = {
 }
 
 const entries = architecture(kit, campus, ground)
-const rooms = entries.filter((e) => e.half > 10)
+const rooms = entries.filter((e) => e.half > 10 && !e.hall)
+const halls = entries.filter((e) => e.hall)
 const passages = entries.filter((e) => e.passage)
 
 // Match the local transforms in createInteriors without instantiating WebGL
@@ -38,7 +40,7 @@ function localKit(entry, shiftX = 0, shiftZ = 0) {
 }
 for (const e of entries) {
   fitRoom(localKit(e), e, {})
-  if (e.half > 10) {
+  if (rooms.includes(e)) {
     for (const side of [-1, 1]) furnishedRoom(localKit(e, side * 6.4, -10.125), e.kind, side)
   }
 }
@@ -74,8 +76,8 @@ test('27 个实际入口可从室外步行进入门厅再原路离开', () => {
   }
 })
 
-test('22 个双侧门厅的 44 间房均可穿过房门和家具中间的通道往返', () => {
-  assert.equal(rooms.length, 22)
+test('19 个双侧门厅的 38 间房均可穿过房门和家具中间的通道往返', () => {
+  assert.equal(rooms.length, 19)
   for (const e of rooms) {
     const { walk } = visitor(e)
     walk(0, -2.35)
@@ -89,6 +91,67 @@ test('22 个双侧门厅的 44 间房均可穿过房门和家具中间的通道�
       walk(0, -2.35)
     }
     walk(0, 4.8)
+  }
+})
+
+test('三座实验大厅的六个观测点均可从正门沿池边步行到达，并绕池返回室外', () => {
+  assert.deepEqual(halls.map((e) => e.kind).sort(), ['acoustic', 'coastal', 'round'])
+  for (const e of halls) {
+    const views = hallViews[e.kind]
+    assert.equal(views.length, 2)
+    for (const [i, [x, z, yaw]] of views.entries()) {
+      assert(Number.isFinite(yaw))
+      assert(insideEntry(e, x, z), e.name)
+      assert.equal(roomName(e, x, z), programs[e.kind][i], e.name)
+      visitor(e, x, z) // A teleport must not trigger immediate separation.
+    }
+    const [first, second] = views
+    // Walk the whole perimeter in one uninterrupted trip, including both
+    // observation points. The inner coastal flumes need a separate approach.
+    const trips = {
+      round: [first, [-24.7, -7], [-24.7, 7 - e.d], [15, 7 - e.d], second, [24.7, -55], [24.7, -7], first],
+      coastal: [[0, -12], first, [-40, -12], [-40, -23], [40, -23], [40, -5], second, [0, -5]],
+      acoustic: [[0, -4], first, [-27, -4], [-27, -26], second, [27, -26], [27, -4], [0, -4]],
+    }
+    const { walk } = visitor(e)
+    for (const [x, z] of trips[e.kind]) assert(insideEntry(e, ...walk(x, z)), e.name)
+    assert(!insideEntry(e, ...walk(0, 4.8)), e.name)
+  }
+})
+
+test('圆池馆护栏的全部分段与接缝均能阻止人物进入水面', () => {
+  const e = halls.find((hall) => hall.kind === 'round')
+  const center = -e.d / 2
+  for (let i = 0; i < 224; i++) {
+    const angle = (i * Math.PI) / 112
+    const radial = (r) => [Math.sin(angle) * r, center + Math.cos(angle) * r]
+    const { attempt } = visitor(e, ...radial(24.75))
+    const [x, z] = attempt(...radial(20))
+    const distance = Math.hypot(x, z - center)
+    assert(distance > 23.25 && distance < 23.6, '圆池护栏采样点 ' + i)
+  }
+})
+
+test('水声馆消声池和近海馆四座水槽在各个方向均不可穿入', () => {
+  const acoustic = halls.find((e) => e.kind === 'acoustic')
+  const coastal = halls.find((e) => e.kind === 'coastal')
+  // Half-extents include the surrounding handrails or service frame.
+  const pools = [
+    [acoustic, 0, -acoustic.d / 2, 25.5, 8],
+    [coastal, 0, -18, 37.64, 1.075],
+    [coastal, -16, -8, 12.64, 0.475],
+    [coastal, 15, -8.7, 1.95, 1.94],
+    [coastal, 23, -8.7, 1.95, 1.94],
+  ]
+  for (const [e, x, z, halfW, halfD] of pools) {
+    for (const side of [-1, 1]) {
+      const end = visitor(e, x + side * (halfW + 1.2), z)
+      const edge = visitor(e, x, z + side * (halfD + 1.2))
+      const [px] = end.attempt(x, z)
+      const [, pz] = edge.attempt(x, z)
+      assert(Math.abs(side * (px - x) - halfW - 0.38) < 0.001, e.name + ' 端面')
+      assert(Math.abs(side * (pz - z) - halfD - 0.38) < 0.001, e.name + ' 侧面')
+    }
   }
 })
 

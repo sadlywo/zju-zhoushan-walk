@@ -705,8 +705,187 @@ export function furnish(kit, kind, side) {
     }
   }
 
+  function club() {
+    panel('社团活动室', 'OCEAN COLLEGE    /    LIVE STAGE', 'sea', 0, 0, 2.38, 3.64, 1.38)
+    panel('社团日历', '乐队排练/读书分享/影像放映/海岛采风', 'menu', 1, 0.7, 2.1, 2.8, 1)
+    // Rehearsal corner, with an electronic piano, drum kit and microphone.
+    desk(-2.12, -3.19, 2.17, 0.51, INK)
+    for (let i = 0; i < 35; i++) {
+      const x = -3.112 + i * 0.058
+      box(x, 0.79, -3.136, 0.055, 0.058, 0.335, WHITE)
+      if (![2, 6].includes(i % 7)) box(x + 0.029, 0.841, -3.209, 0.032, 0.066, 0.201, INK)
+    }
+    chair(-2.13, -2.458, 1, INK)
+    cylinder(0, 0.035, -3.35, 0.173, 0.191, 0.07, INK)
+    cylinder(0, 0.796, -3.35, 0.019, 0.019, 1.512, STEEL)
+    box(0, 1.567, -3.35, 0.074, 0.066, 0.239, INK)
+    obstacle(0, -3.35, 0.32, 0.32, 0, 1.61)
+    for (let i = 0; i < 3; i++) {
+      const x = 1.98 + 0.522 * i,
+        y = 0.828 - (i % 2) * 0.178
+      cylinder(x, y / 2, -3.61, 0.027, 0.027, y, STEEL)
+      cylinder(x, y, -3.61, 0.239, 0.239, 0.296, CLAY)
+      cylinder(x, y + 0.157, -3.61, 0.25, 0.25, 0.024, WHITE)
+      if (i !== 1) {
+        cylinder(x, 0.641, -4.015, 0.018, 0.022, 1.282, STEEL)
+        cylinder(x, 1.308, -4.015, 0.045, 0.291, 0.058, GOLD)
+      }
+    }
+    obstacle(2.5, -3.803, 1.659, 0.948, 0, 1.36)
+    for (const s of BOTH) {
+      lounge(s * 2.15, 0.46, -1)
+      lounge(s * 2.15, 2.65, -1)
+      plant(s * 3.36, -1.33)
+    }
+  }
+  function creativeStudio() {
+    panel('文创工坊', 'ISLAND PRINT STUDIO', 'sea', 0, 0, 2.54, 3.67, 1.21)
+    for (const s of BOTH) {
+      const x = s * 2.072
+      cabinet(x, -4.41, 2.74, 0.812, OAK)
+      for (let i = 0; i < 7; i++) {
+        const u = x - 0.938 + i * 0.309
+        cylinder(u, 0.935, -4.41, 0.094, 0.094, 0.244, BOOKS[i])
+        cylinder(u, 1.066, -4.41, 0.099, 0.099, 0.024, WHITE)
+      }
+      // Freestanding easels with two original island prints.
+      for (const t of BOTH) box(x + t * 0.411, 1.157, -2.35, 0.079, 2.314, 0.088, OAK)
+      box(x, 0.982, -2.32, 1.51, 0.081, 0.471, OAK)
+      box(x, 1.56, -2.274, 1.343, 1.072, 0.063, WALNUT)
+      const print = artwork(s < 0 ? '东海日出' : '海上明月', 'ZHOU SHAN    /    ART CLUB')
+      poster(x, 1.56, -2.236, 1.272, 1.008, 0, print)
+      obstacle(x, -2.32, 1.51, 0.471, 0, 2.32)
+      desk(x, 0.783, 2.171, 1.31, ASH)
+      for (const t of BOTH) {
+        chair(x + t * 0.52, 1.774, 1, OAK)
+        box(x + t * 0.52, 0.772, 0.991, 0.631, 0.021, 0.43, WHITE, 0.12 * t)
+        cylinder(x + t * 0.754, 0.846, 0.388, 0.062, 0.058, 0.17, CLAY)
+        for (let i = 0; i < 5; i++) {
+          cylinder(x + t * 0.754 - 0.037 + i * 0.018, 0.961 + i * 0.013, 0.388, 0.008, 0.009, 0.25, BOOKS[i])
+        }
+      }
+      for (let i = 0; i < 7; i++) cylinder(x - 0.366 + i * 0.122, 0.796, 0.457, 0.046, 0.046, 0.072, BOOKS[i])
+    }
+  }
+  function residence() {
+    const variant = Number(kind.slice(-1))
+    const [title, tone] = {
+      2: ['晨曦寝室', 0xcf9254],
+      3: ['拾光寝室', 0x7c97b5],
+      4: ['望海寝室', 0x45937f],
+    }[variant]
+    panel(title, 'ZHOU SHAN    /    STUDENT RESIDENCE', 'sea', 0, 0, 2.39, 2.51, 1.275)
+    for (const s of BOTH) {
+      const x = 2.142 * s
+      const bedZ = variant === 2 ? -3.144 : variant === 3 ? (s < 0 ? -2.97 : 2.86) : 2.39
+      const tableZ = variant === 2 ? -0.78 : variant === 3 ? -0.38 : -2.327
+      bed(s * (variant === 4 ? 2.975 : 2.69), bedZ, tone, variant === 3)
+      cabinet(s * 1.397, bedZ - 0.427, 0.86, variant === 2 ? 0.67 : 1.923, variant === 4 ? WHITE : OAK, 2)
+      desk(x, tableZ, 2.17, 0.817, variant === 3 ? OAK : ASH)
+      chair(x, tableZ + 0.718, 1, tone)
+      display(x, tableZ - 0.113, 0.76)
+      plant(x + 0.764, tableZ - 0.148, 0.76, 0.346)
+      notebook(x - 0.602, tableZ + 0.13, 0.76, variant === 2)
+      if (variant === 2) cabinet(x, 2.867, 1.814, 1.924, PORCELAIN)
+      if (variant === 3) bookshelf(x, s < 0 ? 3.281 : -4.36, 1.891, 3)
+      if (variant === 4) lounge(x, 0.183, 1, 1.789)
+      panel(s < 0 ? '海岛印象' : '东海晨光', 'ZHOUSHAN', 'sea', s, 0, 2.185, 1.641, 1.137)
+    }
+  }
+  function study() {
+    panel('宿舍自习室', 'QUIET STUDY    /    ZHOUSHAN', 'sea')
+    for (const s of BOTH) {
+      const x = 2.182 * s
+      bookshelf(x, -4.52, 2.584, 2)
+      for (const z of [-2.6, -0.389, 1.817]) {
+        desk(x, z, 2.571, 0.815)
+        box(x, 0.988, z - 0.389, 2.567, 0.457, 0.043, JADE)
+        box(x, 0.988, z, 0.052, 0.457, 0.791, JADE)
+        for (const t of BOTH) {
+          const u = x + t * 0.643
+          chair(u, z + 0.726)
+          notebook(u, z + 0.163, 0.76, t === s)
+          cylinder(u - 0.42, 1.02, z - 0.25, 0.019, 0.019, 0.52, STEEL)
+          box(u - 0.273, 1.277, z - 0.25, 0.394, 0.048, 0.107, WHITE)
+        }
+      }
+    }
+  }
+  function commonRoom() {
+    panel('交流休闲室', 'TEA    /    BOARD GAMES', 'sea')
+    for (const s of BOTH) {
+      const x = 2.19 * s
+      bookshelf(x, -4.413, 2.448, 2)
+      lounge(x, -2.42, 1)
+      lounge(x, 0.927, -1)
+      desk(x, -0.745, 1.874, 0.998, OAK, 0.496)
+      for (let u = 0; u < 8; u++)
+        for (let v = 0; v < 8; v++) {
+          const a = x + (u - 3.5) * 0.084,
+            b = -0.745 + (v - 3.5) * 0.084
+          box(a, 0.51, b, 0.084, 0.028, 0.084, (u + v) % 2 ? WALNUT : ASH)
+          if ((u + v) % 2 && (v < 2 || v > 5)) cylinder(a, 0.541, b, 0.031, 0.031, 0.034, v < 2 ? INK : CLAY)
+        }
+      cabinet(x, 3.27, 1.891, 0.864)
+      plant(x - 0.573, 3.27, 0.864, 0.457)
+      for (let i = 0; i < 4; i++) cylinder(x - 0.071 + i * 0.157, 0.925, 3.269, 0.048, 0.044, 0.122, WHITE)
+    }
+  }
+  function laundry() {
+    panel('自助洗衣房', 'LAUNDRY    /    WASH & DRY', 'sea', 0, 0, 2.714, 3.136, 0.973)
+    for (const s of BOTH) {
+      const x = 2.111 * s
+      solid(x, -3.965, 2.594, 0.931, 2.059, STEEL)
+      poster(x, 1.032, -3.492, 2.576, 2.044, 0, (g, w, h) => {
+        g.save()
+        g.scale(w / 900, h / 720)
+        for (let i = 0; i < 6; i++) {
+          g.save()
+          g.translate((i % 3) * 300, Math.floor(i / 3) * 360)
+          g.fillStyle = '#eef1ed'
+          g.fillRect(3, 3, 294, 354)
+          g.fillStyle = '#233c4d'
+          g.fillRect(13, 15, 274, 49)
+          g.font = 'bold 22px Arial'
+          g.fillStyle = '#7edadb'
+          g.fillText((s < 0 ? 'A' : 'B') + '0' + (i + 1), 30, 47)
+          g.fillText(i % 2 ? '00:00' : '18:42', 187, 47)
+          for (const [r, color] of [
+            [119, '#9aaab2'],
+            [111, '#fefefe'],
+            [96, '#344452'],
+            [81, '#203446'],
+          ]) {
+            g.fillStyle = color
+            g.beginPath()
+            g.arc(149, 208, r, 0, PI * 2)
+            g.fill()
+          }
+          g.strokeStyle = '#8bb6ce'
+          g.lineWidth = 9
+          g.beginPath()
+          g.arc(149, 208, 65, 3.51, 4.91)
+          g.stroke()
+          g.restore()
+        }
+        g.restore()
+      })
+      desk(x, -0.482, 2.181, 1.137, WHITE, 0.873)
+      for (let i = 0; i < 4; i++) {
+        box(x - 0.436, 0.917 + i * 0.086, -0.468, 0.574, 0.086, 0.417, [JADE, WHITE, BLUE, WHITE][i])
+        cylinder(x + 0.191 + i * 0.185, 1.003, -0.59, 0.064, 0.077, 0.26, BOOKS[i])
+        cylinder(x + 0.191 + i * 0.185, 1.168, -0.59, 0.041, 0.041, 0.07, WHITE)
+      }
+      lounge(x, 2.713, -1)
+    }
+  }
+
   const layout = {
     library: left ? readingRoom : stacks,
+    student: left ? club : creativeStudio,
+    dorm2: left ? residence : study,
+    dorm3: left ? residence : commonRoom,
+    dorm4: left ? residence : laundry,
     teaching: left ? classroom : office,
     lab: laboratory,
     dorm,

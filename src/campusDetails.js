@@ -6,6 +6,12 @@ const steel = 0x354955,
   aluminum = 0xb1bec0,
   charcoal = 0x1d252c
 const vertexPaint = () => new T.MeshLambertMaterial({ vertexColors: true })
+export const cycleShelters = [
+  [-26, 43, 0, '图书馆'],
+  [81, 16, PI, '智海楼'],
+  [105, -67, 0, '知味馆'],
+  [244, 121.45, PI, '教学楼'],
+]
 
 // A single lightweight mesh per paint colour, including tyres, spokes and basket.
 function cityBike(paint) {
@@ -204,12 +210,7 @@ export function addCampusDetails(scene, kit, data, ground) {
     return { block, label }
   }
   const paints = [0x17a4b7, 0xe8ad23, 0xe2e5df]
-  for (const [x, z, a] of [
-    [-26, 43, 0],
-    [81, 16, PI],
-    [105, -67, 0],
-    [244, 121.45, PI],
-  ]) {
+  for (const [x, z, a] of cycleShelters) {
     const { block, label } = front(x, z, a)
     block(0, 0.026, 0, 8.45, 0.092, 3.32, 0xb6b5aa)
     for (const u of [-3.75, 0, 3.75]) {
@@ -229,13 +230,17 @@ export function addCampusDetails(scene, kit, data, ground) {
     for (let i = 0; i < 10; i++) {
       const u = (i - 4.5) * 0.73
       block(u - 0.362, 0.074, 0, 0.036, 0.004, 2.15, 0xf0d58b)
-      block(u, 0.137, -0.675, 0.074, 0.145, 0.51, steel)
+      if (i < 8) block(u, 0.137, -0.675, 0.074, 0.145, 0.51, steel)
       if (rand() < 0.22) continue
       const [px, pz] = local(x, z, a, u + 0.046 + rand() * 0.11, rand() * 0.27 - 0.14)
-      place('bike' + Math.floor(rand() * 3), px, 0.073, pz, a + (rand() - 0.5) * 0.21)
+      const kind = 'bike' + Math.floor(rand() * 3),
+        yaw = a + (rand() - 0.5) * 0.21
+      if (i < 8) place(kind, px, 0.073, pz, yaw)
     }
     block(3.65, 0.074, 0, 0.036, 0.004, 2.15, 0xf0d58b)
-    obstacle(x, z, 7.86, 2.2, a, 2.69)
+    // Leave the last two slots accessible for the bicycle that can be ridden.
+    obstacle(...local(x, z, a, -0.89, 0), 6.12, 2.2, a, 2.69)
+    obstacle(...local(x, z, a, 3.75, -1), 0.19, 0.19, a, 2.69)
   }
   paints.forEach((color, i) => flush('bike' + i, cityBike(color), vertexPaint(), true))
   for (const [x, z, a] of [

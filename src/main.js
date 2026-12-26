@@ -1,4 +1,11 @@
 import * as T from 'three'
+import { dress } from './appearance.js'
+import { encounters, separatePeople } from './encounters.js'
+import { createSpawn } from './spawn.js'
+import { createTraffic } from './traffic.js'
+import { createBikes } from './bikes.js'
+import { transport } from './ride.js'
+import { hallViews } from './halls.js'
 import { asset } from './assets.js'
 import { createPedestrians } from './pedestrians.js'
 import data from './osm.json'
@@ -6,7 +13,7 @@ import { makeKit } from './kit.js'
 import { architecture } from './architecture.js'
 import { addCampusDetails } from './campusDetails.js'
 import { createInteriors } from './interiors.js'
-import { pointAt, programs, relative } from './rooms.js'
+import { pointAt, programs, relative, roomName } from './rooms.js'
 import { grounds, ground, inside } from './grounds.js'
 import { createSports } from './sports.js'
 import { createWalker, moveWithCollisions } from './walker.js'
@@ -88,6 +95,12 @@ async function start() {
   createSports(scene, data.sports, kit.colliders)
   const { waterUpdate, surfaceHeight } = grounds(scene, kit, data)
   addCampusDetails(scene, kit, data, ground)
+  const traffic = createTraffic(scene, kit, data, surfaceHeight)
+  const cycles = createBikes(scene, kit, data, surfaceHeight)
+  const rides = transport(traffic, cycles, kit.colliders)
+  let social,
+    spawn,
+    lastDrag = 0
   kit.finish()
   const interiors = createInteriors(scene, kit, entries)
   const tower = entries.find((e) => e.kind === 'tower')
@@ -119,6 +132,7 @@ async function start() {
     lastMove = 0
   function setMode(to) {
     if (to === 2 && mode !== 2) {
+      social?.cancel()
       walkingYaw = yaw
       fly.set(64, 0, -38)
       drone = 833
@@ -127,6 +141,11 @@ async function start() {
     } else if (to !== 2) {
       if (mode === 2) yaw = walkingYaw
       pitch = to === 0 ? -0.096 : 0
+      if (rides.vehicle) {
+        lastDrag = 0
+        yaw = rides.vehicle.yaw
+        pitch = to === 1 ? (rides.vehicle.bike ? -0.23 : -0.13) : rides.vehicle.bike ? -0.145 : -0.288
+      }
     }
     mode = to
     const span = mode === 2 ? 530 : 81
@@ -148,7 +167,18 @@ async function start() {
     velocity.set(0, 0)
     camera.updateProjectionMatrix()
   }
+  function clearTraveller() {
+    social?.cancel()
+    rides.leave(true)
+    run = false
+    $('#run').setAttribute('aria-pressed', 'false')
+    keys.clear()
+    velocity.set(0, 0)
+    speed = 0
+    lastDrag = 0
+  }
   function jump(i) {
+    clearTraveller()
     const [name, x, z, a] = stops[i]
     keys.clear()
     room = near = null
@@ -176,7 +206,7 @@ async function start() {
     if (loading.classList.contains('done')) notify('已到达 · ' + name)
   }
   function visit(e, where) {
-    keys.clear()
+    clearTraveller()
     const exit = where === 'outside',
       jumpUp = where === 'deck'
     deck = jumpUp
@@ -186,6 +216,19 @@ async function start() {
     pitch = jumpUp ? -0.19 : bay ? -0.14 : -0.09
     distance = exit ? 4.72 : 5.3
     speed = 0
+    if (e.hall && !exit) {
+      const [u, z, heading] = hallViews[e.kind][+(bay > 0)]
+      const [x, Z] = pointAt(e, u, z)
+      yaw = bodyAngle = heading - e.rot
+      pitch = -0.29
+      distance = 4.08
+      room = { e, x: u, z }
+      pos.set(x, e.base, Z)
+      near = null
+      tight = 1
+      map(x, Z, yaw, true, room)
+      return
+    }
     const u = jumpUp ? Math.sin(yaw) * 2.89 : bay * 6.4
     const z = jumpUp
       ? -4 - Math.cos(yaw) * 2.89
@@ -207,9 +250,51 @@ async function start() {
     map(x, Z, yaw, true, room, deck)
     if (jumpUp) notify('启真塔 · 观景台')
   }
-  const map = setupMap(data, jump, entries, visit)
+  const map = setupMap(data, jump, entries, visit, rides.vehicles, (vehicle) => {
+    const point = rides.getPoint(vehicle.bike, vehicle)
+    if (point) setPosition(point)
+    else notify('车旁空间不足，请选择其他车辆')
+  })
+  function setPosition(p) {
+    clearTraveller()
+    room = near = null
+    deck = !!p.deck
+    setMode(deck ? 1 : 0)
+    yaw = bodyAngle = p.yaw
+    pitch = deck ? -0.21 : -0.1
+    tight = 0
+    distance = 5.5
+    pos.set(p.x, deck ? tower.base + 24.54 : surfaceHeight(p.x, p.z) + 0.005, p.z)
+    if (!deck) moveWithCollisions(pos, 0, 0, kit.colliders)
+    notify(p.name)
+  }
+  function perform(kind) {
+    if (mode !== 2 && !rides.vehicle && active()) {
+      social.begin(kind, yaw)
+      if (kind === 'punch') velocity.multiplyScalar(0.1)
+    }
+  }
+  $('#wave').onclick = () => perform('wave')
+  $('#punch').onclick = () => perform('punch')
   function interact() {
     if (mode === 2 || !active()) return
+    if (rides.vehicle) {
+      const heading = rides.vehicle.yaw,
+        p = rides.leave()
+      if (p) setPosition({ x: p.x, z: p.z, yaw: heading, name: '已下车' })
+      return
+    }
+    if (rides.label && rides.board()) {
+      social.cancel()
+      keys.clear()
+      setMode(0)
+      yaw = bodyAngle = rides.vehicle.yaw
+      pitch = rides.vehicle.bike ? -0.145 : -0.288
+      distance = rides.vehicle.bike ? 5.5 : 8.1
+      pos.copy(rides.vehicle.position)
+      lastDrag = 0
+      return
+    }
     if (deck) visit(tower, 'inside')
     else if (room?.e.kind === 'tower') visit(tower, 'deck')
     else if (room) visit(room.e, 'outside')
@@ -225,17 +310,24 @@ async function start() {
     const label =
       mode === 2
         ? ''
-        : deck
-          ? '返回塔内'
-          : room?.e.kind === 'tower'
-            ? '登上观景台'
-            : room
-              ? '回到楼外'
-              : near
-                ? '进入' + near.name
-                : ''
+        : rides.label
+          ? rides.label
+          : deck
+            ? '返回塔内'
+            : room?.e.kind === 'tower'
+              ? '登上观景台'
+              : room
+                ? '回到楼外'
+                : near
+                  ? '进入' + near.name
+                  : ''
     const pair = mode !== 2 && room?.e.half > 10
-    const side = pair && room.z < -5 && Math.abs(room.x) > 2.3 ? Number(room.x > 0) : -1
+    const side =
+      pair && room.e.hall
+        ? programs[room.e.kind].indexOf(roomName(room.e, room.x, room.z))
+        : pair && room.z < -5 && Math.abs(room.x) > 2.3
+          ? Number(room.x > 0)
+          : -1
     const key = label + (room?.e.kind || '') + side
     if (key === actionKey) return
     actionKey = key
@@ -278,10 +370,25 @@ async function start() {
         $('#atlas').close()
       return
     }
+    if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault()
     if (e.repeat) return
-    if (e.code.startsWith('Arrow')) e.preventDefault()
     keys.add(e.code)
     switch (e.code) {
+      case 'Space':
+        e.preventDefault()
+        break
+      case 'KeyC':
+        spawn.open()
+        break
+      case 'KeyK':
+        spawn.pin()
+        break
+      case 'KeyG':
+        perform('wave')
+        break
+      case 'KeyJ':
+        perform('punch')
+        break
       case 'KeyV':
         setMode((mode + 1) % 3)
         break
@@ -316,7 +423,7 @@ async function start() {
         $('#hud').classList.toggle('off')
         break
       case 'KeyR':
-        jump(0)
+        spawn.respawn()
         break
       case 'Slash':
         $('#help').click()
@@ -379,6 +486,7 @@ async function start() {
       p.set(e.clientX, e.clientY)
       zoom((prev - q.distanceTo(p)) * 0.006)
     } else {
+      lastDrag = performance.now()
       yaw += (e.clientX - p.x) * (mobile ? 0.0065 : 0.0042)
       pitch = clamp(
         pitch - (e.clientY - p.y) * 0.0039,
@@ -393,11 +501,16 @@ async function start() {
     const dx = -sz * Math.cos(pitch),
       dz = co * Math.cos(pitch),
       dy = -Math.sin(pitch)
-    let max = Math.min(distance, distance + (3.36 - distance) * tight)
+    let max = Math.min(distance, distance + ((room?.e.hall ? 4.78 : 3.36) - distance) * tight)
     for (const b of kit.colliders) {
       const x = pos.x - b.x,
         z = pos.z - b.z
-      if ((b.w < 0.48 && b.d < 0.48) || b.h < 1 || Math.abs(x) + Math.abs(z) > b.w + b.d + distance * 1.5)
+      if (
+        b.driven ||
+        (b.w < 0.48 && b.d < 0.48) ||
+        b.h < 1 ||
+        Math.abs(x) + Math.abs(z) > b.w + b.d + distance * 1.5
+      )
         continue
       const c = Math.cos(b.rot || 0),
         s = Math.sin(b.rot || 0)
@@ -430,6 +543,22 @@ async function start() {
       keys.clear()
       u = v = 0
     }
+    const vehicle = rides.vehicle
+    social.tick(dt)
+    const punch = social.action?.kind === 'punch'
+    if (punch) {
+      u = v = 0
+    }
+    if (vehicle && mode !== 2) {
+      rides.drive(dt, v, u, keys.has('Space') || !active(), pedestrians.people)
+      pos.copy(vehicle.position)
+      bodyAngle = vehicle.yaw
+      if (performance.now() - lastDrag > 1200 && !touches.size) {
+        const turn = bodyAngle - yaw
+        yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt * 8))
+      }
+      u = v = 0
+    }
     const n = Math.hypot(u, v),
       c = Math.cos(yaw),
       s = Math.sin(yaw)
@@ -458,7 +587,10 @@ async function start() {
             scale = clamp(radius, 1.61, 3.45) / radius
           pos.x = tower.x + lx * scale
           pos.z = tower.z - 4 + lz * scale
-        } else moveWithCollisions(pos, dx, dz, kit.colliders)
+        } else {
+          moveWithCollisions(pos, dx, dz, kit.colliders)
+          separatePeople(pos, pedestrians.people, kit.colliders)
+        }
         if (!permitted(pos.x, pos.z)) {
           if (permitted(x, pos.z)) pos.x = x
           else if (permitted(pos.x, z)) pos.z = z
@@ -473,8 +605,13 @@ async function start() {
         bodyAngle += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt * 20))
       }
     } else speed = 0
+    if (social.action && mode !== 2 && speed < 0.32) {
+      const turn = social.action.angle - bodyAngle
+      bodyAngle += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt * 26))
+    }
     ;({ room, near } = interiors.update(pos, dt, mode === 2))
     if (deck) room = { e: tower, x: pos.x - tower.x, z: pos.z - tower.z }
+    rides.refresh(pos, mode, room)
     refreshAction()
     pos.y = surfaceHeight(pos.x, pos.z) + 0.005
     if (near && near.kind !== 'tower') {
@@ -485,9 +622,9 @@ async function start() {
     if (room)
       pos.y = deck
         ? tower.base + 24.54
-        : room.e.base + (room.z < -5 && Math.abs(room.x) > 2.3 ? 0.019 : 0.007)
+        : room.e.base + (!room.e.hall && room.z < -5 && Math.abs(room.x) > 2.3 ? 0.019 : 0.007)
     if (!room && Math.hypot(pos.x - 4, pos.z + 5) < 5.47) pos.y = 0.37
-    const cramped = Boolean(room || near)
+    const cramped = !vehicle && Boolean(room || near)
     tight = T.MathUtils.damp(tight, cramped ? 1 : 0, 8, dt)
     runBlend = T.MathUtils.damp(runBlend, mode !== 2 ? T.MathUtils.smoothstep(speed, 2.05, 5.25) : 0, 7, dt)
     const nextFov = normalFov + (mode === 0 ? tight * (67 - normalFov) : 0) + runBlend * 3.2
@@ -499,6 +636,7 @@ async function start() {
       pos.y = Math.abs(pos.x + 4) < 5 && Math.abs(pos.z - 126) < 3.5 ? 0.36 : 0.264
     if (Math.abs(pos.x - 226) < 13 && pos.z > 123.04 && pos.z < 126.3)
       pos.y = 0.11 + 0.06 * Math.round((126 - pos.z) / 0.54)
+    if (vehicle) pos.copy(vehicle.position)
     const target = mode === 2 ? fly : pos
     if (mode === 2) {
       const altitude = Math.max(86, -drone * Math.sin(pitch))
@@ -507,11 +645,26 @@ async function start() {
       camera.position.set(fly.x - s * drone * Math.cos(pitch), altitude, fly.z + c * drone * Math.cos(pitch))
       speed = 0
     } else if (mode === 1) {
-      camera.position.set(pos.x, pos.y + 1.62, pos.z)
+      // A raised view over the windshield avoids clipping through the roof.
+      camera.position.set(pos.x, pos.y + (vehicle ? (vehicle.bike ? 1.61 : 2.04) : 1.62), pos.z)
+      if (vehicle?.bike) {
+        camera.position.x += Math.sin(bodyAngle) * 0.1
+        camera.position.z -= Math.cos(bodyAngle) * 0.1
+      }
+      if (social.action) {
+        const turn = social.action.angle - yaw
+        yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt * 12))
+      }
     } else {
       focus.copy(pos)
       const focusHeight = T.MathUtils.lerp(1.025, 2.12, T.MathUtils.smoothstep(distance, 2.9, 5.65))
-      focus.y += T.MathUtils.lerp(focusHeight, 1.59, tight)
+      focus.y += vehicle
+        ? vehicle.bike
+          ? 1.51
+          : 1.36
+        : room?.e.hall
+          ? 2.04
+          : T.MathUtils.lerp(focusHeight, 1.59, tight)
       let len = boomLength(s, c)
       if (deck) {
         // Stay in the gap between the lantern shaft and the outside railing.
@@ -527,11 +680,14 @@ async function start() {
         }
       }
       if (pitch > 0.04) len = Math.min(len, (1.59 - 0.54 * tight) / Math.sin(pitch))
-      if (cramped && pitch < -0.02) len = Math.min(len, 1.02 / -Math.sin(pitch))
-      if (len < 1.75) {
+      if (cramped && !room?.e.hall && pitch < -0.02) len = Math.min(len, 1.02 / -Math.sin(pitch))
+      if (vehicle && !vehicle.bike && len < 3.3) {
+        len = 0.01
+        focus.y = pos.y + 2.04
+      } else if (len < 1.75) {
         len = 0.01
         focus.y = pos.y + 1.62
-      } else {
+      } else if (!room?.e.hall) {
         // Frame the full stride even when a doorway shortens the follow camera.
         const eyeLimit = len * Math.tan(T.MathUtils.degToRad(camera.fov / 2)) * 0.76
         focus.y = Math.min(focus.y, pos.y + Math.max(0.94, eyeLimit))
@@ -552,7 +708,11 @@ async function start() {
       dt,
       speed,
       bodyAngle,
-      mode === 1 || (mode === 0 && Math.hypot(camera.position.x - pos.x, camera.position.z - pos.z) < 0.94),
+      (vehicle && !vehicle.bike) ||
+        mode === 1 ||
+        (mode === 0 && Math.hypot(camera.position.x - pos.x, camera.position.z - pos.z) < 0.94),
+      social.action,
+      vehicle?.bike && (mode !== 1 || Math.cos(bodyAngle - yaw) > 0.78) ? vehicle : null,
     )
     const mult = mode === 2 ? 3.6 : 1
     sun.target.position.set(Math.round(target.x / 4) * 4, 0, Math.round(target.z / 4) * 4)
@@ -560,20 +720,61 @@ async function start() {
       .set(evening ? -192 : 178, evening ? 66 : 143, evening ? 79 : 83)
       .multiplyScalar(mult)
       .add(sun.target.position)
-    pedestrians(dt, camera)
+    pedestrians.update(dt, camera)
+    traffic.update(dt, pos, camera, pedestrians.people)
+    cycles.update(dt, pos, camera, pedestrians.people)
+    social.draw(camera, yaw, mode !== 2 && !vehicle, rides.nearby)
     scene.fog.density = (evening ? 0.00185 : 0.00146) * (mode === 2 ? clamp(300 / drone, 0.36, 1) : 1)
     waterUpdate(time, camera)
     map(target.x, target.z, yaw, false, mode === 2 ? null : room, deck)
-    $('.tip').classList.toggle('fade', (time - lastMove < 3.3 && lastMove > 0) || mode === 2 || cramped)
+    $('.tip').classList.toggle(
+      'fade',
+      (time - lastMove < 3.3 && lastMove > 0) || mode === 2 || cramped || !!vehicle || !!rides.label,
+    )
   }
   await Promise.all([walker.ready, resources])
-  const pedestrians = createPedestrians(scene, walker)
+  dress(walker.root, 0)
+  const pedestrians = createPedestrians(scene, walker, kit.colliders, surfaceHeight, entries)
+  social = encounters(pedestrians, pos, kit.colliders, notify)
+  spawn = createSpawn(walker, map, {
+    jump,
+    restore: setPosition,
+    capture: () =>
+      mode === 2 || rides.vehicle ? null : { x: pos.x, z: pos.z, yaw, deck, name: $('#place').textContent },
+    valid: (p) =>
+      p &&
+      [p.x, p.z, p.yaw].every(Number.isFinite) &&
+      permitted(p.x, p.z) &&
+      typeof p.name === 'string' &&
+      (!p.deck || Math.hypot(p.x - tower.x, p.z - tower.z + 4) < 3.6),
+    special: (key) => {
+      if (key === 'pool')
+        return visit(
+          entries.find((e) => e.kind === 'round'),
+          'inside',
+        )
+      rides.leave(true)
+      const point = rides.getPoint(key === 'bike')
+      if (point) setPosition(point)
+      else {
+        jump(0)
+        notify('车辆附近没有空位，已返回南门')
+      }
+    },
+  })
   let previous = performance.now(),
     tick = 0,
     elapsed = 0
   function frame(now) {
     const dt = clamp((now - previous) / 1000, 0.001, 0.1)
     previous = now
+    if ($('#start').open) {
+      keys.clear()
+      velocity.set(0, 0)
+      spawn.draw(dt)
+      requestAnimationFrame(frame)
+      return
+    }
     elapsed += dt
     update(dt, elapsed)
     renderer.render(scene, camera)
@@ -585,7 +786,10 @@ async function start() {
       a.click()
       notify('已保存校园照片')
     }
-    if (++tick === 2) loading.classList.add('done')
+    if (++tick === 2) {
+      loading.classList.add('done')
+      spawn.open()
+    }
     requestAnimationFrame(frame)
   }
   requestAnimationFrame(frame)
