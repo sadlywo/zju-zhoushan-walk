@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { dress } from './appearance.js'
+import { updatePortrait } from './faces.js'
 import { createGesture } from './gestures.js'
 import { local, random } from './kit.js'
 import { moveWithCollisions, strideLength } from './walker.js'
@@ -338,10 +339,12 @@ function makeActor(scene, walker) {
   const walk = action('walk'),
     run = action('run')
   const gesture = createGesture(root)
-  function pose(p) {
+  function pose(p, dt) {
     if (this.person !== p) {
       this.person = p
-      dress(root, p.index % 3, { npc: true, shirt: p.shirt, gear: p.gear })
+      const look = p.index % 3
+      const face = (look === 2 ? 2 : 0) + (Math.floor(p.index / 3) % 2)
+      dress(root, look, { npc: true, face, shirt: p.shirt, gear: p.gear })
       root.scale.set(p.width, p.height, p.width)
     }
     root.visible = true
@@ -360,6 +363,7 @@ function makeActor(scene, walker) {
     cycle.time = ((p.distance / stride) % 1) * cycle.getClip().duration
     gesture.reset()
     mixer.update(0)
+    updatePortrait(root, dt, p.action?.kind === 'wave')
     gesture.apply(p.action?.kind ?? null, p.action?.elapsed ?? 0)
   }
   return { root, pose, person: null }
@@ -427,7 +431,7 @@ export function createPedestrians(scene, walker, colliders, surfaceHeight, entri
         actor = makeActor(scene, walker)
         actors.push(actor)
       }
-      actor.pose(p)
+      actor.pose(p, dt)
       p.rendered = true
     }
   }

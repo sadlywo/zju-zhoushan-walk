@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { updatePortrait } from './faces.js'
 import { createCyclist } from './cycling.js'
 import { createGesture } from './gestures.js'
 import { asset } from './assets.js'
@@ -251,6 +252,7 @@ export function createWalker(scene) {
       left.solve()
       right.solve()
     }
+    updatePortrait(root, dt, action?.kind === 'wave')
     if (action) gesture.apply(action.kind, action.time, firstPerson)
     if (bike) cyclist.apply(bike.phase, bike.steer)
     const hands = !!(firstPerson && (action || bike))

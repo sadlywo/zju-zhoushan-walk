@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { faces, defaultFace, wearFace } from './faces.js'
 
 export const looks = [
   { name: '晴海', color: '#3982b9' },
@@ -11,7 +12,6 @@ const styles = [
     shirt: '#e8eeec',
     trim: '#2a5781',
     pants: '#293c54',
-    skin: '#f2bf9f',
     hair: '#23212a',
     pack: ['#20344d', '#35618e', '#182537', '#467eaa', '#e9ad5e'],
   },
@@ -19,7 +19,6 @@ const styles = [
     shirt: '#35695f',
     trim: '#d4dbb1',
     pants: '#41434a',
-    skin: '#e7b28f',
     hair: '#372722',
     pack: ['#343538', '#484e50', '#1c2226', '#657069', '#ef983d'],
   },
@@ -27,14 +26,13 @@ const styles = [
     shirt: '#e19498',
     trim: '#fff7e0',
     pants: '#5b5e79',
-    skin: '#f5c4ac',
     hair: '#482e2a',
     pack: ['#866152', '#d2b597', '#563c35', '#e2c8ac', '#b74456'],
   },
 ]
 const color = (hex) => new T.Color(hex)
 const vec = (x, y, z) => new T.Vector3(x, y, z)
-const { PI, sin, cos, abs, exp, sqrt } = Math
+const { PI, sin, cos, abs, exp } = Math
 const { smoothstep, lerp, clamp } = T.MathUtils
 const bell = (x) => exp(-x * x)
 
@@ -213,7 +211,7 @@ function fit({ labels, attributes }, look) {
   return pos
 }
 
-function outfit(body, look, shirt) {
+function outfit(body, look, shirt, tone) {
   const source = tailor(body)
   const { labels, cloth, fits } = source
   let geometry = uniforms.get(body)
@@ -230,7 +228,7 @@ function outfit(body, look, shirt) {
   const jacket = (shirt?.clone() ?? color(style.shirt)).multiplyScalar(4.85)
   const trim = color(style.trim).multiplyScalar(4.85)
   const pants = color(style.pants).multiply(new T.Color(38, 19.5, 7))
-  const skin = color(style.skin).multiply(new T.Color(1.18, 1.75, 2.15))
+  const skin = color(tone).multiply(new T.Color(1.18, 1.75, 2.15))
   const white = color('#ffffff')
   const tint = color('#ffffff')
   const old = source.attributes.position
@@ -289,17 +287,21 @@ export function dress(root, index, options = {}) {
   const bag = root.getObjectByName('Daypack')
   cap.visible = !!hat
   bag.visible = !options.npc || ['bag', 'both'].includes(options.gear)
-  outfit(body, look, options.shirt)
-  let set = collections.get(look)
+  const face = Number.isInteger(options.face) && faces[options.face] ? options.face : defaultFace(look)
+  const tone = faces[face].tone
+  outfit(body, look, options.shirt, tone)
+  const key = look + ':' + face
+  let set = collections.get(key)
   if (!set) {
-    set = collection(look)
-    collections.set(look, set)
+    set = collection(look, tone)
+    collections.set(key, set)
   }
   const head = root.getObjectByName('head')
-  attach(head, 'Portrait', set.face, set.skin)
+  wearFace(root, head, face)
   attach(root.getObjectByName('neck'), 'Collar', set.neck, set.solid)
-  attach(head, 'Hair', hat ? (set.short ??= hairstyle(look, true)) : set.hair, set.solid)
-  attach(head, 'Jewellery', set.detail, set.solid)
+  const hairKey = look + (hat ? 3 : 0)
+  attach(head, 'Hair', (haircuts[hairKey] ??= hairstyle(look, hat)), hairMaterial())
+  attach(head, 'Jewellery', set.detail, set.solid).visible = look !== 0
   luggage(bag, cap, look)
 }
 
@@ -364,8 +366,7 @@ class Surface {
   }
 }
 
-// Horizontal sections from chin to crown: height, half-width, centre, front
-// and back. Cubic interpolation avoids faceted cheeks and jaw contours.
+// Interpolate the neck profile from the collar to the jaw.
 function section(rows, y) {
   const i = Math.max(
     1,
@@ -384,169 +385,9 @@ function section(rows, y) {
   })
 }
 
-function faceMesh(look) {
-  const soft = look === 2
-  const shape = [
-    [-43, 0, 68, 69, 67],
-    [-39, 20, 56, 89, 33],
-    [-32, 34, 46, 95, 9],
-    [-21, soft ? 43 : 48, 31, 96, -7],
-    [-8, soft ? 53 : 59, 19, 98, -27],
-    [11, soft ? 63 : 68, 9, 96, -59],
-    [29, 72, 4, 97, -89],
-    [51, 76, 1, 95, -102],
-    [70, 78, 0, 101, -111],
-    [100, 78, 0, 100, -111],
-    [127, 74, 0, 91, -101],
-    [152, 65, 0, 74, -81],
-    [175, 46, 0, 48, -55],
-    [188, 21, 0, 22, -28],
-    [191, 0, 0, 0, 0],
-  ]
-  const white = color('#ffffff')
-  const mesh = new Surface()
-  return mesh
-    .grid(112, 104, (u, v) => {
-      const angle = (u - 0.5) * 2 * PI,
-        y = lerp(-43, 191, v)
-      const [r, mid, front, rear] = section(shape, y)
-      const x = r * sin(angle),
-        a = abs(x),
-        f = cos(angle)
-      let z = mid + (f > 0 ? (front - mid) * Math.pow(f, 0.76) : (mid - rear) * f)
-      if (f > 0) {
-        const bump = (cx, cy, rx, ry) => bell((a - cx) / rx) * bell((y - cy) / ry)
-        z +=
-          (soft ? 11 : 14) * bump(0, 36, 10, 29) +
-          (soft ? 15 : 17) * bump(0, 14, 11, 11) +
-          8 * bump(9, 11, 6, 5) -
-          2.5 * bump(0, 3, 10, 5) -
-          5 * bump(31, 48, 24, 14) +
-          3 * bump(31, 47, 12, 7) +
-          4 * bump(34, 65, 24, 9) +
-          4 * bump(43, 27, 21, 17) +
-          3 * bump(0, -6, 19, 8) +
-          1.7 * bump(7, -3, 9, 3) +
-          2 * bump(0, -10, 14, 3) -
-          2 * bump(0, -17, 17, 4) +
-          1.5 * bump(0, -26, 13, 7) -
-          1.2 * bump(22, -6, 4, 4)
-      }
-      return [vec(x, y, z), white, f > 0 ? (x + 100) / 200 : 0.05, (y + 50) / 250]
-    })
-    .geometry()
-}
-
-function paintFace(look) {
-  const soft = look === 2
-  const canvas = document.createElement('canvas')
-  canvas.width = 768
-  canvas.height = 960
-  const c = canvas.getContext('2d')
-  c.fillStyle = styles[look].skin
-  c.fillRect(0, 0, 768, 960)
-  c.translate(384, 768)
-  c.scale(3.84, -3.84)
-  c.lineCap = 'round'
-
-  function glow(hex, x, y, w, h) {
-    c.save()
-    c.translate(x, y)
-    c.scale(w, h)
-    const grad = c.createRadialGradient(0, 0, 0, 0, 0, 1)
-    grad.addColorStop(0, hex)
-    grad.addColorStop(1, hex.slice(0, 7) + '00')
-    c.fillStyle = grad
-    c.fillRect(-1, -1, 2, 2)
-    c.restore()
-  }
-  function path(d, hex, w) {
-    if (w) {
-      c.strokeStyle = hex
-      c.lineWidth = w
-      c.stroke(new Path2D(d))
-    } else {
-      c.fillStyle = hex
-      c.fill(new Path2D(d))
-    }
-  }
-  function dot(fill, x, y, r) {
-    c.fillStyle = fill
-    c.beginPath()
-    c.arc(x, y, r, 0, PI * 2)
-    c.fill()
-  }
-  glow('#ffdcb887', 0, 27, 64, 82)
-  glow('#a353414a', 0, 107, 99, 31)
-  glow('#a243312e', 0, 13, 23, 14)
-  glow('#fff0d397', 0, 17, 5, 5)
-  glow('#fff0cd60', 0, 35, 5, 18)
-  glow('#9346375e', 0, 6, 5, 3)
-  for (const s of [-1, 1]) {
-    c.save()
-    c.scale(s, 1)
-    glow(soft ? '#e1585f67' : '#e775604a', 45, 21, 30, 17)
-    glow('#9d503d52', 12, 12, 4, 10)
-    glow('#7f3329a0', 8, 8, 5, 2.8)
-    path('M4 7 Q9 11 11 8 Q10 6 4 7', '#652b24b0')
-    glow('#9c504340', 23, -5, 6, 5)
-    glow('#a45a4749', 30, 47, 25, 23)
-    glow('#b668535d', 31, 52, 21, 9)
-    glow('#ffe5d3ac', 33, 37, 17, 4)
-    path('M15 47 Q29 65 48 51', '#713c364d', 0.87)
-    c.save()
-    c.translate(31, 47)
-    c.scale(soft ? 1.07 : 1, soft ? 1.17 : 1)
-    const almond = new Path2D('M-16 -2 C-8 8 3 9 16 2 C9 -6 -7 -8 -16 -2Z')
-    const white = c.createLinearGradient(0, 6, 0, -5)
-    white.addColorStop(0, '#947264')
-    white.addColorStop(0.52, '#fdf6e9')
-    white.addColorStop(1, '#ffece2')
-    c.fillStyle = white
-    c.fill(almond)
-    c.save()
-    c.clip(almond)
-    const iris = c.createRadialGradient(-1, 0, 2, -1, 0, 7)
-    iris.addColorStop(0, '#281a1b')
-    iris.addColorStop(0.6, look === 0 ? '#664134' : '#805338')
-    iris.addColorStop(0.84, '#573628')
-    iris.addColorStop(1, '#291a21')
-    dot(iris, -1, 0.2, 7.2)
-    dot('#20171c', -1, 0.6, 3.8)
-    glow('#130d1de6', -1, 5, 13, 7)
-    glow('#e9a96b9e', 0, -3.7, 4, 1.9)
-    dot('#fffff4fb', -1 - 2.15 * s, 2, 1.34)
-    dot('#fff8ecbb', -1 + 2.25 * s, -2.3, 0.63)
-    c.restore()
-    path('M-16 -2 C-8 9 4 10 16 3 L19 4 Q18 2 15 1 C6 7 -6 9 -16 -2', '#321c20')
-    path('M-15 -2 Q-4 -8 7 -4 Q13 -2 16 2', '#672f2a8f', 0.74)
-    if (soft)
-      for (let i = 0; i < 4; i++) path('M' + (9 + i * 1.8) + ' ' + (5 - i * 0.8) + 'l3 2', '#351921', 0.65)
-    c.restore()
-    c.translate(31, soft ? 65 : 64)
-    c.rotate(look === 1 ? 0.09 : -0.045)
-    path('M-18 1 Q-10 4 9 4 Q17 4 24 -1 Q15 1 9 0 Q-8 -2 -18 -4 Z', soft ? '#6b453bcb' : '#432b24df')
-    for (let j = 0; j < 24; j++) {
-      const x = -18 + j * 1.32,
-        y = -3 + 3 * sin(j * 0.103)
-      path('M' + x + ' ' + y + ' q4 4 9 4', '#2a1c2149', 0.52)
-    }
-    c.restore()
-  }
-  glow('#b3434057', 0, -6, 26, 9)
-  glow('#862b2844', 0, -15, 16, 4)
-  path('M-22 -4 C-11 -6 -6 0 0 -3 C6 0 11 -6 22 -4 Q0 -11 -22 -4', soft ? '#b93e44d6' : '#a84e46ab')
-  path('M-21 -4 Q0 -9 21 -4 C10 -15 -10 -15 -21 -4', soft ? '#db5b5de5' : '#ca6f63ce')
-  path('M-22 -4 Q-13 -7 -5 -6 Q0 -7 5 -6 Q13 -7 22 -4', '#692f27dc', 1.25)
-  glow('#fff1d894', -2, -9, 9, 1.5)
-  const texture = new T.CanvasTexture(canvas)
-  texture.colorSpace = T.SRGBColorSpace
-  return texture
-}
-
+const haircuts = []
 const solid = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.76 })
-function collection(look) {
-  const style = styles[look]
+function collection(look, tone) {
   const neck = new Surface()
   const profile = [
     [-19, 124, 3, 75],
@@ -556,40 +397,18 @@ function collection(look) {
     [125, 46, 8, 49],
     [179, 48, 8, 48],
   ]
-  const skin = color(style.skin)
+  const skin = color(tone)
   neck.grid(36, 24, (u, v) => {
     const y = lerp(-19, 179, v),
       a = PI * 2 * (u - 0.5)
     const [r, c, d] = section(profile, y)
-    const tint = skin.clone().multiplyScalar(0.73 + 0.17 * cos(a) - 0.22 * bell((y - 139) / 33))
+    const occlusion = 0.37 * bell((y - 119) / 41) + 0.2 * bell((y - 52) / 18)
+    const tint = skin.clone().multiplyScalar(0.67 + 0.14 * cos(a) - occlusion + 0.042 * cos(5 * a))
     return [vec(r * sin(a) * (look === 2 ? 0.92 : 1), y, c + d * cos(a)), tint]
   })
   const detail = new Surface()
   for (const s of [-1, 1]) {
     const mirror = (pts) => pts.map(([x, y, z]) => [s * x, y, z])
-    detail.oval(style.skin, 73 * s, 34, 5, 13, 26, 12)
-    detail.oval('#ce866f', 77 * s, 36, 11, 7, 16, 6)
-    detail.stroke(
-      style.skin,
-      2.8,
-      mirror([
-        [72, 38, 14],
-        [72, 52, 12],
-        [82, 53, 9],
-        [84, 40, 8],
-        [81, 27, 11],
-        [77, 18, 10],
-      ]),
-    )
-    detail.stroke(
-      style.skin,
-      2.6,
-      mirror([
-        [78, 22, 13],
-        [75, 32, 15],
-        [78, 42, 15],
-      ]),
-    )
     if (look === 2) {
       detail.oval('#f9edd3', 79 * s, 16, 14, 3.2, 3.5, 3.4)
       detail.oval('#dab77b', 79 * s, 10, 15, 1.9, 4, 1.8)
@@ -623,13 +442,47 @@ function collection(look) {
       [10, 51, 115],
     ])
   return {
-    face: faceMesh(look),
-    skin: new T.MeshStandardMaterial({ map: paintFace(look), roughness: 0.88 }),
     neck: neck.geometry(),
     detail: detail.geometry(),
-    hair: hairstyle(look, false),
     solid,
   }
+}
+
+// Fine strands follow the UV direction of each swept lock. Keep the noise
+// stable as the head rotates, and use mipmaps at normal walking distances.
+let fibers
+function hairMaterial() {
+  if (fibers) return fibers
+  const width = 256,
+    height = 128
+  const data = new Uint8Array(width * height * 4)
+  let seed = 2437
+  const grain = Array.from({ length: width }, () => (seed = (seed * 16807) % 2147483647) / 2147483647)
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const t = y / height
+      const p = x + 3 * sin(0.124 * x + 5 * t) + 1.3 * cos(0.28 * x - 4 * t) + width
+      const sample = Math.floor(p),
+        f = p - sample
+      const strand = lerp(grain[sample % width], grain[(sample + 1) % width], f)
+      const value = 65 + 152 * strand + 32 * sin(10 * t + cos(p * 0.22))
+      data.set([value, value, value, 255], (y * width + x) * 4)
+    }
+  }
+  const map = new T.DataTexture(data, width, height)
+  map.wrapS = T.RepeatWrapping
+  map.magFilter = T.LinearFilter
+  map.minFilter = T.LinearMipmapLinearFilter
+  map.generateMipmaps = true
+  map.anisotropy = 4
+  map.needsUpdate = true
+  fibers = new T.MeshStandardMaterial({
+    color: new T.Color(1.7, 1.65, 1.59),
+    map,
+    vertexColors: true,
+    roughness: 0.62,
+  })
+  return fibers
 }
 
 function hairstyle(look, cap) {
@@ -649,7 +502,7 @@ function hairstyle(look, cap) {
   }
   hair.grid(82, 26, (u, v) => {
     const a = (u - 0.5) * PI * 2
-    return [crown(a, 1 - v), base.clone().multiplyScalar(0.68 + 0.09 * waves(a, 1 - v))]
+    return [crown(a, 1 - v), base.clone().multiplyScalar(0.68 + 0.09 * waves(a, 1 - v)), u * 6, v]
   })
   // Tapered locks follow the curvature of the head. The section's short axis
   // stays normal to the scalp while its long axis fans out along the part.
@@ -657,7 +510,8 @@ function hairstyle(look, cap) {
     const curve = new T.CatmullRomCurve3(points.map((p) => (p.isVector3 ? p : vec(...p))))
     const centre = vec(0, 86, 0)
     let p, normal, side
-    hair.grid(9, steps, (u, t) => {
+    const frames = []
+    hair.grid(13, steps, (u, t) => {
       if (u === 0) {
         p = curve.getPoint(t)
         const tangent = curve.getTangent(t)
@@ -665,6 +519,7 @@ function hairstyle(look, cap) {
           .crossVectors(tangent, outward || p.clone().sub(centre))
           .normalize()
         normal = vec().crossVectors(side, tangent).normalize()
+        frames.push({ p, side, normal })
       }
       const a = u * PI * 2
       const size = (0.52 + 0.65 * sin(t * PI)) * (1 - t ** 3)
@@ -673,8 +528,26 @@ function hairstyle(look, cap) {
         .addScaledVector(side, w * size * sin(a))
         .addScaledVector(normal, d * size * cos(a))
       const light = 0.81 + 0.24 * sin(PI * t) + 0.18 * cos(a) + 0.08 * sin(a * 5 + t)
-      return [q, base.clone().multiplyScalar(shade * light)]
+      return [q, base.clone().multiplyScalar(shade * light), u, t]
     })
+    if (cap || w < 4) return
+    // Vary the tips of the fine outer strands to break up the silhouette.
+    for (let j = 0; j < 6; j++) {
+      const sign = j % 2 ? 1 : -1
+      const bend = sin(2.3 * j + w)
+      hair.grid(2, steps, (u, t) => {
+        const { p, side, normal } = frames[Math.round(t * steps)]
+        const theta = sign * (0.16 + j * 0.25 + 0.24 * sin(4 * t + j + w))
+        const taper = (0.52 + 0.65 * sin(t * PI)) * (1 - t ** 3)
+        const tip = (0.65 - u) * 1.8 * (1 - t * t)
+        const q = p
+          .clone()
+          .addScaledVector(side, sin(theta) * (w * taper + (2.8 + bend) * t) + tip)
+          .addScaledVector(normal, cos(theta) * (d * taper + 1.6 * t) + (0.62 - u) * tip)
+          .addScaledVector(vec(0, -1, 0), (2 + 3 * bend) * t ** 5)
+        return [q, base.clone().multiplyScalar(shade * (0.92 + 0.25 * bend)), 0.03 * u + j * 0.11, t]
+      })
+    }
   }
   // Around the nape and ears. Shorter sideburns tuck below the brim.
   const step = cap ? 0.275 : 0.19
@@ -1147,8 +1020,8 @@ function luggage(bag, cap, look) {
         const x = p.getX(i),
           y = p.getY(i),
           z = p.getZ(i)
-        const drop = isBag ? 0.008 * smoothstep(y, 0.177, 0.25) * smoothstep(abs(x), 0.062, 0.097) : 0
-        pos.setXYZ(i, x, y - drop, z)
+        const lift = isBag ? 0.0015 * smoothstep(y, 0.177, 0.25) * smoothstep(abs(x), 0.062, 0.097) : 0
+        pos.setXYZ(i, x, y + lift, z)
         if (isBag) v.multiplyScalar(0.91 + 0.13 * smoothstep(y, -0.18, 0.19))
         attr.setXYZ(i, v.r, v.g, v.b)
       }

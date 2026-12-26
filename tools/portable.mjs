@@ -9,7 +9,7 @@ if (!js || !css) throw Error('Expected a Vite build with a single JS and CSS ent
 const embedded = {}
 for (const folder of ['textures', 'character']) {
   for (const name of await readdir(join('dist', folder))) {
-    if (!/\.(jpg|glb)$/.test(name)) continue
+    if (!/\.(jpg|png|glb)$/.test(name)) continue
     const key = folder + '/' + name
     embedded[key] = await read(key, 'base64')
   }
@@ -18,7 +18,7 @@ const loader = `
 globalThis.campusAssets=Object.create(null)
 for(const [path,b64] of Object.entries(${JSON.stringify(embedded)})){
   const bytes=Uint8Array.from(atob(b64),c=>c.charCodeAt(0))
-  const type=path.endsWith('.jpg')?'image/jpeg':'model/gltf-binary'
+  const type=path.endsWith('.jpg')?'image/jpeg':path.endsWith('.png')?'image/png':'model/gltf-binary'
   campusAssets[path]=URL.createObjectURL(new Blob([bytes],{type}))
 }
 `

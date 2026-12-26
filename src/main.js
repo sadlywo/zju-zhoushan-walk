@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { dress } from './appearance.js'
+import { loadPortraits } from './faces.js'
 import { encounters, separatePeople } from './encounters.js'
 import { createSpawn } from './spawn.js'
 import { createTraffic } from './traffic.js'
@@ -66,7 +67,8 @@ async function start() {
   sun.shadow.mapSize.set(resolution, resolution)
   sun.shadow.normalBias = 0.032
   sun.shadow.bias = -0.000075
-  scene.add(ambient, sun, sun.target)
+  const fill = new T.PointLight(0xfff4e9, 0, 2.8)
+  scene.add(ambient, sun, sun.target, fill)
   let evening = false,
     mode = 0
   function light() {
@@ -130,7 +132,22 @@ async function start() {
     run = false,
     photo = false,
     lastMove = 0
+  let selfie = null
+  function endPortrait() {
+    if (!selfie) return
+    selfie = null
+    fill.intensity = 0
+    $('#selfie').setAttribute('aria-pressed', 'false')
+  }
+  $('#selfie').onclick = () => {
+    if (selfie) return endPortrait()
+    if (rides.vehicle || mode === 2) return notify('请先回到步行状态')
+    if (mode !== 0) setMode(0)
+    selfie = { orbit: 0.14, tilt: -0.045, height: 0.52 }
+    $('#selfie').setAttribute('aria-pressed', 'true')
+  }
   function setMode(to) {
+    endPortrait()
     if (to === 2 && mode !== 2) {
       social?.cancel()
       walkingYaw = yaw
@@ -401,6 +418,9 @@ async function start() {
       case 'Digit5':
         visitSide(e.code === 'Digit4' ? 0 : 1)
         break
+      case 'Digit6':
+        $('#selfie').click()
+        break
       case 'KeyE':
         interact()
         break
@@ -429,6 +449,7 @@ async function start() {
         $('#help').click()
         break
       case 'Escape':
+        endPortrait()
         $('#hud').classList.remove('off')
         break
     }
@@ -461,6 +482,10 @@ async function start() {
     stick.onlostpointercapture()
   })
   function zoom(delta) {
+    if (selfie) {
+      selfie.height = clamp(selfie.height * Math.exp(delta), 0.36, 1.28)
+      return
+    }
     if (mode === 2) drone = clamp(drone * Math.exp(delta), 86, 945)
     if (mode === 0) distance = clamp(distance * Math.exp(delta), 2.9, 12)
   }
@@ -485,6 +510,10 @@ async function start() {
       const prev = q.distanceTo(p)
       p.set(e.clientX, e.clientY)
       zoom((prev - q.distanceTo(p)) * 0.006)
+    } else if (selfie) {
+      selfie.orbit += (e.clientX - p.x) * 0.007
+      selfie.tilt = clamp(selfie.tilt - (e.clientY - p.y) * 0.004, -0.65, 0.36)
+      p.set(e.clientX, e.clientY)
     } else {
       lastDrag = performance.now()
       yaw += (e.clientX - p.x) * (mobile ? 0.0065 : 0.0042)
@@ -497,10 +526,10 @@ async function start() {
     }
   }
   // Shorten the camera boom before a wall, gatepost or slope hides the player.
-  function boomLength(sz, co) {
-    const dx = -sz * Math.cos(pitch),
-      dz = co * Math.cos(pitch),
-      dy = -Math.sin(pitch)
+  function boomLength(sz, co, tilt = pitch) {
+    const dx = -sz * Math.cos(tilt),
+      dz = co * Math.cos(tilt),
+      dy = -Math.sin(tilt)
     let max = Math.min(distance, distance + ((room?.e.hall ? 4.78 : 3.36) - distance) * tight)
     for (const b of kit.colliders) {
       const x = pos.x - b.x,
@@ -562,6 +591,7 @@ async function start() {
     const n = Math.hypot(u, v),
       c = Math.cos(yaw),
       s = Math.sin(yaw)
+    if (selfie && (n > 0.04 || vehicle || punch)) endPortrait()
     const fast = keys.has('ShiftLeft') || keys.has('ShiftRight') || run
     const maxSpeed = mode === 2 ? (fast ? 175 : 78) : fast ? 5.25 : 2.05
     const t = maxSpeed / Math.max(1, n)
@@ -628,7 +658,7 @@ async function start() {
     tight = T.MathUtils.damp(tight, cramped ? 1 : 0, 8, dt)
     runBlend = T.MathUtils.damp(runBlend, mode !== 2 ? T.MathUtils.smoothstep(speed, 2.05, 5.25) : 0, 7, dt)
     const nextFov = normalFov + (mode === 0 ? tight * (67 - normalFov) : 0) + runBlend * 3.2
-    if (Math.abs(nextFov - camera.fov) > 0.015) {
+    if (!selfie && Math.abs(nextFov - camera.fov) > 0.015) {
       camera.fov = nextFov
       camera.updateProjectionMatrix()
     }
@@ -654,6 +684,27 @@ async function start() {
       if (social.action) {
         const turn = social.action.angle - yaw
         yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt * 12))
+      }
+    } else if (selfie) {
+      // Orbit in front of the head without changing the player's movement heading.
+      focus.copy(pos)
+      focus.y += 1.6
+      const angle = bodyAngle + Math.PI + selfie.orbit
+      const tilt = selfie.tilt
+      const len = Math.min(1.36, boomLength(Math.sin(angle), Math.cos(angle), tilt))
+      if (len < 0.49) {
+        endPortrait()
+        camera.position.set(pos.x, pos.y + 1.62, pos.z)
+        notify('面前空间不足，请走到开阔处再拍人像')
+      } else {
+        const height = Math.max(selfie.height, 0.34 / camera.aspect)
+        camera.fov = T.MathUtils.radToDeg(2 * Math.atan(height / (2 * len)))
+        camera.updateProjectionMatrix()
+        camera.position.set(
+          -Math.sin(angle) * len * Math.cos(tilt),
+          -len * Math.sin(tilt),
+          Math.cos(angle) * len * Math.cos(tilt),
+        )
       }
     } else {
       focus.copy(pos)
@@ -710,10 +761,20 @@ async function start() {
       bodyAngle,
       (vehicle && !vehicle.bike) ||
         mode === 1 ||
-        (mode === 0 && Math.hypot(camera.position.x - pos.x, camera.position.z - pos.z) < 0.94),
+        (!selfie && mode === 0 && Math.hypot(camera.position.x - pos.x, camera.position.z - pos.z) < 0.94),
       social.action,
       vehicle?.bike && (mode !== 1 || Math.cos(bodyAngle - yaw) > 0.78) ? vehicle : null,
     )
+    if (selfie) {
+      head.getWorldPosition(focus)
+      focus.y += 0.046
+      camera.position.add(focus)
+      camera.lookAt(focus)
+      // Local soft fill keeps the eyes legible against backlit campus scenery.
+      fill.position.copy(camera.position)
+      fill.position.y += 0.28
+      fill.intensity = (evening ? 0.89 : 1.42) * fill.position.distanceToSquared(focus)
+    }
     const mult = mode === 2 ? 3.6 : 1
     sun.target.position.set(Math.round(target.x / 4) * 4, 0, Math.round(target.z / 4) * 4)
     sun.position
@@ -732,7 +793,8 @@ async function start() {
       (time - lastMove < 3.3 && lastMove > 0) || mode === 2 || cramped || !!vehicle || !!rides.label,
     )
   }
-  await Promise.all([walker.ready, resources])
+  await Promise.all([walker.ready, resources, loadPortraits()])
+  const head = walker.root.getObjectByName('head')
   dress(walker.root, 0)
   const pedestrians = createPedestrians(scene, walker, kit.colliders, surfaceHeight, entries)
   social = encounters(pedestrians, pos, kit.colliders, notify)

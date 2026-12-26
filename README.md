@@ -1,8 +1,8 @@
 # 浙江大学舟山校区 · 三维漫游
 
-**v3.0.0** 可以换装、设定出生锚点、向同学挥手、开汽车或骑单车。地图里有 127 名虚构行人、11 辆可驾驶汽车、5 辆可骑单车和 22 辆自动行驶的车辆。进入实验馆还可以绕着水池散步，观察回转桥、测量架和造波水槽。
+**v3.1.0** 可以独立选择脸型和造型，在校园里拍人像照、设定出生锚点、向同学挥手、开汽车或骑单车。地图里有 127 名虚构行人、11 辆可驾驶汽车、5 辆可骑单车和 22 辆自动行驶的车辆。进入实验馆还可以绕着水池散步，观察回转桥、测量架和造波水槽。
 
-[下载离线版 ZJU-Zhoushan.html](https://github.com/sadlywo/zju-zhoushan-walk/releases/download/v3.0.0/ZJU-Zhoushan.html) · [查看版本](https://github.com/sadlywo/zju-zhoushan-walk/releases)
+[下载离线版 ZJU-Zhoushan.html](https://github.com/sadlywo/zju-zhoushan-walk/releases/download/v3.1.0/ZJU-Zhoushan.html) · [查看版本](https://github.com/sadlywo/zju-zhoushan-walk/releases)
 
 ![选择角色和出生锚点](docs/start.jpg)
 
@@ -10,16 +10,24 @@
 
 1. 登录有仓库访问权限的 GitHub 账号，下载上面的 `ZJU-Zhoushan.html`。
 2. 双击文件，用支持 WebGL 2 的 Edge 或 Chrome 打开。模型、天空和材质都已打包，可以离线运行。
-3. 选择「晴海」「松风」或「落樱」。拖动预览可以旋转，点击「近景」可以查看面部。选择地图上的锚点，再点出发按钮。
+3. 先点「清朗」「砚川」「知夏」或「沐晴」选脸型，再选「晴海」「松风」或「落樱」造型。四套脸型均可搭配三套造型。拖动模型查看侧面，点头像回到近景。选择地图上的锚点，再点出发按钮。
 
 如果出现 WebGL 启动提示，请开启浏览器硬件加速并重启浏览器。仓库根目录的 `index.html` 是源码入口，需要用下文的开发服务器打开。
+
+## 换脸与人像
+
+- 按 **C** 打开预览。选择脸型后点「仅应用外观」可以留在原地。更换造型会改变服装、发型和配饰，保留所选脸型。上次的选择和出生锚点会一起保存在当前浏览器中。
+- 步行时按 **6** 或点「人像」看正脸，拖动环视、滚轮或双指缩放。按 **G** 挥手微笑，**P** 保存不带界面的照片。再按 **6** 或开始行走即可退出人像。相机前方需留出空间。
+- 四套虚构面孔各有独立的三维头部、眼球、眉睫和皮肤贴图。预览、玩家和附近行人都有眨眼动画。
+
+![校园人像近景](docs/portrait.jpg)
 
 ## 推荐先试
 
 - **南门广场**　面向左前方的同学按 **G**，等对方挥手回应。走近到约 1 米，再按 **J** 挥拳。击中时对方会后退防守，随后恢复活动。没有近距离目标时可以空挥。隔着墙或隔层无法命中。
 - **骑车和驾驶**　选择「单车旁」或「汽车旁」出发，按 **E** 上车。也可以按 **M** 选择「找车」，前往任意一辆可用车辆旁。按 **W** 加速，**S** 减速并倒车，**A / D** 转向，空格刹车。按 **E** 下车。移动后的车辆会停在原处，找车地图随之更新。车流与普通车棚的装饰车不开放驾驶。
 - **圆池馆**　从起点列表或楼宇入口直达大厅，按 **4 / 5** 在两个观测点之间切换。按 **2** 切到第一人称，再沿池边走一圈。
-- **自己的锚点**　在步行状态下按 **K** 保存脚下的位置与朝向，包括室内和启真塔观景台。按 **R** 回到锚点。按 **C** 可以换装、重选起点或使用自定锚点。选择「仅换装」会保留当前位置。偏好保存在当前浏览器，禁用本地存储或更改离线文件路径可能导致无法恢复。
+- **自己的锚点**　在步行状态下按 **K** 保存脚下的位置与朝向，包括室内和启真塔观景台。按 **R** 回到锚点。按 **C** 可以换装、重选起点或使用自定锚点。选择「仅应用外观」会保留当前位置。偏好保存在当前浏览器，禁用本地存储或更改离线文件路径可能导致无法恢复。
 - **找楼**　按 **B** 搜索楼名或房间名。选择「门口」后向前走，玻璃门会自动打开。点楼名或编号可直接到室内。启真塔门厅按 **E** 登塔或下塔。
 
 ![南门挥手互动](docs/wave.jpg)
@@ -52,7 +60,8 @@
 | 环视 / 缩放 | 按住鼠标拖动，滚轮调整跟随距离或航拍高度 |
 | 跟随 / 第一人称 / 航拍 | 1 / 2 / 3，或按 V 循环切换 |
 | 移动航拍镜头 | WASD，按住 Shift 加速，切回步行时保留人物位置 |
-| 重新选人和出生点 | C 或右上角人物图标 |
+| 脸型、造型、出生点 | C 或右上角人物图标 |
+| 人像近景 | 6 或「人像」，再次按 6 退出 |
 | 保存当前位置 / 返回出生点 | K / R |
 | 打招呼 / 挥拳 | G / J |
 | 地图传送与找车 | M 或「校园导览」 |
@@ -108,8 +117,8 @@ npm run dev
 - `src/architecture.js`、`grounds.js`、`landscape.js`、`forest.js`、`sports.js` 生成建筑、地形、道路、水体、绿化和运动场。树冠、部分立面及远景使用实例化渲染。
 - `src/rooms.js`、`interiors.js` 和 `furniture.js` 负责门厅、房间布局、家具、灯光、推拉门和室内碰撞。`src/campusDetails.js` 负责自行车棚、导览牌、花池及湖岸细节。
 - `src/halls.js` 负责实验大厅、水面反射和回转桥。`src/labRooms.js` 负责各楼的实验装置。
-- `src/appearance.js`、`spawn.js`、`encounters.js`、`gestures.js` 和 `cycling.js` 负责换装、锚点、互动及骑行姿态。`src/ride.js`、`traffic.js` 和 `bikes.js` 管理可驾驶车辆及校园车流。
-- `src/walker.js`、`pedestrians.js` 负责可控角色、碰撞与行人。人物改编自 tevy 的 [Casual Walker](https://tevy.dev/models/casual-walker)，采用 CC0，详见[改动说明](public/character/CREDITS.md)。
+- `src/appearance.js`、`faces.js`、`spawn.js`、`encounters.js`、`gestures.js` 和 `cycling.js` 负责换装、锚点、互动及骑行姿态。`src/ride.js`、`traffic.js` 和 `bikes.js` 管理可驾驶车辆及校园车流。
+- `src/walker.js`、`pedestrians.js` 负责可控角色、碰撞与行人。头部改编自 [MakeHuman 的 CC0 素材](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html)，身体改编自 tevy 的 [Casual Walker](https://tevy.dev/models/casual-walker)，采用 CC0，详见[改动说明](public/character/CREDITS.md)。
 - `tools/character/bake-gaits.mjs` 生成骨骼动画并校准鞋底高度。运行时按位移匹配步频，起步、刹车和转弯时混合姿态。
 - `src/main.js`、`ui.js`、`locations.js` 负责镜头、输入、导览和拍照。地图标记和人物都使用同一坐标系。
 - 天空及地表贴图来自 [Poly Haven，CC0](https://polyhaven.com/license)。使用了 [Kloofendal](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky)、[Qwantani Sunset](https://polyhaven.com/a/qwantani_sunset_puresky)、[Red Brick](https://polyhaven.com/a/red_brick)、[Concrete Wall 007](https://polyhaven.com/a/concrete_wall_007)、[Leafy Grass](https://polyhaven.com/a/leafy_grass)、[Pavement 01](https://polyhaven.com/a/pavement_01) 和 [Asphalt 04](https://polyhaven.com/a/asphalt_04)。

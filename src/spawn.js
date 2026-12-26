@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { dress, looks } from './appearance.js'
+import { faces, defaultFace, updatePortrait } from './faces.js'
 import { $, icon, notify } from './ui.js'
 import { stops } from './locations.js'
 
@@ -13,20 +14,33 @@ function portrait(walker) {
   const scene = new T.Scene()
   const camera = new T.PerspectiveCamera(28, 1, 0.05, 20)
   const person = clone(walker.root)
+  const head = person.getObjectByName('head')
+  const focus = new T.Vector3()
+  const straight = 0.1
   person.position.set(0, 0, 0)
-  person.rotation.set(0, 0.27, 0)
+  person.rotation.set(0, straight, 0)
   person.visible = true
   const mixer = new T.AnimationMixer(person)
   mixer.clipAction(walker.clips.idle).play()
-  const main = new T.DirectionalLight(0xfff4e7, 2.21),
+  renderer.shadowMap.enabled = true
+  renderer.shadowMap.type = T.PCFSoftShadowMap
+  const main = new T.DirectionalLight(0xfff2e8, 2.37),
     rim = new T.DirectionalLight(0xbeeaff, 2.6)
-  main.position.set(3, 4, 5)
+  main.position.set(3.3, 5, 5)
+  main.target.position.set(0, 1.51, 0)
+  main.castShadow = true
+  main.shadow.mapSize.set(1024, 1024)
+  Object.assign(main.shadow.camera, { left: -0.4, right: 0.4, bottom: -0.47, top: 0.33, near: 5, far: 9 })
+  main.shadow.camera.updateProjectionMatrix()
+  main.shadow.normalBias = 0.0012
+  main.shadow.bias = -0.00023
+  main.shadow.intensity = 0.59
   rim.position.set(-3, 2, -2)
-  scene.add(person, main, rim, new T.HemisphereLight(0xf3fbff, 0xdabfbb, 1.83))
-  let angle = 0.33,
+  scene.add(person, main, main.target, rim, new T.HemisphereLight(0xf3fbff, 0xdabfbb, 1.54))
+  let angle = straight,
     drag,
-    close = false,
-    zoom = 0
+    close = true,
+    zoom = 1
   canvas.onpointerdown = (e) => {
     canvas.setPointerCapture(e.pointerId)
     drag = e.clientX
@@ -37,16 +51,27 @@ function portrait(walker) {
     drag = e.clientX
   }
   canvas.onlostpointercapture = () => (drag = null)
-  canvas.ondblclick = $('#inspect').onclick = () => {
-    close = !close
+  function frameFace(enabled) {
+    close = enabled
     $('#inspect').textContent = close ? '全身' : '近景'
+  }
+  canvas.ondblclick = $('#inspect').onclick = () => frameFace(!close)
+  canvas.onkeydown = (e) => {
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      angle += e.key === 'ArrowLeft' ? -0.24 : 0.24
+      e.preventDefault()
+    }
   }
   let width = 0,
     height = 0
   return {
-    show(i) {
-      dress(person, i)
-      angle = 0.33
+    reset() {
+      person.rotation.y = angle = straight
+      zoom = 1
+    },
+    show(look, face, near) {
+      dress(person, look, { face })
+      frameFace(near)
     },
     draw(dt) {
       const w = canvas.clientWidth,
@@ -60,10 +85,21 @@ function portrait(walker) {
         camera.updateProjectionMatrix()
       }
       mixer.update(dt)
+      updatePortrait(person, dt)
       person.rotation.y = T.MathUtils.damp(person.rotation.y, angle, 13, dt)
       zoom = T.MathUtils.damp(zoom, close ? 1 : 0, 9, dt)
-      camera.position.set(0, 1.28 + 0.33 * zoom, 4.13 - 2.48 * zoom)
-      camera.lookAt(0, 0.91 + 0.58 * zoom, 0)
+      // Keep the face centred while the idle clip shifts weight from side to side.
+      head.getWorldPosition(focus)
+      focus.x *= zoom
+      focus.y = T.MathUtils.lerp(0.91, focus.y + 0.06, zoom)
+      focus.z *= zoom
+      const near = Math.max(0.765, 0.604 / camera.aspect)
+      camera.position.set(
+        focus.x,
+        T.MathUtils.lerp(1.28, focus.y, zoom),
+        focus.z + T.MathUtils.lerp(4.13, near, zoom),
+      )
+      camera.lookAt(focus)
       renderer.render(scene, camera)
     },
   }
@@ -75,16 +111,17 @@ export function createSpawn(walker, map, handlers) {
     pref = JSON.parse(localStorage.getItem(saveKey)) || {}
   } catch {}
   let custom = handlers.valid(pref.custom) ? pref.custom : null
-  let selected = looks[pref.look] ? Number(pref.look) : 0,
+  let selected = Number.isInteger(pref.look) && looks[pref.look] ? pref.look : 0,
+    face = Number.isInteger(pref.face) && faces[pref.face] ? pref.face : defaultFace(selected),
     anchor = pref.anchor ?? '0'
   let draft,
     choice,
+    draftFace,
     begun = false
   const panel = $('#start'),
     viewer = portrait(walker)
   const targets = new Map()
-  const rows = [],
-    swatches = []
+  const rows = []
   function add(key, label, container, html, pt) {
     const btn = document.createElement('button')
     btn.innerHTML = html
@@ -116,17 +153,34 @@ export function createSpawn(walker, map, handlers) {
   add('bike', '单车旁', '#special', icon('bike') + '单车旁')
   const marker = add('saved', '自定锚点', '#special', icon('pin') + '自定锚点')
   if (!targets.has(anchor) || (anchor === 'saved' && !custom)) anchor = '0'
-  looks.forEach((look, i) => {
+  const swatches = looks.map((look, i) => {
     const btn = document.createElement('button')
+    btn.dataset.look = i
     btn.innerHTML = '<i style="background:' + look.color + '"></i>' + look.name
-    btn.onclick = () => show(i)
-    swatches.push(btn)
+    btn.onclick = () => show(i, draftFace, false)
     $('#looks').append(btn)
+    return btn
   })
-  function show(i) {
-    choice = i
-    swatches.forEach((btn, j) => btn.setAttribute('aria-pressed', i === j))
-    viewer.show(i)
+  const portraits = faces.map(({ name }, i) => {
+    const btn = document.createElement('button')
+    const img = new Image()
+    img.alt = ''
+    img.draggable = false
+    btn.dataset.face = i
+    btn.append(img, name)
+    btn.onclick = () => show(choice, i, true)
+    $('#faces').append(btn)
+    return btn
+  })
+  function show(lookIndex, faceIndex, near) {
+    if (choice !== lookIndex) {
+      portraits.forEach((btn, j) => (btn.querySelector('img').src = faces[j].thumb(lookIndex)))
+    }
+    choice = lookIndex
+    draftFace = faceIndex
+    swatches.forEach((btn, j) => btn.setAttribute('aria-pressed', choice === j))
+    portraits.forEach((btn, j) => btn.setAttribute('aria-pressed', draftFace === j))
+    viewer.show(choice, draftFace, near)
   }
   function pick(key) {
     draft = key
@@ -141,14 +195,16 @@ export function createSpawn(walker, map, handlers) {
     $('#saveHere').disabled = !handlers.capture()
     marker.hidden = !custom
     if (custom) marker.title = custom.name
-    show(selected)
+    viewer.reset()
+    show(selected, face, true)
     pick(anchor)
     panel.showModal()
+    panel.scrollTop = 0
     $('#begin').focus({ preventScroll: true })
   }
   function persist() {
     try {
-      localStorage.setItem(saveKey, JSON.stringify({ look: selected, anchor, custom }))
+      localStorage.setItem(saveKey, JSON.stringify({ look: selected, face, anchor, custom }))
     } catch {
       notify('浏览器未允许保存，本次漫游中仍可使用')
     }
@@ -160,7 +216,8 @@ export function createSpawn(walker, map, handlers) {
   }
   function wear() {
     selected = choice
-    dress(walker.root, choice)
+    face = draftFace
+    dress(walker.root, choice, { face })
     panel.close()
     begun = true
   }
@@ -186,7 +243,7 @@ export function createSpawn(walker, map, handlers) {
   $('#outfit').onclick = () => {
     wear()
     persist()
-    notify('已换装 · ' + looks[selected].name)
+    notify('已应用 · ' + faces[face].name + ' · ' + looks[selected].name)
   }
   $('#saveHere').onclick = pin
   $('#back').onclick = () => panel.close()

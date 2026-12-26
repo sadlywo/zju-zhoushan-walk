@@ -32,7 +32,7 @@
           </button>
         </nav>
         <div class="tools glass">
-          <button id="personal" title="角色与出生点（C）" aria-label="角色与出生点">
+          <button id="personal" title="脸型、造型与出生点（C）" aria-label="脸型、造型与出生点">
             <i data-icon="profile"></i>
           </button>
           <button id="time" title="切换至黄昏（T）" aria-label="切换光照">
@@ -67,6 +67,7 @@
       </div>
       <div id="social" class="glass">
         <button id="wave" title="打招呼（G）"><i data-icon="wave"></i>招呼<kbd>G</kbd></button>
+        <button id="selfie" aria-pressed="false" title="人像近景（6）"><i data-icon="profile"></i>人像<kbd>6</kbd></button>
         <button id="punch" title="挥拳（J）"><i data-icon="fist"></i>挥拳<kbd>J</kbd></button>
       </div>
       <div id="rideStatus" class="glass" hidden>
@@ -84,11 +85,14 @@
             <img src="./tower.svg" width="37" alt="" />
             <div><b>浙江大学舟山校区</b><small>ZHOUSHAN CAMPUS</small></div>
           </div>
-          <canvas id="preview" aria-label="角色预览，拖动旋转，双击放大"></canvas>
-          <button id="inspect" title="切换全身与近景">近景</button>
+          <canvas id="preview" tabindex="0" aria-label="角色预览，拖动或按左右键旋转，双击切换全身与近景"></canvas>
+          <button id="inspect" title="切换全身与近景">全身</button>
+          <span class="rotateHint"><i data-icon="rotate"></i>拖动旋转</span>
           <div class="wardrobe">
-            <span><i data-icon="rotate"></i> 拖动旋转</span>
-            <div id="looks"></div>
+            <span id="faceLabel">脸型</span>
+            <div id="faces" role="group" aria-labelledby="faceLabel"></div>
+            <span id="lookLabel">造型</span>
+            <div id="looks" role="group" aria-labelledby="lookLabel"></div>
           </div>
         </section>
         <section id="choose">
@@ -106,7 +110,7 @@
           <div id="special"></div>
           <div id="again" hidden>
             <button id="saveHere"><i data-icon="pin"></i>将当前位置设为锚点</button>
-            <button id="outfit">仅换装</button>
+            <button id="outfit" title="应用脸型和造型，保留当前位置">仅应用外观</button>
           </div>
           <button id="begin" autofocus><span>从南门广场出发</span><i data-icon="arrow"></i></button>
           <p>
@@ -172,7 +176,7 @@
         <dt>调整视角</dt>
         <dd>拖动画面环视，滚轮拉近或拉远</dd>
         <dt>视角模式</dt>
-        <dd>1 跟随 · 2 第一人称 · 3 航拍</dd>
+        <dd>1 跟随 · 2 第一人称 · 3 航拍 · 6 人像近景</dd>
         <dt>校园导览</dt>
         <dd>M 打开地图，选择地标或「找车」</dd>
         <dt>楼宇入口</dt>
@@ -186,7 +190,7 @@
         <dt>界面 / 全屏</dt>
         <dd>H 隐藏或显示界面，F 全屏</dd>
         <dt>角色与出生点</dt>
-        <dd>C 换装或选择起点 · K 在脚下存锚点 · R 返回</dd>
+        <dd>C 换脸、换装或选起点 · K 存锚点 · R 返回</dd>
         <dt>与行人互动</dt>
         <dd>面向行人按 G 打招呼，靠近后按 J 挥拳</dd>
         <dt>驾驶 / 骑车</dt>
