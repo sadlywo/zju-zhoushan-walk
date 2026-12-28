@@ -94,7 +94,7 @@ function outline(terraces) {
   return points
 }
 
-export function stadiumTerrain(size) {
+export function stadiumTerrain(size, openings = []) {
   const h = size / 2
   const lawn = new T.Shape(
     [
@@ -105,6 +105,7 @@ export function stadiumTerrain(size) {
     ].map(([x, y]) => new T.Vector2(x, y)),
   )
   lawn.holes.push(new T.Path(outline(true)))
+  for (const points of openings) lawn.holes.push(new T.Path(points.map(([x, z]) => new T.Vector2(x, -z))))
   return new T.ShapeGeometry(lawn).rotateX(-PI / 2).translate(0, GRADE, 0)
 }
 

@@ -3,10 +3,15 @@ import { Reflector } from 'three/addons/objects/Reflector.js'
 import { texture, random, PI, local, canvasMap } from './kit.js'
 import { createForest } from './forest.js'
 import { createLandscape } from './landscape.js'
+import { buildGarage, rampHole, garageHeight } from './garage.js'
+import { donghaiGround } from './donghai.js'
+import { buildPier } from './kayakPier.js'
 import { inNorthPlaza, northSquare } from './northGate.js'
 import { buildStadium, insideStadium, stadiumApron, stadiumHeight, stadiumTerrain } from './stadium.js'
 
-export function ground(x, z) {
+export function ground(x, z, altitude = 0) {
+  const garage = garageHeight(x, z, altitude)
+  if (garage !== undefined) return garage
   const stadium = stadiumHeight(x, z)
   if (stadium !== undefined) return stadium
   const r = Math.hypot((x - 128.27) / 77, (z - 144.76) / 68)
@@ -53,8 +58,8 @@ export function makeSurfaceIndex() {
         }
     }
   }
-  function height(x, z) {
-    const terrain = ground(x, z)
+  function height(x, z, altitude = 0) {
+    const terrain = ground(x, z, altitude)
     if (terrain < 0) return terrain
     let y = Math.max(-0.008, terrain - 0.01)
     const bucket = cells.get(cell(x) * 1024 + cell(z))
@@ -103,13 +108,15 @@ export function grounds(scene, kit, data) {
     const { position: p, uv } = g.attributes
     for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i), -p.getZ(i))
   }
-  const field = stadiumTerrain(3100)
+  const field = stadiumTerrain(3100, [rampHole])
   worldUV(field)
   grouped(field, grass, false)
   const apron = stadiumApron()
   worldUV(apron)
   grouped(apron, paving, false)
   buildStadium(kit)
+  buildGarage(kit)
+  donghaiGround(kit, surfaces)
   const hill = new T.PlaneGeometry(156, 138, 156, 138).rotateX(-PI / 2).translate(128.27, 0, 144.76)
   const hp = hill.attributes.position
   for (let i = 0; i < hp.count; i++) hp.setY(i, ground(hp.getX(i), hp.getZ(i)) - 0.01)
@@ -276,6 +283,7 @@ export function grounds(scene, kit, data) {
   )
   const lake = data.water[0].points
   const water = createWater(scene, kit, lake)
+  buildPier(kit, surfaces)
   function blocked(x, z, padding) {
     if (insideStadium(x, z, padding + 2) || inNorthPlaza(x, z)) return true
     for (const b of data.buildings) {
@@ -357,6 +365,7 @@ export function grounds(scene, kit, data) {
       (x > -37 && x < 42 && z > 32) ||
       (x > 27 && Math.abs(z - 4) < 25) ||
       (x > 165 && x < 277 && z > 107 && z < 268) ||
+      (x > 110 && x < 175 && z > 210 && z < 280) ||
       Math.hypot(x - 50, z + 280) < 12 ||
       (z < -80 && x > 83 && z > -271) ||
       (x > 20 && x < 131 && Math.abs(z) < 42)
@@ -456,7 +465,7 @@ function mountains(scene, kit, map) {
   function heightAt(x, z) {
     // This distant mesh runs underneath campus on a 12.67 m grid. Lower all
     // corners of any possible intersecting triangle, not just its centroid.
-    if (insideStadium(x, z, 19)) return -5
+    if (insideStadium(x, z, 19) || (x > 80 && x < 206 && z > 182 && z < 301)) return -8
     const distance = Math.hypot(x, z)
     const edge = T.MathUtils.smoothstep(distance, 748, 1230)
     const slope =
@@ -498,6 +507,7 @@ function mountains(scene, kit, map) {
     const h = 9 + rand() ** 2 * 36,
       w = 19 + rand() * 12,
       d = 14 + rand() * 9
+    if (x > -90 && x < 140 && z > 350 && z < 514) continue
     kit.box(x, 0.03, z, w + 8, 0.1, d + 8, 0xacaeac, 0, undefined, false)
     kit.box(x, h / 2, z, w, h, d, 0xc6cbc6, 0, undefined, false)
     kit.box(x, h + 0.5, z, w * 0.29, 1.8, d * 0.55, 0xa4a7a6, 0, undefined, false)

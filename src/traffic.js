@@ -1,3 +1,5 @@
+import { B1, garageBays, below, sameLevel, onRamp, grade } from './garage.js'
+import { inDonghai } from './donghai.js'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { canvasMap } from './kit.js'
@@ -270,9 +272,10 @@ export function boardingRange(v) {
 }
 
 function chassisHeight(surfaceHeight, body) {
-  const h = surfaceHeight(body.x, body.z)
+  const h = surfaceHeight(body.x, body.z, body.y)
+  if (onRamp(body.x, body.z) || below(body.x, body.z, h)) return h
   // The south return strip is an extra mesh above the indexed plaza surface.
-  return body.bike ? h : Math.max(body.z > 325 ? 0.039 : 0, h)
+  return body.bike ? h : Math.max(body.z > 325 && body.z < 329 ? 0.039 : 0, h)
 }
 
 export function driving(kit, data, surfaceHeight, available) {
@@ -281,28 +284,30 @@ export function driving(kit, data, surfaceHeight, available) {
   function land(x, z) {
     const plaza = z >= 290 && z < 331 && x > -42 && x < 36
     return (
-      (plaza || inNorthPlaza(x, z) || inside(x, z, data.boundary)) &&
+      (plaza || inNorthPlaza(x, z) || inDonghai(x, z) || inside(x, z, data.boundary)) &&
       !inside(x, z, data.water[0].points) &&
       !insideStadium(x, z, 0.16)
     )
   }
   function blocked(probe, own, people) {
+    const lower = below(probe.x, probe.z, probe.y ?? own?.y)
     const c = Math.cos(probe.rot),
       s = Math.sin(probe.rot)
     for (const sx of [-1, 1])
       for (const sz of [-1, 1]) {
         const x = probe.x + (sx * probe.w * c + sz * probe.d * s) / 2
         const z = probe.z + (-sx * probe.w * s + sz * probe.d * c) / 2
-        if (!land(x, z) || Math.abs(surfaceHeight(x, z)) > 0.35) return true
+        if (!land(x, z) || (!onRamp(x, z) && Math.abs(surfaceHeight(x, z)) > 0.35)) return true
       }
-    for (const b of kit.colliders) if (b !== own && hit(probe, b, 0.056)) return true
-    return people.some((p) => containsPerson(probe, p.position))
+    for (const b of kit.colliders) if (b !== own && sameLevel(b, lower) && hit(probe, b, 0.056)) return true
+    return !lower && people.some((p) => containsPerson(probe, p.position))
   }
   function nearest(p) {
     let best = null,
       dist = Infinity
     if (active) return null
     for (const car of available) {
+      if (p.y !== undefined && Math.abs(p.y - car.position.y) > 1.65) continue
       const d = Math.hypot(car.body.x - p.x, car.body.z - p.z)
       if (d <= dist && d <= boardingRange(car)) {
         dist = d
@@ -328,7 +333,8 @@ export function driving(kit, data, surfaceHeight, available) {
         z = b.z - u * s + v * c
       const p = { x, z, w: 0.94, d: 0.94, rot: 0 }
       if (blocked(p, b, lastPeople)) return null
-      const point = new T.Vector3(x, surfaceHeight(x, z) + 0.005, z)
+      const point = new T.Vector3(x, surfaceHeight(x, z, b.y) + 0.005, z)
+      if (Math.abs(point.y - (b.y ?? 0)) > 1.25) return null
       return clearPath(point, b, kit.colliders, b) ? point : null
     }
     for (const v of car.bike ? [0, 0.44, -0.44] : [0, -0.82, 0.91, -1.46, 1.46]) {
@@ -377,6 +383,7 @@ export function driving(kit, data, surfaceHeight, available) {
       if (
         blocked(probe, b, []) ||
         people.some((person) => {
+          if (below(b.x, b.z, b.y)) return false
           if (!bike && person.airborne) return false
           const canLaunch = !bike && Math.abs(car.speed) >= 3.2 && person.carImpact
           const gap = personGap(probe, person.position)
@@ -394,6 +401,7 @@ export function driving(kit, data, surfaceHeight, available) {
         break
       }
       Object.assign(b, probe)
+      b.y = chassisHeight(surfaceHeight, b)
       car.spin = (car.spin + ds / m.wheel) % (2 * PI)
       if (bike) car.phase = (car.phase + ds * 1.28) % (2 * PI)
     }
@@ -508,11 +516,17 @@ export function createTraffic(scene, kit, data, surfaceHeight) {
       side < 0 ? PI : 0,
     )
   }
+  for (const [i, x] of garageBays.entries()) {
+    const car = add(i % 3 === 0 ? 'suv' : 'sedan', paint[i % paint.length], x, 216.95, 0, false)
+    car.body.y = car.position.y = B1
+    car.name = '地下停车场 · A' + String(i + 1).padStart(2, '0')
+    available.push(car)
+  }
   const moving = cars.filter((car) => car.body.autonomous)
   available.push(...moving)
   for (const car of available) {
     const p = controls.exit(car)
-    if (p) car.spawn = { x: p.x, z: p.z }
+    if (p) car.spawn = { x: p.x, y: p.y, z: p.z }
   }
   if (available[0]?.body.x === -9.2) available[0].spawn = { x: -7.15, z: 316.1 }
   const draw = vehicleMeshes(scene, kit, cars, surfaceHeight)
@@ -1253,7 +1267,12 @@ function vehicleMeshes(scene, kit, cars, surfaceHeight) {
       car.position.set(b.x, chassisHeight(surfaceHeight, b), b.z)
       car.yaw = Math.atan2(Math.sin(b.rot), -Math.cos(b.rot))
       transform.position.copy(car.position)
-      transform.rotation.y = b.rot
+      transform.rotation.set(
+        -grade(b.x, b.z) * Math.cos(b.rot),
+        b.rot,
+        grade(b.x, b.z) * Math.sin(b.rot),
+        'YXZ',
+      )
       transform.updateMatrix()
       part(shade, si++, 0, 0.021, 0, 0, 0, m.w * 1.45, 1, m.d * 1.225)
       if (car === featured) {

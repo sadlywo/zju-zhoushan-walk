@@ -1,3 +1,4 @@
+import { grade } from './garage.js'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -894,7 +895,8 @@ export function createM4(scene, kit, car) {
     driver.visible = !!car.body.driven && !cockpit
     m.glass.opacity = cockpit ? 0.037 : 0.472
     root.position.copy(car.position)
-    root.rotation.y = car.body.rot
+    const tilt = grade(car.body.x, car.body.z)
+    root.rotation.set(-tilt * Math.cos(car.body.rot), car.body.rot, tilt * Math.sin(car.body.rot), 'YXZ')
     for (const { hub, rim, front } of wheels) {
       hub.rotation.y = front ? car.steer : 0
       rim.rotation.x = car.spin

@@ -3,14 +3,15 @@ import { clearPath } from './encounters.js'
 import { boardingRange } from './traffic.js'
 import { $, notify } from './ui.js'
 
-export function transport(traffic, cycles, walls) {
+export function transport(traffic, cycles, walls, paddling) {
   let mount = null,
     nearby = null,
     brake = false,
     preferred = null
   const status = $('#rideStatus'),
     stop = $('#brake')
-  const controls = (v) => (v.bike ? cycles : traffic)
+  const controls = (v) => (v.kayak ? paddling : v.bike ? cycles : traffic)
+  const range = (v) => (v.kayak ? 5.34 : boardingRange(v))
   // Keep the original parking and cycle numbers stable. A takeover changes
   // the car's state, never its position in the map's list or its marker ID.
   const vehicles = [
@@ -18,6 +19,7 @@ export function transport(traffic, cycles, walls) {
     ...cycles.bikes,
     ...traffic.cars.filter((v) => v.body.autonomous),
   ]
+  const boardable = [...vehicles, ...paddling.boats]
   stop.onpointerdown = (e) => {
     stop.setPointerCapture(e.pointerId)
     brake = true
@@ -29,7 +31,7 @@ export function transport(traffic, cycles, walls) {
     $('#run').hidden = !!mount
     nearby = null
     if (mount) {
-      const text = (mount.speed * 3.6).toFixed(0)
+      const text = (mount.speed * 3.6).toFixed(mount.kayak ? 1 : 0)
       if (status.firstElementChild.textContent !== text) status.firstElementChild.textContent = text
       stop.classList.toggle('applied', mount.brake === true)
     } else if (!indoor && mode !== 2) {
@@ -42,10 +44,11 @@ export function transport(traffic, cycles, walls) {
         return
       }
       preferred = null
-      for (const v of vehicles) {
+      for (const v of boardable) {
         const d = pos.distanceTo(v.position)
         if (
           d < 12 &&
+          Math.abs(v.position.y - pos.y) < 1.7 &&
           (!nearby || d < pos.distanceTo(nearby.position)) &&
           clearPath(pos, v.position, walls, v.body)
         )
@@ -54,7 +57,7 @@ export function transport(traffic, cycles, walls) {
     }
   }
   function canEnter() {
-    return nearby && nearby.position.distanceToSquared(current) <= boardingRange(nearby) ** 2
+    return nearby && nearby.position.distanceToSquared(current) <= range(nearby) ** 2
   }
   const current = new T.Vector3()
   return {
@@ -66,8 +69,9 @@ export function transport(traffic, cycles, walls) {
       return nearby
     },
     get label() {
-      if (mount) return '下车'
+      if (mount) return mount.kayak ? '返岸下艇' : '下车'
       if (!canEnter()) return ''
+      if (nearby.kayak) return '上艇 · 0' + nearby.number
       if (nearby.bike) return '骑单车'
       if (nearby.body.autonomous) return nearby.type === 'bus' ? '接管巴士' : '接管车辆'
       return nearby.type === 'm4' ? '驾驶 M4' : nearby.type === 'bus' ? '驾驶巴士' : '驾驶汽车'
@@ -85,6 +89,7 @@ export function transport(traffic, cycles, walls) {
       if (v.body.autonomous) traffic.requestStop(v)
       return {
         x: p.x,
+        y: p.y,
         z: p.z,
         yaw: Math.atan2(v.position.x - p.x, p.z - v.position.z),
         name: v.body.autonomous ? v.name + ' · 临停 10 秒，可接管' : v.name,
@@ -92,12 +97,13 @@ export function transport(traffic, cycles, walls) {
     },
     board() {
       if (!canEnter() || !clearPath(current, nearby.position, walls, nearby.body)) return false
-      const takeover = nearby.body.autonomous
+      const takeover = nearby.body?.autonomous
       if (!controls(nearby).enter(nearby)) return false
       preferred = null
       mount = nearby
       nearby = null
-      notify((takeover ? '已接管 ' : '') + mount.name + ' · 前后移动，左右转向')
+      stop.querySelector('span').textContent = mount.kayak ? '停艇' : '刹车'
+      if (!mount.kayak) notify((takeover ? '已接管 ' : '') + mount.name + ' · 前后移动，左右转向')
       return true
     },
     leave(force = false) {

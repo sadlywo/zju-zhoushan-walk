@@ -1,3 +1,145 @@
+/* Small maps need space between the dorms, north gate and market pins. */
+#chart [data-point='11'] {
+  margin-left: 6px;
+  margin-top: -4px;
+}
+#chart [data-point='6'] {
+  margin-left: -4px;
+}
+#chart [data-point='12'] {
+  margin-top: 5px;
+}
+#chart [data-point='14'] {
+  margin-top: 3px;
+}
+#dots button:nth-child(12) {
+  margin-left: 4px;
+  margin-top: -4px;
+}
+@media (max-width: 650px) {
+  #chart [data-point='11'] {
+    margin-left: 8px;
+  }
+  #chart [data-point='6'] {
+    margin-left: -7px;
+  }
+  #chart [data-point='12'] {
+    margin-top: 8px;
+  }
+  #chart [data-point='14'] {
+    margin-top: 6px;
+  }
+}
+#boatCard {
+  position: absolute;
+  top: calc(var(--edge) + 72px);
+  left: var(--edge);
+  width: 218px;
+  padding: 16px;
+  border-radius: 19px;
+  font-variant-numeric: tabular-nums;
+  background: #0d2a3de6;
+}
+.boatRow,
+#gateGuide {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+.boatRow i,
+#gateGuide i {
+  color: #71e6e4;
+}
+#waterStat {
+  color: #fbd49c;
+  margin-left: auto;
+  font-size: 17px;
+}
+#waterHint {
+  font-size: 12px;
+  color: #c6e4ed;
+  margin: 8px 0 12px;
+}
+#challenge {
+  padding: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #132f39;
+  background: #80dcd6;
+  border-radius: 10px;
+  width: 100%;
+}
+#challenge kbd {
+  color: inherit;
+  background: #ffffff40;
+  border: 1px solid #0a31392e;
+}
+#gateGuide {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  font-size: 12px;
+  font-weight: 600;
+  color: #fff9e0;
+  background: #0d2a3deb;
+  border-radius: 25px;
+  box-shadow: 0 3px 15px #10292b44;
+  padding: 7px 14px 7px 10px;
+  white-space: nowrap;
+}
+#gateGuide i {
+  color: #ffd480;
+}
+@media (max-width: 1030px), (pointer: coarse) {
+  #boatCard {
+    top: 74px;
+    left: auto;
+    right: 14px;
+    width: 166px;
+    padding: 11px;
+  }
+  .boatRow {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .boatRow svg {
+    width: 16px;
+    height: 16px;
+  }
+  #waterStat {
+    font-size: 14px;
+  }
+  #waterHint {
+    font-size: 11px;
+    margin: 5px 0 8px;
+  }
+  #challenge {
+    font-size: 12px;
+    padding: 9px;
+  }
+  #challenge kbd {
+    display: none;
+  }
+  #gateGuide {
+    font-size: 11px;
+    gap: 5px;
+    padding: 5px 8px;
+  }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  #boatCard {
+    left: 15px;
+    right: auto;
+    top: 62px;
+    width: 160px;
+  }
+  #waterHint {
+    display: none;
+  }
+  #challenge {
+    margin-top: 7px;
+  }
+}
 #scoreboard,
 #shotPanel,
 #ballCue {
@@ -140,10 +282,10 @@
   line-height: 1.45;
 }
 #choices button {
-  padding-block: 4px;
+  padding-block: 3px;
 }
 #places button {
-  padding-block: 6px;
+  padding-block: 5px;
 }
 @media (max-width: 1030px), (pointer: coarse) {
   #scoreboard {

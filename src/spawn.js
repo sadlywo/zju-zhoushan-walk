@@ -136,8 +136,8 @@ export function createSpawn(walker, map, handlers) {
       pin.dataset.point = key
       pin.textContent = +key + 1
       pin.title = label
-      pin.style.left = 50 + (pt[1] - 72) / 9.02 + '%'
-      pin.style.top = 50 + (pt[2] + 75) / 9.02 + '%'
+      pin.style.left = 50 + (pt[1] - 72) / 10.56 + '%'
+      pin.style.top = 50 + pt[2] / 10.56 + '%'
       pin.onclick = btn.onclick
       $('#chart').append(pin)
       rows.push(pin)
@@ -263,5 +263,11 @@ export function createSpawn(walker, map, handlers) {
       $('#begin').click()
     }
   }
-  return { open, pin, respawn, draw: viewer.draw }
+  function startAt(index) {
+    anchor = String(index)
+    begun = true
+    dress(walker.root, selected, { face })
+    respawn()
+  }
+  return { open, pin, respawn, startAt, draw: viewer.draw }
 }

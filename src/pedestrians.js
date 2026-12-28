@@ -298,7 +298,7 @@ function advance(p, dt, player, vehicles, surfaceHeight, next) {
   p.idleTime += dt
   const pos = p.position
   const act = p.action
-  if (p.airborne) {
+  if (act?.kind === 'fall') {
     turnToward(p, act.yaw, dt, 18)
     advanceFlight(p, dt, surfaceHeight, vehicles)
     return
@@ -395,7 +395,7 @@ function makeActor(scene, walker) {
     gesture.reset()
     mixer.update(0)
     updatePortrait(root, dt, p.action?.kind === 'wave')
-    if (p.airborne) fall.apply(p)
+    if (p.action?.kind === 'fall') fall.apply(p)
     else gesture.apply(p.action?.kind ?? null, p.action?.elapsed ?? 0)
   }
   return { root, pose, person: null }
@@ -417,11 +417,11 @@ export function createPedestrians(scene, walker, colliders, surfaceHeight, entri
   const budget = globalThis.matchMedia?.('(pointer:coarse)').matches ? 9 : 13
 
   function react(p, kind, playerPos) {
-    if (!p || p.airborne || !['wave', 'hit', 'kick'].includes(kind)) return false
+    if (!p || p.airborne || p.action?.kind === 'fall' || !['wave', 'hit', 'kick'].includes(kind)) return false
     if (Math.abs(p.position.y - playerPos.y) > 0.85 || !clearPath(playerPos, p.position, colliders))
       return false
-    if (kind === 'kick') {
-      if (launch(p, playerPos, null, colliders, surfaceHeight)) return true
+    if (kind === 'kick' || kind === 'hit') {
+      if (launch(p, playerPos, null, colliders, surfaceHeight, kind)) return true
       // No space for a safe landing against a wall. Keep a short recoil.
       kind = 'hit'
     }
@@ -441,6 +441,11 @@ export function createPedestrians(scene, walker, colliders, surfaceHeight, entri
     nearby.length = vehicles.length = 0
     // A player can park on a route after the pedestrians have been created.
     for (const b of colliders) if (b.vehicle) vehicles.push(b)
+    // A person on the ground temporarily occupies more space than a standing
+    // walker. Approach, wait and resume the same route once it is clear.
+    for (const p of people) {
+      if (p.action?.kind === 'fall' && !p.airborne) vehicles.push(p.action.footprint)
+    }
     const player = walker.root.position
     for (const p of people) {
       advance(p, dt, player, vehicles, surfaceHeight, next)

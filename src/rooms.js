@@ -1,7 +1,9 @@
+import { donghaiPrograms, furnishDonghai } from './donghai.js'
 import { PI, local } from './kit.js'
 import { buildHall } from './halls.js'
 import { furnishLab } from './labRooms.js'
 import { furnish } from './furniture.js'
+import { buildMarket } from './market.js'
 
 // Coordinates in each entry are relative to its threshold. Negative Z leads in.
 export const labs = {
@@ -14,6 +16,7 @@ export const labs = {
 }
 export const programs = {
   ...labs,
+  ...donghaiPrograms,
   round: ['操纵性水池', '回转桥观测区', 'MANOEUVRING BASIN', 0x0e5177],
   acoustic: ['消声水池', '水听器测量区', 'ACOUSTIC TANK', 0x2d4364],
   coastal: ['大型断面水槽', '环形水槽', 'COASTAL FLUMES', 0x1b635e],
@@ -32,6 +35,8 @@ export const programs = {
   hotel: ['酒店前台', '标准客房', 'HOSPITALITY', 0x77513e],
   sport: ['体能训练室', '乒乓球室', 'SPORTS', 0x2e4e74],
   link: ['连廊休息区', '', 'LOUNGE', 0x255366],
+  engineeringSide: ['海工楼庭院通道', '', 'MARINE ENGINEERING', 0x264c69],
+  market: ['零食饮料', '文具日用', 'CAMPUS MARKET', 0x096553],
   gate: ['门房值班室', '', 'SOUTH GATE', 0x325269],
   tower: ['塔内门厅', '观景台', 'QIZHEN TOWER', 0x255366],
 }
@@ -42,12 +47,20 @@ export function relative(entry, x, z) {
   return local(0, 0, -entry.rot, x - entry.x, z - entry.z)
 }
 export function insideEntry(entry, x, z) {
+  if (entry.kind === 'market' || entry.kind === 'engineeringSide')
+    return z <= 0 && z >= -entry.d && Math.abs(x) < entry.half
   if (entry.hall) return z <= 0 && z >= -entry.d && Math.abs(x) < entry.half
   if (entry.kind === 'tower') return Math.hypot(x, z + 4) < 4.05
   if (z > 0 || z < -(entry.passage || entry.kind === 'gate' ? entry.d : 15.25)) return false
   return Math.abs(x) < (entry.kind !== 'link' && z < -15.25 ? 2.22 : entry.half)
 }
 export function roomName(e, x, z, deck = false) {
+  if (e.kind === 'engineeringSide') return programs.engineeringSide[0]
+  if (e.kind === 'market') {
+    if (z < -11.9) return '冷藏饮品'
+    if (z > -4.75) return x < -1.5 ? '收银区' : x > 2 ? '鲜果面包' : '入口'
+    return programs.market[Number(x > 0)]
+  }
   if (e.hall)
     return programs[e.kind][
       +(e.kind === 'coastal' ? x > 8 && z > -11 : e.kind === 'round' ? z < -e.d * 0.54 : x > 14)
@@ -182,8 +195,8 @@ export function fitRoom(k, e, m) {
     return buildHall(k, e, m)
   }
   const gate = kind === 'gate',
-    link = kind === 'link'
-  const depth = e.passage || gate ? D : 15.25
+    link = kind === 'link' || kind === 'engineeringSide'
+  const depth = e.passage || gate || kind === 'market' ? D : 15.25
   const high = gate ? 3.58 : 3.86
   B(0, -0.039, -depth / 2, 2 * H, 0.078, depth, m.tile)
   B(0, high + 0.059, -depth / 2, 2 * H, 0.11, depth, pane)
@@ -192,6 +205,11 @@ export function fitRoom(k, e, m) {
     const x = s * (H - 0.09)
     wall(x, -depth / 2, 0.18, depth, gate ? k.brick : ivory, high)
     trim(x - s * 0.113, -depth / 2, 0.09, depth)
+  }
+  if (kind === 'market') {
+    wall(0, -D + 0.09, H * 2, 0.18)
+    buildMarket(k, m, e)
+    return
   }
   if (gate) {
     wall(0, -D + 0.1, H * 2, 0.22, k.brick, high)
@@ -217,12 +235,19 @@ export function fitRoom(k, e, m) {
         for (let j of both) B(s * 3.95, 0.19, z + j * 0.95, 0.58, 0.38, 0.16, edge)
         hit(s * 4.06, z, 0.89, 2.55, 0, 0.98)
         B(s * 4.58, 2.14, z, 0.15, 1.7, 2.6, oak)
-        lightPanel(s * 4.494, 2.14, z, 2.44, 1.5, ['山 海', '求 是', '逐 浪'][i], 'ZHOUSHAN', (-s * PI) / 2)
+        const signs =
+          kind === 'engineeringSide' ? ['海洋工程', '深海探测', '流体力学'] : ['山 海', '求 是', '逐 浪']
+        lightPanel(s * 4.494, 2.14, z, 2.44, 1.5, signs[i], 'ZHOUSHAN', (-s * PI) / 2)
       }
       line(0, -2.57 - i * 3.7, 3.71, 0.18)
     }
     for (let s of both) wall(s * 3.37, -D + 0.12, 2.81, 0.19)
-    lightPanel(0, 3.17, -D + 0.16, 2, 0.47, '出口', 'EXIT', 0, 0x256d58)
+    if (kind === 'engineeringSide') {
+      for (const z of [-13.8, -17.15]) line(0, z, 3.71, 0.18)
+      B(0, 3.38, -D + 0.075, 4.2, 0.94, 0.18, accent)
+      lightPanel(0, 3.38, -D + 0.189, 3.74, 0.73, '海工楼庭院 ↑', 'COURTYARD', 0, accent)
+      lightPanel(0, 3.38, -D - 0.046, 3.74, 0.73, e.name, 'EXIT', PI, 0x256d58)
+    } else lightPanel(0, 3.17, -D + 0.16, 2, 0.47, '出口', 'EXIT', 0, 0x256d58)
     return
   }
   // Room modules use the wall planes at ±4 and ±5 m as their references.
@@ -349,6 +374,7 @@ export function fitRoom(k, e, m) {
   }
 }
 export function furnishedRoom(k, kind, s) {
+  if (donghaiPrograms[kind]) return furnishDonghai(k, kind, s)
   if (labs[kind]) return furnishLab(k, kind, s)
   furnish(k, kind, s)
 }

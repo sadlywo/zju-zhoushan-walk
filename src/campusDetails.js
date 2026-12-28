@@ -340,7 +340,12 @@ function waterside(place, flush, lake, rand, ground) {
       const px = x + dx * j,
         pz = z + dz * j
       // Keep the steps and the lake viewpoint unobstructed.
-      if ((pz < 135 && px > 208 && px < 242) || Math.hypot(px - 241, pz - 231) < 9) continue
+      if (
+        (pz < 135 && px > 208 && px < 242) ||
+        Math.hypot(px - 241, pz - 231) < 9 ||
+        (px > 229.3 && px < 239.4 && pz > 227 && pz < 230)
+      )
+        continue
       if (ground(px, pz) > 0.05) continue
       const patch = Math.sin(0.52 * s) + Math.sin(0.29 * s) + 0.42 * Math.sin(0.91 * s)
       if (patch > -0.8) {

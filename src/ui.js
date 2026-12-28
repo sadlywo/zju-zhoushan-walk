@@ -1,5 +1,8 @@
+import { donghaiFootprints } from './donghai.js'
 import { programs, roomName } from './rooms.js'
 const icons = {
+  kayak:
+    '<path d="M2 15q10 4 20-1l-3 5H5Zm7-3 2-4h3l3 3M6 7l13 9M3 3l4 1 1 3-3-1Z"/><circle cx="14" cy="4" r="2"/>',
   kick: '<circle cx="15" cy="4.5" r="2"/><path d="m19 10-4-3-6 5-6 1m8-3 2 4 9-6m-9 6-5 6-6 0M8 4h-6m3 4H2"/>',
   basketball:
     '<circle cx="12" cy="12" r="10"/><path d="M4.9 4.9 19.1 19.1M4.9 19.1 19.1 4.9M2 12a10 10 0 0 0 10-10m0 20a10 10 0 0 1 10-10"/>',
@@ -41,6 +44,8 @@ export function setupMap(data, jump, entries, visit, vehicles, locateVehicle) {
   const atlas = $('#atlas'),
     mini = $('#locator'),
     big = $('#overview')
+  let course = null,
+    under = false
   let last = '',
     cx = 0,
     cz = 0
@@ -48,9 +53,9 @@ export function setupMap(data, jump, entries, visit, vehicles, locateVehicle) {
     const g = canvas.getContext('2d'),
       w = canvas.width,
       h = canvas.height
-    const scale = isBig ? w / 902 : 1.76
+    const scale = isBig ? w / 1056 : 1.76
     const ox = isBig ? 72 : px,
-      oz = isBig ? -75 : pz
+      oz = isBig ? 0 : pz
     g.fillStyle = '#d0e0cf'
     g.fillRect(0, 0, w, h)
     g.save()
@@ -76,7 +81,44 @@ export function setupMap(data, jump, entries, visit, vehicles, locateVehicle) {
     for (const a of data.water) path(a.points, '#86c6d9')
     for (const a of data.sports) path(a.points, a.kind === 'basketball' ? '#e59159' : '#d9aa8f')
     for (const a of data.roads) path(a.points, '#fafaf7', a.width + 2)
-    for (const a of data.buildings) {
+    path(
+      [
+        [-70, 352],
+        [118, 352],
+        [118, 491],
+        [-70, 491],
+      ],
+      '#e5ebd9',
+    )
+    for (const x of [-18, 12])
+      path(
+        [
+          [x, 324],
+          [x, 387],
+        ],
+        '#fff',
+        10,
+      )
+    path(
+      [
+        [-65, 387],
+        [101, 387],
+        [101, 477],
+        [-65, 477],
+        [-65, 387],
+      ],
+      '#fff',
+      9,
+    )
+    path(
+      [
+        [33, 387],
+        [33, 477],
+      ],
+      '#fff',
+      9,
+    )
+    for (const a of [...data.buildings, ...donghaiFootprints]) {
       path(a.points, '#c39482')
       path(a.points.concat([a.points[0]]), '#9e766720', 1)
     }
@@ -94,6 +136,37 @@ export function setupMap(data, jump, entries, visit, vehicles, locateVehicle) {
       g.font = 'bold 8px Microsoft YaHei'
       g.textAlign = 'center'
       for (const b of data.buildings) if (b.w > 39) g.fillText(b.name.replace('舟山校区', ''), b.x, b.z + 3)
+    }
+    path(
+      [
+        [160, 279],
+        [160, 243],
+      ],
+      '#6c7889',
+      11,
+    )
+    if (under && !isBig) {
+      g.fillStyle = '#536773'
+      g.fillRect(112, 213, 60, 30)
+      for (const z of [217, 239])
+        for (let i = 0; i < (z === 217 ? 19 : 13); i++) {
+          g.fillStyle = '#96c6cd'
+          g.fillRect(114 + 3 * i, z - 2, 2.4, 4)
+        }
+    }
+    if (course && course.gates[course.next]) {
+      path(
+        course.gates.map((g) => [g.x, g.z]),
+        '#d9f5f6',
+        1.4,
+      )
+      course.gates.forEach((gate, i) => {
+        const d = i === course.next ? 3.5 : 2.2
+        g.fillStyle = i === course.next ? '#ff7d16' : i < course.next ? '#20865c' : '#285985'
+        g.beginPath()
+        g.arc(gate.x, gate.z, d, 0, Math.PI * 2)
+        g.fill()
+      })
     }
     if (heading !== null) {
       g.translate(px, pz)
@@ -154,8 +227,18 @@ export function setupMap(data, jump, entries, visit, vehicles, locateVehicle) {
     )
     g.restore()
   }
-  function update(x, z, heading, force = false, room = null, deck = false) {
-    const key = [Math.round(x * 3), Math.round(z * 3), Math.round(heading * 40), room?.e.name, deck].join()
+  function update(x, z, heading, force = false, room = null, deck = false, route = null, basement = false) {
+    under = basement
+    course = route
+    const key = [
+      Math.round(x * 3),
+      Math.round(z * 3),
+      Math.round(heading * 40),
+      room?.e.name,
+      deck,
+      course?.next,
+      under,
+    ].join()
     if (last === key && !force) return
     last = key
     cx = x
@@ -164,17 +247,19 @@ export function setupMap(data, jump, entries, visit, vehicles, locateVehicle) {
     else render(mini, x, z, heading, false)
     if (atlas.open) render(big, x, z, heading, true)
     const nearest = stops.map(([name, u, v]) => [name, Math.hypot(u - x, v - z)])
-    for (const b of data.buildings)
+    for (const b of [...data.buildings, ...donghaiFootprints])
       if (b.w > 22) nearest.push([b.name.replace('舟山校区', ''), Math.hypot(b.x - x, b.z - z)])
     if (room) $('#place').textContent = room.e.name + ' · ' + roomName(room.e, room.x, room.z, deck)
+    else if (under) $('#place').textContent = 'B1 · 地下停车场'
+    else if (route) $('#place').textContent = '湖上训练'
     else if (Math.abs(x + 4) < 32 && z > 110 && z < 263) $('#place').textContent = '校园中轴'
     else $('#place').textContent = nearest.sort((a, b) => a[1] - b[1])[0][0]
   }
   stops.forEach(([name, x, z], i) => {
     const dot = document.createElement('button'),
       row = document.createElement('button')
-    dot.style.left = 50 + (x - 72) / 9.02 + '%'
-    dot.style.top = 50 + (z + 75) / 9.02 + '%'
+    dot.style.left = 50 + (x - 72) / 10.56 + '%'
+    dot.style.top = 50 + z / 10.56 + '%'
     dot.title = name
     dot.textContent = i + 1
     row.innerHTML = '<small>' + String(i + 1).padStart(2, '0') + '</small>' + name + '<span></span>'
@@ -216,8 +301,8 @@ export function setupMap(data, jump, entries, visit, vehicles, locateVehicle) {
     if (cars) {
       fleet.forEach(({ row, dot, v }) => {
         const { x, z } = v.position
-        dot.style.left = 50 + (x - 72) / 9.02 + '%'
-        dot.style.top = 50 + (z + 75) / 9.02 + '%'
+        dot.style.left = 50 + (x - 72) / 10.56 + '%'
+        dot.style.top = 50 + z / 10.56 + '%'
         const tag = v.type === 'm4' ? '主车' : v.body.autonomous ? '可接管' : v.bike ? '单车' : '停放'
         row.dataset.status = dot.dataset.status = v.body.driven ? '驾驶中' : tag
         row.querySelector('b').textContent =
@@ -264,8 +349,8 @@ export function setupMap(data, jump, entries, visit, vehicles, locateVehicle) {
       '门口">门口</button>'
     dot.textContent = i + 1
     dot.title = e.name
-    dot.style.left = 50 + (e.x - 72) / 9.02 + '%'
-    dot.style.top = 50 + (e.z + 75) / 9.02 + '%'
+    dot.style.left = 50 + (e.x - 72) / 10.56 + '%'
+    dot.style.top = 50 + e.z / 10.56 + '%'
     row.querySelector('.enter').onclick = dot.onclick = () => {
       atlas.close()
       visit(e, 'inside')

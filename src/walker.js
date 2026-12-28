@@ -1,7 +1,9 @@
+import { below, sameLevel } from './garage.js'
 import * as THREE from 'three'
 import { updatePortrait } from './faces.js'
 import { createShootingPose } from './shooting.js'
 import { createCyclist } from './cycling.js'
+import { createPaddler } from './paddling.js'
 import { createGesture } from './gestures.js'
 import { asset } from './assets.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
@@ -44,6 +46,7 @@ function separate(p, box, radius) {
 
 export function moveWithCollisions(position, dx, dz, colliders, radius = 0.38) {
   // Even a thin fence must not be crossed during a dropped frame.
+  const lower = below(position.x, position.z, position.y)
   const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / Math.max(0.01, radius * 0.6)))
   for (let i = 0; i < steps; i++) {
     position.x += dx / steps
@@ -51,7 +54,7 @@ export function moveWithCollisions(position, dx, dz, colliders, radius = 0.38) {
     for (let pass = 0; pass < 4; pass++) {
       let corrected = false
       for (const box of colliders) {
-        if (separate(position, box, radius)) corrected = true
+        if (sameLevel(box, lower) && separate(position, box, radius)) corrected = true
       }
       if (!corrected) break
     }
@@ -173,7 +176,7 @@ export function createWalker(scene) {
   const contact = contactShadow()
   const clips = {}
   scene.add(root)
-  let mixer, idle, walk, run, look, spine, left, right, gesture, cyclist, sleeves, legs, shooter
+  let mixer, idle, walk, run, look, spine, left, right, gesture, cyclist, sleeves, legs, shooter, paddler
   let motion = 0,
     running = 0,
     still = 0,
@@ -211,10 +214,11 @@ export function createWalker(scene) {
     mixer.update(0)
   })
 
-  function update(dt, speed, heading, firstPerson, action, bike, ball) {
+  function update(dt, speed, heading, firstPerson, action, bike, ball, kayak) {
     root.visible = !firstPerson
     root.rotation.y = Math.PI - heading
     if (!mixer) return
+    contact.visible = !kayak
 
     const { damp, smoothstep, clamp } = THREE.MathUtils
     motion = damp(motion, smoothstep(speed, 0.04, 1.05), 15, dt)
@@ -232,13 +236,17 @@ export function createWalker(scene) {
     // Both gaits start at the same heel strike. Speed controls the distance
     // travelled, even when a wall or a tight turn interrupts the movement.
     if (still > 0.4 && motion < 0.003) phase = (Math.round(phase * 2) * 0.5) % 1
-    phase = (phase + dt * Math.min(1.76, speed / strideLength(running))) % 1
+    // Lengthen the stride before increasing cadence at sprint speeds. The
+    // boost is intentionally faster than human running, so cap the animation.
+    const cadence = 1.76 + 0.34 * smoothstep(speed, 5.3, 8.2) + 0.28 * smoothstep(speed, 8.2, 15.5)
+    phase = (phase + dt * Math.min(cadence, speed / strideLength(running))) % 1
     walk.time = phase * walk.getClip().duration
     run.time = phase * run.getClip().duration
     // Bank only the torso, so a turn doesn't tilt the supporting foot.
     const delta = heading - (lastHeading ?? heading)
     const turn = Math.atan2(Math.sin(delta), Math.cos(delta)) / Math.max(dt, 0.001)
     lastHeading = heading
+    paddler?.reset()
     shooter.reset()
     cyclist.reset()
     gesture.reset()
@@ -257,13 +265,17 @@ export function createWalker(scene) {
     if (action) gesture.apply(action.kind, action.time, firstPerson)
     if (bike) cyclist.apply(bike.phase, bike.steer)
     if (ball) shooter.apply(ball)
-    const hands = !!(firstPerson && (action || bike || ball))
+    if (kayak) {
+      paddler ??= createPaddler(root, scene)
+      paddler.apply(kayak, firstPerson)
+    }
+    const hands = !!(firstPerson && (action || bike || ball || kayak))
     if (hands && !sleeves)
       sleeves = firstPersonLimbs(root, scene, /^(upperarm|forearm|hand|thumb|index|middle|ring|pinky)/)
     sleeves?.(hands)
-    const kicking = firstPerson && action?.kind === 'kick'
-    if (kicking && !legs) legs = firstPersonLimbs(root, scene, /^(thigh|calf|foot|toe)/)
-    legs?.(kicking)
+    const showLegs = !!(firstPerson && (action?.kind === 'kick' || kayak))
+    if (showLegs && !legs) legs = firstPersonLimbs(root, scene, /^(thigh|calf|foot|toe)/)
+    legs?.(showLegs)
   }
   return { root, update, ready, clips }
 }

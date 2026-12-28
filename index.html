@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no" />
     <meta name="theme-color" content="#102d41" />
     <title>浙江大学舟山校区 · 三维漫游</title>
+    <meta name="description" content="在三维校园里走进实验馆、开车、骑行、投篮，或在湖上参加皮划艇计时挑战。非官方校园漫游，支持电脑与触屏。" />
     <link rel="icon" href="./tower.svg" />
     <link rel="stylesheet" href="./src/style.css" />
     <link rel="stylesheet" href="./src/explore.css" />
@@ -73,8 +74,16 @@
         <button id="punch" title="挥拳（J）"><i data-icon="fist"></i>挥拳<kbd>J</kbd></button>
       </div>
       <div id="rideStatus" class="glass" hidden>
-        <strong>0</strong> km/h <button id="brake">刹车 <kbd>空格</kbd></button>
+        <strong>0</strong> km/h <button id="brake"><span>刹车</span> <kbd>空格</kbd></button>
       </div>
+      <section id="boatCard" class="glass" hidden aria-label="皮划艇">
+        <div class="boatRow">
+          <i data-icon="kayak"></i><strong id="boatTitle"></strong><b id="waterStat"></b>
+        </div>
+        <p id="waterHint"></p>
+        <button id="challenge"><span>计时挑战</span><kbd>Q</kbd></button>
+      </section>
+      <div id="gateGuide" hidden><i data-icon="arrow"></i><span></span></div>
       <div id="courtHUD" hidden>
         <div id="scoreboard" class="glass">
           <i data-icon="basketball"></i>
@@ -191,6 +200,8 @@
       <dl>
         <dt>行走 / 奔跑</dt>
         <dd>W A S D 或方向键 / 按住 Shift</dd>
+        <dt>加速包</dt>
+        <dd>室外步行时按 X 或点「加速包」，移动可冲刺 8 秒，停步暂停计时。靠近闪电标志可拾取，每 20 秒自动补充 1 包，最多 3 包。</dd>
         <dt>调整视角</dt>
         <dd>拖动画面环视，滚轮拉近或拉远</dd>
         <dt>视角模式</dt>
@@ -201,6 +212,8 @@
         <dd>按 B 选择楼宇，前往门口或直接进楼</dd>
         <dt>室内导航</dt>
         <dd>沿门厅指示牌步行，或按 4 / 5 直达两侧房间</dd>
+        <dt>新增区域</dt>
+        <dd>从南门往南是东海实验室，龙泉南楼设有教育超市。海工楼两侧门通向庭院。地下停车场在行政楼停车场旁，可步行或驾车顺坡道出入。</dd>
         <dt>进出与登塔</dt>
         <dd>走过门洞即可进出。按 E 快捷进出、登塔或下塔</dd>
         <dt>光照 / 拍照</dt>
@@ -210,7 +223,9 @@
         <dt>角色与出生点</dt>
         <dd>C 换脸、换装或选起点 · K 存锚点 · R 返回</dd>
         <dt>与行人互动</dt>
-        <dd>面向行人按 G 打招呼，按 J 挥拳，按 L 飞踢</dd>
+        <dd>面向行人按 G 打招呼，近身按 J 挥拳或按 L 飞踢。被击倒的行人会在地上停留片刻，再起身走回原路线。</dd>
+        <dt>皮划艇</dt>
+        <dd>C 或 M 选「皮划艇码头」，走到想选的艇后方按 E 上艇。W 前划，S 倒划，A / D 转向，空格停艇。按 Q 回起点开启六道浮标计时挑战，再按 Q 恢复自由划行。按 E 返回码头下艇。</dd>
         <dt>篮球练习</dt>
         <dd>前往篮球场，按 E 捡球或放球。近距离轻按空格投篮，远投按住蓄力，在绿色区松开。</dd>
         <dt>主车与车流</dt>

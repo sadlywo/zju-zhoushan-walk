@@ -1,3 +1,7 @@
+import { below, sameLevel, grade } from './garage.js'
+import { inDonghai } from './donghai.js'
+import { createBoost } from './boost.js'
+import './boost.css'
 import * as T from 'three'
 import { dress } from './appearance.js'
 import { loadPortraits } from './faces.js'
@@ -5,6 +9,7 @@ import { encounters, separatePeople } from './encounters.js'
 import { createSpawn } from './spawn.js'
 import { createTraffic } from './traffic.js'
 import { createBikes } from './bikes.js'
+import { createKayaking } from './kayakHud.js'
 import { transport } from './ride.js'
 import { hallViews } from './halls.js'
 import { asset } from './assets.js'
@@ -104,7 +109,9 @@ async function start() {
   const driverEye = new T.Vector3(),
     vertical = new T.Vector3(0, 1, 0)
   const cycles = createBikes(scene, kit, data, surfaceHeight)
-  const rides = transport(traffic, cycles, kit.colliders)
+  const kayaking = createKayaking(scene)
+  const boost = createBoost(scene, surfaceHeight)
+  const rides = transport(traffic, cycles, kit.colliders, kayaking)
   let social,
     spawn,
     lastDrag = 0
@@ -158,8 +165,8 @@ async function start() {
       basketball.drop()
       social?.cancel()
       walkingYaw = yaw
-      fly.set(64, 0, -38)
-      drone = 833
+      fly.set(64, 0, 0)
+      drone = 945
       yaw = 0.11
       pitch = -1.22
     } else if (to !== 2) {
@@ -168,16 +175,10 @@ async function start() {
       if (rides.vehicle) {
         lastDrag = 0
         yaw = rides.vehicle.yaw
-        pitch =
-          to === 1
-            ? rides.vehicle.bike
-              ? -0.23
-              : rides.vehicle.type === 'm4'
-                ? -0.17
-                : -0.13
-            : rides.vehicle.bike
-              ? -0.145
-              : -0.288
+        const { bike, type, kayak } = rides.vehicle
+        if (kayak) pitch = to === 1 ? -0.28 : -0.285
+        else if (bike) pitch = to === 1 ? -0.23 : -0.145
+        else pitch = to === 0 ? -0.288 : type === 'm4' ? -0.17 : -0.13
       }
     }
     mode = to
@@ -195,8 +196,9 @@ async function start() {
       .querySelectorAll('[data-mode]')
       .forEach((el) => el.setAttribute('aria-pressed', Number(el.dataset.mode) === mode))
     const cockpit = mode === 1 && rides.vehicle?.type === 'm4'
-    camera.near = mode === 2 ? 1.4 : cockpit ? 0.042 : 0.19
-    normalFov = cockpit ? 73 : mode === 1 ? 69 : mode === 2 ? 56 : 52
+    const paddling = mode === 1 && rides.vehicle?.kayak
+    camera.near = mode === 2 ? 1.4 : cockpit || paddling ? 0.042 : 0.19
+    normalFov = paddling ? 76 : cockpit ? 73 : mode === 1 ? 69 : mode === 2 ? 56 : 52
     camera.fov = normalFov
     velocity.set(0, 0)
     camera.updateProjectionMatrix()
@@ -214,21 +216,22 @@ async function start() {
   }
   function jump(i) {
     clearTraveller()
-    const [name, x, z, a] = stops[i]
+    const [name, x, z, a, height] = stops[i]
     keys.clear()
     room = near = null
     deck = false
     tight = 0
     setMode(0)
     yaw = bodyAngle = a
-    pos.set(x, surfaceHeight(x, z) + 0.005, z)
+    pos.set(x, surfaceHeight(x, z, height) + 0.005, z)
     speed = 0
     distance = i === 0 ? 6.55 : 6.15
-    pitch = [-0.064, 0.068, -0.32, 0.063, 0.027, -0.267, 0, 0.04, 0.02, -0.048, -0.112, 0.025][i]
+    pitch = [
+      -0.064, 0.068, -0.32, -0.255, 0.027, -0.267, 0, 0.04, 0.02, -0.048, -0.112, 0.025, 0.09, -0.09, -0.126,
+    ][i]
     if (i === 3 && camera.aspect < 0.85) {
-      yaw = bodyAngle = -0.77
-      pitch = 0.14
-      camera.fov = 65
+      pitch = -0.23
+      camera.fov = 67
       camera.updateProjectionMatrix()
     }
     if (i === 0 && camera.aspect < 0.85) {
@@ -296,10 +299,10 @@ async function start() {
     deck = !!p.deck
     setMode(deck ? 1 : 0)
     yaw = bodyAngle = p.yaw
-    pitch = deck ? -0.21 : -0.1
+    pitch = deck ? -0.21 : p.name === stops[3][0] ? -0.29 : -0.1
     tight = 0
     distance = 5.5
-    pos.set(p.x, deck ? tower.base + 24.54 : surfaceHeight(p.x, p.z) + 0.005, p.z)
+    pos.set(p.x, deck ? tower.base + 24.54 : surfaceHeight(p.x, p.z, p.y) + 0.005, p.z)
     if (!deck) moveWithCollisions(pos, 0, 0, kit.colliders)
     notify(p.name)
   }
@@ -323,7 +326,7 @@ async function start() {
     if (rides.vehicle) {
       const heading = rides.vehicle.yaw,
         p = rides.leave()
-      if (p) setPosition({ x: p.x, z: p.z, yaw: heading, name: '已下车' })
+      if (p) setPosition(p.name ? p : { x: p.x, y: p.y, z: p.z, yaw: heading, name: '已下车' })
       return
     }
     if (rides.label && rides.board()) {
@@ -331,14 +334,15 @@ async function start() {
       keys.clear()
       setMode(0)
       yaw = bodyAngle = rides.vehicle.yaw
-      pitch = rides.vehicle.bike ? -0.145 : -0.288
-      distance = rides.vehicle.bike
-        ? 5.5
-        : rides.vehicle.type === 'bus'
-          ? 10.6
-          : rides.vehicle.type === 'm4'
-            ? 6.8
-            : 8.1
+      distance = rides.vehicle.kayak
+        ? 5.12
+        : rides.vehicle.bike
+          ? 5.5
+          : rides.vehicle.type === 'bus'
+            ? 10.6
+            : rides.vehicle.type === 'm4'
+              ? 6.8
+              : 8.1
       pos.copy(rides.vehicle.position)
       lastDrag = 0
       return
@@ -408,6 +412,11 @@ async function start() {
     $('#run').setAttribute('aria-pressed', (run = !run))
   }
   const active = () => !document.querySelector('dialog[open]')
+  $('#challenge').onclick = () => {
+    if (!rides.vehicle?.kayak || !active() || mode === 2) return
+    kayaking.challenge()
+    if (kayaking.race.next === 0) setMode(mode)
+  }
   window.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return
     if (!active()) {
@@ -430,6 +439,12 @@ async function start() {
         break
       case 'KeyC':
         spawn.open()
+        break
+      case 'KeyX':
+        boost.activate()
+        break
+      case 'KeyQ':
+        $('#challenge').click()
         break
       case 'KeyK':
         spawn.pin()
@@ -572,7 +587,9 @@ async function start() {
       dz = co * Math.cos(tilt),
       dy = -Math.sin(tilt)
     let max = Math.min(distance, distance + ((room?.e.hall ? 4.78 : 3.36) - distance) * tight)
+    const lower = below(pos.x, pos.z, pos.y)
     for (const b of kit.colliders) {
+      if (!sameLevel(b, lower)) continue
       const x = pos.x - b.x,
         z = pos.z - b.z
       if (
@@ -602,7 +619,12 @@ async function start() {
     return Math.max(0.1, max)
   }
   function permitted(x, z) {
-    return inside(x, z, data.boundary) || inNorthPlaza(x, z) || (z >= 290 && z < 331 && x > -42 && x < 36)
+    return (
+      inside(x, z, data.boundary) ||
+      inDonghai(x, z) ||
+      inNorthPlaza(x, z) ||
+      (z >= 290 && z < 331 && x > -42 && x < 36)
+    )
   }
   const has = (a, b) => Number(keys.has(a) || keys.has(b))
   function update(dt, time) {
@@ -635,8 +657,14 @@ async function start() {
       c = Math.cos(yaw),
       s = Math.sin(yaw)
     if (selfie && (n > 0.04 || vehicle || punch || kick)) endPortrait()
-    const fast = keys.has('ShiftLeft') || keys.has('ShiftRight') || run
-    const maxSpeed = mode === 2 ? (fast ? 175 : 78) : fast ? 5.25 : 2.05
+    const boosted = boost.update(
+      dt,
+      pos,
+      active() && !vehicle && mode !== 2 && !room && !selfie && !basketball.playing,
+      n > 0.04,
+    )
+    const fast = keys.has('ShiftLeft') || keys.has('ShiftRight') || run || boosted
+    const maxSpeed = mode === 2 ? (fast ? 175 : 78) : !fast ? 2.05 : room ? 5.25 : boosted ? 15.5 : 8.2
     const t = maxSpeed / Math.max(1, n)
     desired.set((u * c + v * s) * t, (u * s - v * c) * t)
     // Short acceleration and braking phases avoid instantaneous changes in stride.
@@ -644,13 +672,14 @@ async function start() {
     velocity.lerp(desired, 1 - Math.exp(-gain * dt))
     if (velocity.lengthSq() < 0.0016) velocity.set(0, 0)
     if (kick || basketball.aiming) velocity.set(0, 0)
+    if (room && !deck) velocity.clampLength(0, 5.25)
     const dx = velocity.x * dt + (kick ? Math.sin(kick.angle) * kick.advance : 0),
       dz = velocity.y * dt - (kick ? Math.cos(kick.angle) * kick.advance : 0)
     if ((dx || dz) && active()) {
       lastMove = time
       if (mode === 2) {
         fly.x = clamp(fly.x + dx, -280, 452)
-        fly.z = clamp(fly.z + dz, -470, 321)
+        fly.z = clamp(fly.z + dz, -500, 503)
       } else {
         const x = pos.x,
           z = pos.z
@@ -686,7 +715,7 @@ async function start() {
     ;({ room, near } = interiors.update(pos, dt, mode === 2))
     if (deck) room = { e: tower, x: pos.x - tower.x, z: pos.z - tower.z }
     rides.refresh(pos, mode, room)
-    pos.y = surfaceHeight(pos.x, pos.z) + 0.005
+    pos.y = surfaceHeight(pos.x, pos.z, pos.y) + 0.005
     if (near && near.kind !== 'tower') {
       const [u, z] = relative(near, pos.x, pos.z)
       if (z < 4.6 && Math.abs(u) < (near.kind === 'link' ? 3.6 : 6.35) && near.kind !== 'gate')
@@ -700,7 +729,11 @@ async function start() {
     const cramped = !vehicle && Boolean(room || near)
     tight = T.MathUtils.damp(tight, cramped ? 1 : 0, 8, dt)
     runBlend = T.MathUtils.damp(runBlend, mode !== 2 ? T.MathUtils.smoothstep(speed, 2.05, 5.25) : 0, 7, dt)
-    const nextFov = normalFov + (mode === 0 ? tight * (67 - normalFov) : 0) + runBlend * 3.2
+    const nextFov =
+      normalFov +
+      (mode === 0 ? tight * (67 - normalFov) : 0) +
+      runBlend * 3.2 +
+      (mode !== 2 ? 4.8 * T.MathUtils.smoothstep(speed, 8.2, 15.5) : 0)
     if (!selfie && Math.abs(nextFov - camera.fov) > 0.015) {
       camera.fov = nextFov
       camera.updateProjectionMatrix()
@@ -709,7 +742,9 @@ async function start() {
       pos.y = Math.abs(pos.x + 4) < 5 && Math.abs(pos.z - 126) < 3.5 ? 0.36 : 0.264
     if (Math.abs(pos.x - 226) < 13 && pos.z > 123.04 && pos.z < 126.3)
       pos.y = 0.11 + 0.06 * Math.round((126 - pos.z) / 0.54)
+    kayaking.update(dt, time, mode)
     if (vehicle) pos.copy(vehicle.position)
+    const basement = below(pos.x, pos.z, pos.y)
     social.resolve()
     basketball.track(pos, !room && !vehicle && mode !== 2)
     if (basketball.playing) {
@@ -725,6 +760,7 @@ async function start() {
     basketball.step(dt, yaw, bodyAngle, speed)
     refreshAction()
     const target = mode === 2 ? fly : pos
+    const slope = vehicle && mode !== 2 ? grade(pos.x, pos.z) * -Math.cos(yaw) : 0
     if (mode === 2) {
       const altitude = Math.max(86, -drone * Math.sin(pitch))
       camera.near = altitude * 0.15
@@ -732,7 +768,13 @@ async function start() {
       camera.position.set(fly.x - s * drone * Math.cos(pitch), altitude, fly.z + c * drone * Math.cos(pitch))
       speed = 0
     } else if (mode === 1) {
-      if (vehicle?.type === 'm4') {
+      if (vehicle?.kayak) {
+        camera.position.set(
+          pos.x + Math.sin(bodyAngle) * 0.11,
+          pos.y + 0.94,
+          pos.z - Math.cos(bodyAngle) * 0.11,
+        )
+      } else if (vehicle?.type === 'm4') {
         driverEye.set(0.37, 1.116, -0.245).applyAxisAngle(vertical, vehicle.body.rot)
         camera.position.copy(pos).add(driverEye)
       } else
@@ -779,17 +821,19 @@ async function start() {
       focus.copy(pos)
       const focusHeight = T.MathUtils.lerp(1.025, 2.12, T.MathUtils.smoothstep(distance, 2.9, 5.65))
       focus.y += vehicle
-        ? vehicle.bike
-          ? 1.51
-          : vehicle.type === 'bus'
-            ? 1.95
-            : vehicle.type === 'm4'
-              ? 1.14
-              : 1.36
+        ? vehicle.kayak
+          ? 0.89
+          : vehicle.bike
+            ? 1.51
+            : vehicle.type === 'bus'
+              ? 1.95
+              : vehicle.type === 'm4'
+                ? 1.14
+                : 1.36
         : room?.e.hall
           ? 2.04
           : T.MathUtils.lerp(focusHeight, 1.59, tight)
-      let len = boomLength(s, c)
+      let len = boomLength(s, c, pitch + slope)
       if (deck) {
         // Stay in the gap between the lantern shaft and the outside railing.
         len = 2.6
@@ -805,7 +849,7 @@ async function start() {
       }
       if (pitch > 0.04) len = Math.min(len, (1.59 - 0.54 * tight) / Math.sin(pitch))
       if (cramped && !room?.e.hall && pitch < -0.02) len = Math.min(len, 1.02 / -Math.sin(pitch))
-      if (vehicle && !vehicle.bike && len < (vehicle.type === 'bus' ? 4.5 : 3.3)) {
+      if (vehicle && !vehicle.bike && !vehicle.kayak && len < (vehicle.type === 'bus' ? 4.5 : 3.85)) {
         len = 0.01
         focus.y = pos.y + Math.max(2.04, vehicle.body.h + 0.35)
       } else if (len < 1.75) {
@@ -818,29 +862,32 @@ async function start() {
       }
       camera.position.set(
         pos.x - s * len * Math.cos(pitch),
-        focus.y - len * Math.sin(pitch),
+        focus.y - len * Math.sin(pitch + slope),
         pos.z + c * len * Math.cos(pitch),
       )
       camera.position.y = Math.max(
-        surfaceHeight(camera.position.x, camera.position.z) + 0.48,
+        surfaceHeight(camera.position.x, camera.position.z, pos.y) + 0.48,
         camera.position.y,
       )
     }
-    camera.rotation.set(pitch, -yaw, 0, 'YXZ')
+    if (mode === 0 && basement && camera.position.z < 244)
+      camera.position.y = Math.min(-1.73, camera.position.y)
+    camera.rotation.set(pitch + slope, -yaw, 0, 'YXZ')
     if (mode === 2) camera.lookAt(fly)
-    if (mode === 0 && camera.position.y > focus.y - Math.sin(pitch) * distance + 0.01) {
+    if (mode === 0 && (basement || camera.position.y > focus.y - Math.sin(pitch + slope) * distance + 0.01)) {
       camera.lookAt(focus)
     }
     walker.update(
       dt,
       speed,
       bodyAngle,
-      (vehicle && !vehicle.bike) ||
+      (vehicle && !vehicle.bike && !vehicle.kayak) ||
         mode === 1 ||
         (!selfie && mode === 0 && Math.hypot(camera.position.x - pos.x, camera.position.z - pos.z) < 0.94),
       social.action,
       vehicle?.bike && (mode !== 1 || Math.cos(bodyAngle - yaw) > 0.78) ? vehicle : null,
       basketball.pose,
+      vehicle?.kayak ? vehicle : null,
     )
     if (selfie) {
       head.getWorldPosition(focus)
@@ -863,9 +910,19 @@ async function start() {
     cycles.update(dt, pos, camera, pedestrians.people)
     social.draw(camera, yaw, mode !== 2 && !vehicle && !basketball.playing, rides.nearby)
     basketball.draw(camera)
+    kayaking.draw(camera, yaw)
     scene.fog.density = (evening ? 0.00185 : 0.00146) * (mode === 2 ? clamp(300 / drone, 0.36, 1) : 1)
     waterUpdate(time, camera)
-    map(target.x, target.z, yaw, false, mode === 2 ? null : room, deck)
+    map(
+      target.x,
+      target.z,
+      yaw,
+      false,
+      mode === 2 ? null : room,
+      deck,
+      kayaking.route,
+      mode !== 2 && basement,
+    )
     $('.tip').classList.toggle(
       'fade',
       (time - lastMove < 3.3 && lastMove > 0) ||
@@ -886,7 +943,9 @@ async function start() {
     jump,
     restore: setPosition,
     capture: () =>
-      mode === 2 || rides.vehicle ? null : { x: pos.x, z: pos.z, yaw, deck, name: $('#place').textContent },
+      mode === 2 || rides.vehicle
+        ? null
+        : { x: pos.x, y: pos.y, z: pos.z, yaw, deck, name: $('#place').textContent },
     valid: (p) =>
       p &&
       [p.x, p.z, p.yaw].every(Number.isFinite) &&
@@ -935,7 +994,11 @@ async function start() {
     }
     if (++tick === 2) {
       loading.classList.add('done')
-      spawn.open()
+      if (new URLSearchParams(location.search).get('start') === 'kayak') {
+        spawn.startAt(3)
+        rides.refresh(pos, 0, false)
+        interact()
+      } else spawn.open()
     }
     requestAnimationFrame(frame)
   }

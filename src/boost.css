@@ -1,0 +1,63 @@
+#boost {
+  position: absolute;
+  top: calc(var(--edge) + 124px);
+  right: var(--edge);
+  border-radius: 28px;
+  padding: 11px 16px;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  touch-action: manipulation;
+}
+#boost svg {
+  width: 16px;
+  height: 19px;
+  color: #ffcd57;
+}
+#boost kbd {
+  font-size: 10px;
+  min-width: 17px;
+  height: 19px;
+}
+#boost:enabled:hover,
+#boost.charged {
+  color: #252d37;
+  background: #ffdb78;
+  box-shadow: 0 0 18px #ffb64066;
+}
+#boost:enabled:hover svg,
+#boost.charged svg {
+  color: #ab5306;
+}
+#boost:disabled {
+  cursor: default;
+}
+#boost:disabled kbd {
+  display: none;
+}
+@media (max-width: 1030px), (pointer: coarse) {
+  #boost {
+    top: auto;
+    bottom: calc(136px + env(safe-area-inset-bottom));
+    right: 102px;
+    font-size: 12px;
+    padding: 12px;
+    gap: 4px;
+  }
+  #boost kbd {
+    display: none;
+  }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  #boost {
+    bottom: calc(33px + env(safe-area-inset-bottom));
+    right: 104px;
+  }
+}
+@media (max-width: 350px) and (orientation: portrait) {
+  #boost {
+    bottom: calc(241px + env(safe-area-inset-bottom));
+    right: auto;
+    left: 24px;
+  }
+}

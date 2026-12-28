@@ -3,13 +3,19 @@ import campus from './osm.json' with { type: 'json' }
 import { clearPath } from './encounters.js'
 import { inside } from './grounds.js'
 import { inNorthPlaza } from './northGate.js'
+import { inDonghai } from './donghai.js'
 import { moveWithCollisions } from './walker.js'
 
 const { smoothstep, clamp } = MathUtils
 const floorAt = (p, terrain, x, z) => p.floor ?? terrain(x, z) + 0.004
 function onLand(x, z) {
   if (inside(x, z, campus.water[0].points)) return false
-  return inside(x, z, campus.boundary) || inNorthPlaza(x, z) || (z >= 290 && z < 331 && x > -42 && x < 36)
+  return (
+    inside(x, z, campus.boundary) ||
+    inNorthPlaza(x, z) ||
+    inDonghai(x, z) ||
+    (z >= 290 && z < 331 && x > -42 && x < 36)
+  )
 }
 
 export function shortRecoil(p, origin, yaw, colliders, terrain) {
@@ -43,15 +49,16 @@ function clearance(p, direction, range, walls, terrain) {
 
 // The drive controller calls this on actual substep contact. A sideways
 // component puts the landing outside the car's path even for a central hit.
-export function launch(p, source, car, colliders, terrain) {
-  if (p.airborne) return false
+export function launch(p, source, car, colliders, terrain, hit = 'kick') {
+  if (p.airborne || p.action?.kind === 'fall') return false
   const origin = p.position.clone()
   const speed = car ? Math.abs(car.speed) : 0
   if (car && (!car.body.driven || car.bike || speed < 3.2 || p.floor !== undefined)) return false
   const from = car ? { x: source.x, y: car.position.y, z: source.z } : source
   if (Math.abs(from.y - origin.y) > 0.85 || !clearPath(from, origin, colliders, car?.body)) return false
   const power = clamp((speed - 3.2) / 7.6, 0, 1)
-  const reach = car ? 2.9 + power * 6.6 : 1.85
+  const punch = !car && hit === 'hit'
+  const reach = car ? 2.9 + power * 6.6 : punch ? 0.97 : 1.85
   const walls = colliders.filter(
     (b) => b !== car?.body && Math.abs(b.x - origin.x) + Math.abs(b.z - origin.z) < b.w + b.d + 22,
   )
@@ -77,8 +84,10 @@ export function launch(p, source, car, colliders, terrain) {
     offset.multiplyScalar(clearance(p, offset, reach, walls, terrain))
   }
   if (offset.lengthSq() < 0.28 ** 2) return false
-  const apex = car ? 0.89 + power * 1.91 : 0.54
-  const flight = Math.sqrt((8 * apex) / 9.81)
+  // A punch tips the person back about their heels, with no upward launch.
+  const apex = car ? 0.89 + power * 1.91 : punch ? 0 : 0.54
+  const flight = punch ? 0.58 : Math.sqrt((8 * apex) / 9.81)
+  const riseAt = flight + 2.28 + 0.08 * (p.index % 3)
   const yaw = Math.atan2(-offset.x, -offset.z)
   // Preserve a route interrupted by another reaction without accumulating
   // permanent drift on the running lanes or in a doorway.
@@ -94,7 +103,10 @@ export function launch(p, source, car, colliders, terrain) {
     apex,
     flight,
     roll: speed >= 5.2,
-    duration: flight + (car ? 1.14 : 0.89),
+    riseAt,
+    duration: riseAt + 1.24,
+    slope: 0,
+    footprint: { x: 0, z: 0, w: 0.62, d: 1.77, rot: yaw },
     elapsed: 0,
     lift: 0,
     landing: 1,
@@ -111,7 +123,7 @@ export function advanceFlight(p, dt, surfaceHeight, vehicles) {
   // A vehicle can move into the landing area after launch. Shorten the
   // trajectory along the already checked segment rather than displacing the
   // pedestrian through a nearby wall or into the water.
-  if (u > 0.5 && vehicles.length) {
+  if (u > 0.5 && p.airborne && vehicles.length) {
     const step = 0.15 / a.offset.length()
     for (let t = a.landing; t >= 0; t -= step) {
       pos.copy(a.origin).addScaledVector(a.offset, t)
@@ -124,8 +136,22 @@ export function advanceFlight(p, dt, surfaceHeight, vehicles) {
       }
     }
   }
-  pos.copy(a.origin).addScaledVector(a.offset, Math.min(u, a.landing))
+  const progress = a.apex ? u : smoothstep(u, 0, 1)
+  pos.copy(a.origin).addScaledVector(a.offset, Math.min(progress, a.landing))
   pos.y = floorAt(p, surfaceHeight, pos.x, pos.z) + a.lift
+  // Once down, keep the body fixed on the surface. It still blocks movement
+  // and cannot receive another attack until the whole get-up has finished.
+  if (u === 1 && p.airborne) {
+    p.airborne = false
+    const dx = Math.sin(a.yaw) * 0.61,
+      dz = Math.cos(a.yaw) * 0.61
+    const head = floorAt(p, surfaceHeight, pos.x - dx, pos.z - dz)
+    const feet = floorAt(p, surfaceHeight, pos.x + dx, pos.z + dz)
+    a.slope = clamp(Math.atan2(head - feet, 1.22), -0.32, 0.32)
+    a.footprint.x = pos.x
+    a.footprint.z = pos.z
+  }
+  if (!p.airborne) a.footprint.d = 1.77 - 1.15 * smoothstep(a.elapsed, a.riseAt, a.duration)
   if (a.elapsed >= a.duration) {
     p.airborne = false
     p.action = null
@@ -138,6 +164,7 @@ export function createFallPose(root) {
   const skin = root.getObjectByName('casual-walker')
   const shadow = root.children.find((o) => o.isMesh && o.geometry.type === 'PlaneGeometry')
   const hips = root.getObjectByName('hips')
+  const bag = root.getObjectByName('Daypack')
   const names = ['hips', 'spine', 'chest', 'head']
   for (const side of ['_L', '_R']) {
     for (const limb of ['thigh', 'calf', 'upperarm', 'forearm']) names.push(limb + side)
@@ -148,54 +175,73 @@ export function createFallPose(root) {
     point = new Vector3()
   let applied = false,
     originalY = 0
+  const packDepth = bag?.scale.z
+  const shadowSize = shadow?.scale.clone()
   function reset() {
     if (!applied) return
     for (const [bone, saved] of joints) bone.quaternion.copy(saved)
     hips.position.y = originalY
-    if (shadow) shadow.position.y = 0.012
+    if (bag) bag.scale.z = packDepth
+    if (shadow) {
+      shadow.position.y = 0.012
+      shadow.scale.copy(shadowSize)
+    }
     applied = false
   }
   function apply(p) {
     const a = p.action
-    if (!p.airborne || !hips || !skin) return
+    if (a?.kind !== 'fall' || !hips || !skin) return
     applied = true
     originalY = hips.position.y
     for (const [bone, saved] of joints) saved.copy(bone.quaternion)
     const f = Math.min(1, a.elapsed / a.flight)
-    const rise = clamp((a.elapsed - a.flight) / (a.duration - a.flight), 0, 1)
+    const rise = clamp((a.elapsed - a.riseAt) / (a.duration - a.riseAt), 0, 1)
     const turn = smoothstep(f, 0, 1)
-    const sit = smoothstep(rise, 0.15, 0.7)
-    const stand = smoothstep(rise, 0.53, 1)
+    const sit = smoothstep(rise, 0, 0.56)
+    const stand = smoothstep(rise, 0.47, 1)
     const side = p.index % 2 ? 1 : -1
-    const airborne = Math.sin(Math.PI * f)
+    const airborne = Math.sin(Math.PI * f) * (a.apex ? 1 : 0.35)
     const brace = smoothstep(f, 0, 0.36) * (1 - stand)
-    const tuck = brace * (0.41 + 0.56 * airborne + 0.61 * sit)
-    const tilt = -Math.PI * (0.5 * (turn - sit) + (a.roll ? 2 * turn : 0))
+    const tuck = brace * (0.08 + 0.7 * airborne + 0.94 * sit)
+    const grade = a.slope * (turn - sit)
+    const tilt = -Math.PI * (0.5 * (turn - sit) + (a.roll ? 2 * turn : 0)) + grade
     hips.quaternion.premultiply(
-      rotation.setFromEuler(angles.set(tilt, 0, side * (0.34 * airborne + 0.2 * brace), 'ZXY')),
+      rotation.setFromEuler(angles.set(tilt, 0, side * (0.28 * airborne + 0.055 * brace), 'ZXY')),
     )
     joints[1][0].rotateX(0.48 * tuck)
     joints[2][0].rotateX(0.36 * tuck)
-    joints[3][0].rotateX(0.26 * brace)
+    joints[3][0].rotateX(0.11 * brace + 0.19 * tuck)
     for (const s of [-1, 1]) {
       const n = s < 0 ? 4 : 8
-      joints[n][0].rotateX(tuck * (1.13 + s * side * 0.22))
-      joints[n + 1][0].rotateX(-1.68 * tuck)
-      joints[n + 2][0].rotateZ(-s * (0.44 * brace + 0.62 * airborne))
-      joints[n + 2][0].rotateX(-0.34 * brace + 0.59 * airborne)
-      joints[n + 3][0].rotateX(-0.28 * brace + 1.06 * airborne)
+      const bend = (0.12 + 0.125 * s * side) * brace * (1 - sit)
+      joints[n][0].rotateX(tuck * (1.13 + s * side * 0.22) + bend)
+      joints[n + 1][0].rotateX(-1.68 * tuck - 1.9 * bend - 0.07 * brace * (1 - sit))
+      joints[n + 2][0].rotateZ(-s * (0.43 * brace + 0.62 * airborne))
+      joints[n + 2][0].rotateX(0.05 * brace + 0.43 * airborne - 0.45 * sit * brace)
+      joints[n + 3][0].rotateX(0.08 * brace + 0.91 * airborne - 0.32 * sit * brace)
     }
-    if (shadow) shadow.position.y = 0.012 - a.lift / p.height
-    if (f < 0.74) return
+    const down = smoothstep(f, 0.63, 1) * (1 - sit)
+    if (bag) bag.scale.z = packDepth * (1 - 0.51 * down)
+    if (shadow) {
+      shadow.position.y = 0.012 - a.lift / p.height
+      shadow.scale.set(1 + 0.19 * down, 1, 1 + 1.19 * down)
+    }
+    if (a.apex && f < 0.46) return
     // Plant the lowest part of the skinned body as it rolls onto the ground.
     // Sampling a subset of vertices keeps this cheap for simultaneous falls.
     root.updateMatrixWorld(true)
     let low = Infinity
-    for (let i = 0; i < skin.geometry.attributes.position.count; i += 43)
-      low = Math.min(low, skin.getVertexPosition(i, point).y)
+    const slope = Math.tan(grade)
+    for (let i = 0; i < skin.geometry.attributes.position.count; i += 43) {
+      skin.getVertexPosition(i, point)
+      low = Math.min(low, point.y + slope * point.z)
+    }
     for (const sole of Object.values(skin.userData.soles ?? {}))
-      for (const i of sole) low = Math.min(low, skin.getVertexPosition(i, point).y)
-    hips.position.y += (0.02 * brace - low) * smoothstep(f, 0.74, 1)
+      for (const i of sole) {
+        skin.getVertexPosition(i, point)
+        low = Math.min(low, point.y + slope * point.z)
+      }
+    hips.position.y += (0.015 * brace - low) * (a.apex ? smoothstep(f, 0.46, 1) : smoothstep(f, 0, 0.2))
   }
   return { reset, apply }
 }

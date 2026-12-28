@@ -143,8 +143,8 @@ export function createBikes(scene, kit, data, surfaceHeight) {
   const bikes = []
   const mat = new T.MeshPhongMaterial({ vertexColors: true, shininess: 45 })
   const wheelPrototype = wheel(mat)
-  function height(x, z) {
-    let h = surfaceHeight(x, z)
+  function height(x, z, altitude) {
+    let h = surfaceHeight(x, z, altitude)
     for (const [cx, cz] of cycleShelters)
       if (Math.abs(x - cx) < 4.22 && Math.abs(z - cz) < 1.66) h = Math.max(h, 0.073)
     return h

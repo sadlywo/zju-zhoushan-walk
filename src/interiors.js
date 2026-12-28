@@ -219,19 +219,32 @@ export function createInteriors(scene, kit, entries) {
     }
     if (room) entry = room.e
     const enabled = entry && !flying && nearest < 28
-    const spots = entry?.hall
-      ? [
-          [0, -3.8],
-          [-9, -6],
-          [9, -6],
-        ]
-      : entry?.half > 10
+    const spots =
+      entry?.kind === 'market'
         ? [
-            [0, -2.68],
-            [-6.4, -9.67],
-            [6.4, -9.67],
+            [0, -3.4],
+            [-4.1, -9.4],
+            [4.1, -9.4],
           ]
-        : [[0, -Math.min(4, (entry?.d || 0) / 2)]]
+        : entry?.kind === 'engineeringSide'
+          ? [
+              [0, -3.2],
+              [0, -9.5],
+              [0, -15.8],
+            ]
+          : entry?.hall
+            ? [
+                [0, -3.8],
+                [-9, -6],
+                [9, -6],
+              ]
+            : entry?.half > 10
+              ? [
+                  [0, -2.68],
+                  [-6.4, -9.67],
+                  [6.4, -9.67],
+                ]
+              : [[0, -Math.min(4, (entry?.d || 0) / 2)]]
     for (let i = 0; i < 3; i++) {
       const l = lamps[i]
       l.intensity = 0

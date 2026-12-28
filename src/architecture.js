@@ -1,3 +1,4 @@
+import { buildDonghai } from './donghai.js'
 import * as T from 'three'
 import { local, PI, random } from './kit.js'
 import { northGate } from './northGate.js'
@@ -28,7 +29,10 @@ export function architecture(kit, data, ground) {
     const color = lib ? 0xe9b0a6 : 0xfff7f2
     // The first storey has physical door openings. Each wing remains solid
     // beyond the visitor rooms, with a clear route into the courtyard where present.
-    const link = mode === 'link'
+    const link = mode === 'link' || mode === 'engineeringSide'
+    // Carve a ground-floor shop into the eastern wing of Longquan South.
+    // Its own glazed front and sliding doors replace the first-storey windows.
+    const market = name === '龙泉南楼' && { offset: 20.48, half: 8.91, depth: 15.1 }
     const hall = { 圆池馆: 'round', 近海馆: 'coastal', 水声馆: 'acoustic' }[name]
     if (hall) {
       // The three test halls occupy the entire footprint up to the roof trusses.
@@ -51,7 +55,7 @@ export function architecture(kit, data, ground) {
       skin(0, d / 2 - 0.25, 21.2, 0.5, 3.9)
     } else if (name) {
       const kind = link
-        ? 'link'
+        ? mode
         : dorm
           ? { 龙泉北楼: 'dorm2', 遵义南楼: 'dorm3', 遵义北楼: 'dorm4' }[name] || 'dorm'
           : lib
@@ -87,7 +91,14 @@ export function architecture(kit, data, ground) {
         if (!lib) part(u, 0.23, v, W + 0.045, 0.46, D + 0.13, 0x958e84)
       }
       fill(-w / 2, -half, 0, d)
-      fill(half, w / 2, 0, d)
+      if (market) {
+        const { offset, half: radius, depth } = market
+        fill(half, offset - radius, 0, d)
+        fill(offset + radius, w / 2, 0, d)
+        fill(offset - radius, offset + radius, depth, d)
+        const [cx, cz] = local(x, z, rot, offset, (d - depth) / 2)
+        register('教育超市', cx, cz, rot, depth, 'market', false, radius)
+      } else fill(half, w / 2, 0, d)
       if (!link) {
         if (passage) {
           fill(-half, -2.22, 15.25, d)
@@ -134,6 +145,7 @@ export function architecture(kit, data, ground) {
           front(u - ww / 2 - 0.31, (h + 3.4) / 2, 0.19, 0.38, h - 5.2, 0.4, brick)
         }
         for (let j = 0; j < floors; j++) {
+          if (market && !side && !j && Math.abs(u - market.offset) < market.half + ww / 2) continue
           if (
             j === 0 &&
             name &&
@@ -287,7 +299,24 @@ export function architecture(kit, data, ground) {
         const width = b.id % 100000 === 96210 ? 16 : 19
         block(x, z + d / 2 - width / 2, w, width, 4, 0, true, name)
         block(x, z - d / 2 + width / 2, w, width, 4, 0, true)
-        for (let s of [-1, 1]) block(x + s * (w / 2 - width / 2), z, width, d - 2 * width - 0.1, 4, 0, true)
+        for (let s of [-1, 1]) {
+          const cx = x + s * (w / 2 - width / 2)
+          if (name === '海工楼') {
+            // Orient the wing across the existing paved courtyard axis, and
+            // let its walkable corridor occupy the entire depth of this wing.
+            block(
+              cx,
+              z,
+              d - 2 * width - 0.1,
+              width,
+              4,
+              (s * PI) / 2,
+              true,
+              s > 0 ? '海工楼东侧门' : '海工楼西侧门',
+              'engineeringSide',
+            )
+          } else block(cx, z, width, d - 2 * width - 0.1, 4, 0, true)
+        }
         if (b.id % 100000 === 96210) {
           box(x, 10.3, z + d / 2 + 1, 23, 9.2, 2.6, stone)
           for (let i = -2; i < 3; i++) box(x, 10 + i * 1.7, z + d / 2 + 2.36, 23, 0.052, 0.12, 0x999690)
@@ -456,5 +485,6 @@ export function architecture(kit, data, ground) {
     const rail = new T.TorusGeometry(radius, thickness, 8, 72).rotateX(PI / 2).translate(tx, y + height, tz)
     kit.mesh(rail, iron)
   }
+  buildDonghai(kit, entries, ground)
   return entries
 }

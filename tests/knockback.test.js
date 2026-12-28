@@ -9,6 +9,7 @@ import { m4Dimensions } from '../src/m4.js'
 import { makeSurfaceIndex } from '../src/grounds.js'
 import { createPedestrians } from '../src/pedestrians.js'
 import { createFallPose } from '../src/knockback.js'
+import { targetFor, separatePeople } from '../src/encounters.js'
 
 const dt = 1 / 30
 function scene(surface = makeSurfaceIndex().height, walls = []) {
@@ -127,6 +128,61 @@ test('车速影响飞行距离和高度，落地后起身走回原位，不会�
   assert(flights[1].offset.length() > flights[0].offset.length())
 })
 
+test('单拳和飞踢均能击倒，躺地时阻挡通行且不可再次攻击，起身回到原位', () => {
+  for (const kind of ['hit', 'kick']) {
+    const { p, react, tick, walls } = scene()
+    const start = p.position.clone()
+    const source = start.clone().add(new Vector3(0, 0, 0.91))
+    assert.equal(react(p, kind, source), true)
+    const fall = p.action
+    assert.equal(fall.kind, 'fall')
+    assert(fall.riseAt - fall.flight >= 2 && fall.riseAt - fall.flight <= 3)
+    for (let i = 0; p.airborne && i < 40; i++) tick()
+    assert(!p.airborne)
+    const landed = p.position.clone()
+    assert(landed.distanceTo(start) > 0.9)
+    assert.equal(targetFor(source, 0, [p], walls), null)
+    assert(!react(p, 'hit', source))
+    assert(!react(p, 'kick', source))
+    assert(!react(p, 'wave', source))
+    assert.equal(p.action, fall)
+    const walker = landed.clone().add(new Vector3(0.45, 0, -0.64))
+    separatePeople(walker, [p], walls)
+    assert(walker.x > landed.x + 0.6)
+    for (let i = 0; i < 60; i++) tick()
+    assert.equal(p.action, fall)
+    assert(p.position.equals(landed))
+    for (let i = 0; i < 110; i++) tick()
+    assert.equal(p.action, null)
+    assert(p.position.distanceTo(start) < 1e-6)
+    assert.equal(targetFor(source, 0, [p], walls), p)
+  }
+})
+
+test('坡面及东海实验室区域按实际地面倒地，邻近路人等待通道恢复', () => {
+  const { p, people, react, tick } = scene((x, z) => 0.16 * (z - 389))
+  p.position.set(22, 0.004, 389)
+  const source = p.position.clone().add(new Vector3(0, 0.16, 1))
+  assert(react(p, 'hit', source))
+  for (let i = 0; i < 25; i++) tick()
+  assert(!p.airborne)
+  assert.equal(p.action.kind, 'fall')
+  assert(Math.abs(p.action.slope + Math.atan(0.16)) < 1e-5)
+  const walker = people.find((o) => o.speed > 0)
+  const pos = walker.position
+  pos.copy(p.position)
+  pos.x -= 1.1
+  const start = pos.clone()
+  walker.direction = 1
+  walker.progress = 0
+  walker.segments = [{ x: pos.x, z: pos.z, dx: 1, dz: 0, start: 0, end: 4 }]
+  walker.length = 4
+  for (let i = 0; i < 48; i++) tick()
+  assert(walker.motion === 0 && pos.x < p.position.x - 0.84)
+  for (let i = 0; i < 130; i++) tick()
+  assert(pos.x > start.x + 1.3)
+})
+
 test('飞踢不能隔墙、跨楼层或穿过障碍，落地使用房间实际高度', () => {
   const { p, react, tick, walls } = scene(() => -3.248)
   p.floor = p.position.y = 0.63
@@ -140,7 +196,7 @@ test('飞踢不能隔墙、跨楼层或穿过障碍，落地使用房间实际�
   assert.equal(react(p, 'kick', kicker), true)
   assert(p.airborne)
   let peak = 0
-  for (let i = 0; i < 130; i++) {
+  for (let i = 0; i < 180; i++) {
     tick()
     peak = Math.max(peak, p.position.y - start.y)
     assert(p.position.y >= start.y)
@@ -181,7 +237,7 @@ test('跑者被踢后返回原分道恢复跑步，下沉场地脚下高度不�
   const start = runner.position.clone()
   const progress = runner.progress
   assert(react(runner, 'kick', start.clone().add(new Vector3(1, 0, 0))))
-  for (let i = 0; i < 130; i++) tick()
+  for (let i = 0; i < 190; i++) tick()
   assert(!runner.airborne && !runner.rejoin.length)
   assert(runner.progress > progress)
   const expected = new Vector3()
@@ -208,14 +264,19 @@ test('实际角色骨架空翻、落地、起身后骨骼完全复原，复用�
   control.enter(car)
   step()
   const a = p.action
-  for (const t of [0.48 * a.flight, a.flight, a.duration - 0.015]) {
+  for (const t of [0.48 * a.flight, a.flight, a.flight + 2, a.duration - 0.015]) {
     a.elapsed = t
     fall.apply(p)
     model.updateMatrixWorld(true)
     const head = model.getObjectByName('head').getWorldPosition(new Vector3())
     if (t < a.flight) assert(head.y < hips.position.y)
-    if (t === a.flight) assert(hips.position.y < 0.6)
-    if (t > a.flight) assert(hips.position.y > 0.8)
+    if (t >= a.flight && t < a.riseAt) {
+      assert(hips.position.y < 0.32)
+      assert(head.y < 0.33)
+      const ankle = model.getObjectByName('foot_R').getWorldPosition(new Vector3())
+      assert(Math.abs(ankle.z - head.z) > 1.25)
+    }
+    if (t > a.riseAt) assert(hips.position.y > 0.8)
     fall.reset()
     assert(hips.position.equals(original))
     bones.forEach((b, i) => assert(b.quaternion.equals(initial[i])))

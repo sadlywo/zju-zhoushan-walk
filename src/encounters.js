@@ -1,10 +1,13 @@
+import { below, sameLevel } from './garage.js'
 import { Vector3 } from 'three'
 import { contactAt, durations, kickContact, kickLift, kickTravel } from './gestures.js'
 import { moveWithCollisions } from './walker.js'
 
 // Test the line from the player's chest to the target, including rotated walls.
 export function clearPath(a, b, obstacles, except = null) {
+  const lower = below(a.x, a.z, a.y)
   for (const wall of obstacles) {
+    if (!sameLevel(wall, lower)) continue
     if (
       wall === except ||
       wall.h < a.y + 1 ||
@@ -44,7 +47,7 @@ export function targetFor(pos, yaw, people, walls, range = 5.8) {
   let result = null,
     best = -Infinity
   for (const p of people) {
-    if (p.airborne) continue
+    if (p.airborne || p.action?.kind === 'fall') continue
     const dx = p.position.x - pos.x,
       dz = p.position.z - pos.z,
       d = Math.hypot(dx, dz)
@@ -60,8 +63,14 @@ export function targetFor(pos, yaw, people, walls, range = 5.8) {
   return result
 }
 export function separatePeople(pos, people, walls) {
-  for (const { position: p, airborne } of people) {
+  for (const { position: p, airborne, action } of people) {
     if (airborne || Math.abs(p.y - pos.y) > 0.9) continue
+    if (action?.kind === 'fall') {
+      if (p.distanceToSquared(pos) > 2.56) continue
+      moveWithCollisions(pos, 0, 0, [action.footprint], 0.34)
+      moveWithCollisions(pos, 0, 0, walls)
+      continue
+    }
     const dx = pos.x - p.x,
       dz = pos.z - p.z,
       d = Math.hypot(dx, dz)
@@ -143,6 +152,7 @@ export function encounters(peds, pos, walls, notify) {
     if (
       p &&
       !p.airborne &&
+      p.action?.kind !== 'fall' &&
       Math.abs(p.position.y - pos.y) <= 0.82 &&
       pos.distanceTo(p.position) < (greeting ? 6.24 : kick ? 1.28 : 1.13) &&
       clearPath(pos, p.position, walls)
@@ -167,17 +177,25 @@ export function encounters(peds, pos, walls, notify) {
       if (banner.textContent !== content) banner.textContent = content
       banner.classList.toggle('reply', clock > 0)
       banner.classList.toggle('impact', clock > 0 && (phrase === '哎呀！' || phrase === '哇！'))
-      pin(banner, p.position, 2.03, camera)
+      const fall = p.action?.kind === 'fall' ? p.action : null
+      pin(banner, p.position, fall ? 2.03 - 1.35 * Math.min(fall.elapsed / fall.flight, 1) : 2.03, camera)
     }
     if (vehicle) {
-      carPin.textContent = vehicle.bike
-        ? '单车'
-        : vehicle.type === 'm4'
-          ? '郭少的 M4'
-          : vehicle.body.autonomous
-            ? '可接管'
-            : '可驾驶'
-      pin(carPin, vehicle.position, vehicle.bike ? 1.42 : Math.max(2.04, vehicle.body.h + 0.38), camera)
+      carPin.textContent = vehicle.kayak
+        ? vehicle.name
+        : vehicle.bike
+          ? '单车'
+          : vehicle.type === 'm4'
+            ? '郭少的 M4'
+            : vehicle.body.autonomous
+              ? '可接管'
+              : '可驾驶'
+      pin(
+        carPin,
+        vehicle.position,
+        vehicle.kayak ? 0.77 : vehicle.bike ? 1.42 : Math.max(2.04, vehicle.body.h + 0.38),
+        camera,
+      )
     }
   }
   return {

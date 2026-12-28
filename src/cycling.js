@@ -1,16 +1,15 @@
 import { Euler, Matrix4, Quaternion, Vector3 } from 'three'
 
-// All targets are expressed in the bicycle frame (+Z forward), in metres.
-// Recompute the four contact points after the walk mixer, keeping the
-// original bone lengths and restoring the exact pose on dismount.
-export function createCyclist(root) {
+// Bike and kayak targets are expressed in the rider's frame (+Z forward).
+// Both overlays run after the walk mixer and restore the original pose.
+export function createRiderRig(root) {
   const bones = new Map()
   root.traverse((o) => {
     if (o.isBone) bones.set(o.name, o)
   })
   const hips = bones.get('hips')
   const bag = root.getObjectByName('Daypack')
-  let previousBagHeight
+  let previousBagHeight, bagVisible
   let scale = 1
   for (let p = hips.parent; p && p !== root; p = p.parent) scale *= p.scale.y
   const saved = new Map(),
@@ -25,16 +24,27 @@ export function createCyclist(root) {
   const from = new Vector3(),
     axis = new Vector3(),
     bend = new Vector3()
-  const target = new Vector3(),
-    hint = new Vector3(),
-    side = new Vector3()
   let active = false
   function reset() {
     if (!active) return
     for (const [bone, q] of saved) bone.quaternion.copy(q)
     hips.position.copy(base)
-    if (bag) bag.position.y = previousBagHeight
+    if (bag) {
+      bag.position.y = previousBagHeight
+      bag.visible = bagVisible
+    }
     active = false
+  }
+  function start(x, y, z) {
+    if (active) reset()
+    active = true
+    for (const [bone, q] of saved) q.copy(bone.quaternion)
+    base.copy(hips.position)
+    hips.position.set(x, y, z).divideScalar(scale)
+    if (bag) {
+      previousBagHeight = bag.position.y
+      bagVisible = bag.visible
+    }
   }
   function save(bone) {
     if (!saved.has(bone)) saved.set(bone, bone.quaternion.clone())
@@ -73,6 +83,26 @@ export function createCyclist(root) {
     aim(lower, axis.multiplyScalar(d).sub(bend), xHint)
   }
 
+  function grasp(s, suffix) {
+    for (const finger of ['index', 'middle', 'ring', 'pinky', 'thumb']) {
+      for (let j = 1; j <= 3; j++) {
+        const bone = bones.get(finger + '_0' + j + suffix)
+        save(bone)
+        if (finger === 'thumb') {
+          bone.rotateX(-0.22)
+          if (j === 1) bone.rotateZ(s * 0.6)
+        } else bone.rotateX(j === 1 ? -0.97 : j === 2 ? -1.02 : -0.53)
+      }
+    }
+  }
+  return { bones, bag, start, reset, torso, reach, aim, grasp }
+}
+
+export function createCyclist(root) {
+  const { bones, bag, start, reset, torso, reach, aim, grasp } = createRiderRig(root)
+  const target = new Vector3(),
+    hint = new Vector3(),
+    side = new Vector3()
   function foot(s, suffix, phase) {
     const c = Math.cos(phase) * s,
       t = Math.sin(phase) * s
@@ -111,29 +141,13 @@ export function createCyclist(root) {
       side.set(-1, 0, 0),
     )
     aim(hand, hint.set(t, -0.12, c), side.set(0, -s, 0))
-    for (const finger of ['index', 'middle', 'ring', 'pinky', 'thumb']) {
-      for (let j = 1; j <= 3; j++) {
-        const bone = bones.get(finger + '_0' + j + suffix)
-        save(bone)
-        if (finger === 'thumb') {
-          bone.rotateX(-0.22)
-          if (j === 1) bone.rotateZ(s * 0.6)
-        } else bone.rotateX(j === 1 ? -0.97 : j === 2 ? -1.02 : -0.53)
-      }
-    }
+    grasp(s, suffix)
   }
 
   function apply(phase, steer) {
-    if (active) reset()
-    active = true
-    for (const [bone, q] of saved) q.copy(bone.quaternion)
-    base.copy(hips.position)
-    if (bag) {
-      previousBagHeight = bag.position.y
-      bag.position.y -= 0.012
-    }
     const sway = Math.sin(phase) * 0.023
-    hips.position.set(sway * 0.22, 1.058 - 0.003 * Math.cos(2 * phase), -0.242).divideScalar(scale)
+    start(sway * 0.22, 1.058 - 0.003 * Math.cos(2 * phase), -0.242)
+    if (bag) bag.position.y -= 0.012
     torso('hips', 0.2, sway, 0.5 * sway)
     const lean = 0.38 * Math.abs(steer)
     torso('spine', 0.48 + lean, 0.11 * steer, 0.5 * sway)
