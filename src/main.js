@@ -24,6 +24,9 @@ import osm from './osm.json' with { type: 'json' }
 import { buildSpiritStone } from './spiritStone.js'
 import { makeKit } from './kit.js'
 import { architecture } from './architecture.js'
+import { loadLighthouse, createLighthouse } from './lighthouse.js'
+import { createNight } from './night.js'
+import { trailStart } from './towerTrail.js'
 import { addCampusDetails } from './campusDetails.js'
 import { createInteriors } from './interiors.js'
 import { pointAt, programs, relative, roomName } from './rooms.js'
@@ -32,10 +35,24 @@ import { inNorthPlaza } from './northGate.js'
 import { createBasketball } from './basketball.js'
 import { createSports } from './sports.js'
 import { createWalker, moveWithCollisions } from './walker.js'
-import { starts, stops, STONE } from './locations.js'
+import { starts, stops as homeStops, STONE } from './locations.js'
 import { setupMap, $, icon, notify } from './ui.js'
 
-const data = northCampusRoutes(osm)
+import { chooseCampus } from './branches/campus.js'
+import { labelCampus } from './branches/selection.js'
+import { xixi } from './branches/xixi.js'
+import { huajiachi } from './branches/huajiachi.js'
+import { buildDistrict } from './branches/district.js'
+import { branchGrounds } from './branches/gardens.js'
+import { branchTraffic, campusWalks } from './branches/routes.js'
+import { createAdventures } from './branches/adventures.js'
+
+const campus = chooseCampus(location.search, [xixi, huajiachi])
+const data = campus?.data ?? northCampusRoutes(osm)
+const stops = campus?.stops ?? homeStops
+const frameBounds = campus?.frame ?? { left: -280, right: 452, top: -500, bottom: 503, x: 64, z: 0 }
+const maxDrone = campus ? Math.min(1600, campus.frame.size * 1.07) : 945
+if (campus) labelCampus(campus)
 const clamp = T.MathUtils.clamp
 const canvas = $('#world')
 const hud = $('#hud')
@@ -56,6 +73,7 @@ async function start() {
   })
   canvas.addEventListener('webglcontextrestored', () => location.reload())
   const walker = createWalker(scene)
+  const model = !campus && loadLighthouse()
   const loader = loadCampus(loading, [walker.ready, loadPortraits()])
   const sky = new T.TextureLoader().load(asset('textures/sky.jpg'))
   sky.colorSpace = T.SRGBColorSpace
@@ -73,7 +91,10 @@ async function start() {
   sun.shadow.bias = -0.000075
   const fill = new T.PointLight(0xfff4e9, 0, 2.8)
   scene.add(ambient, sun, sun.target, fill)
+  const night = createNight(scene, kit, sun, ambient)
+  let lighthouse
   let evening = false,
+    isNight = false,
     mode = 0
   function light() {
     sun.color.set(evening ? 0xffad6a : 0xfff0da)
@@ -87,31 +108,49 @@ async function start() {
     kit.glass.emissive.set(evening ? 0x623411 : 0x000000)
     scene.backgroundRotation.y = evening ? 1.75 : 2.78
     scene.backgroundIntensity = evening ? 1.12 : 1.13
-    $('#time').innerHTML =
-      '<i>' + icon(evening ? 'sunset' : 'sun') + '</i><span>' + (evening ? '黄昏' : '晴昼') + '</span>'
-    $('#time').title = (evening ? '切换至晴昼' : '切换至黄昏') + '（T）'
+    night.set(isNight)
+    lighthouse?.setNight(isNight)
+    const current = isNight ? '夜间' : evening ? '黄昏' : '晴昼'
+    const next = isNight ? '晴昼' : evening ? '夜间' : '黄昏'
+    $('#time').innerHTML = '<i>' + icon(isNight ? 'moon' : evening ? 'sunset' : 'sun') + '</i><span>' + current + '</span>'
+    $('#time').title = '切换至' + next + '（T）'
+    $('#time').setAttribute('aria-label', current + '，' + $('#time').title)
+  }
+  function setNight() {
+    evening = false
+    isNight = true
+    light()
   }
   $('#time').onclick = () => {
-    evening = !evening
+    if (evening) return setNight()
+    evening = !isNight
+    isNight = false
     light()
   }
   light()
-  await loader.phase('正在搭建南门和图书馆…')
-  const entries = architecture(kit, data, ground)
-  createSports(scene, data.sports, kit.colliders)
+  await loader.phase(campus ? '正在搭建' + campus.name + '…' : '正在搭建南门和图书馆…')
+  const towerModel = await model
+  const entries = campus ? buildDistrict(kit, scene, campus) : architecture(kit, data, ground, towerModel)
+  if (!campus) lighthouse = createLighthouse(scene, towerModel, ground)
+  createSports(scene, data.sports, kit.colliders, campus ? 0.06 : undefined)
   await loader.phase('正在铺设道路与湖岸…')
-  const { waterUpdate, surfaceHeight } = grounds(scene, kit, data)
-  addCampusDetails(scene, kit, data, ground)
-  buildSpiritStone(kit)
+  const routes = campus && branchTraffic(campus)
+  const { waterUpdate, surfaceHeight } = campus
+    ? branchGrounds(scene, kit, campus, entries, routes)
+    : grounds(scene, kit, data)
+  if (!campus) {
+    addCampusDetails(scene, kit, data, ground)
+    buildSpiritStone(kit)
+  }
   await loader.phase('正在准备校园交通…')
-  const traffic = createTraffic(scene, kit, data, surfaceHeight)
+  const traffic = createTraffic(scene, kit, data, surfaceHeight, routes)
   const basketball = createBasketball(scene, data.sports, walker.root.position)
   const leap = createJump()
   const driverEye = new T.Vector3(),
     vertical = new T.Vector3(0, 1, 0)
-  const cycles = createBikes(scene, kit, data, surfaceHeight)
-  const kayaking = createKayaking(scene)
-  const boost = createBoost(scene, surfaceHeight)
+  const cycles = createBikes(scene, kit, data, surfaceHeight, routes?.bikes)
+  const kayaking = campus ? { boats: [], update() {}, draw() {} } : createKayaking(scene)
+  const boost = createBoost(scene, surfaceHeight, routes?.boosts)
   const rides = transport(traffic, cycles, kit.colliders, kayaking)
   let social,
     spawn,
@@ -167,10 +206,10 @@ async function start() {
       basketball.drop()
       social?.cancel()
       walkingYaw = yaw
-      fly.set(64, 0, 0)
-      drone = 945
-      yaw = 0.11
-      pitch = -1.22
+      fly.set(frameBounds.x, 0, frameBounds.z)
+      drone = maxDrone
+      yaw = campus ? 0 : 0.11
+      pitch = campus ? -1.33 : -1.22
     } else if (to !== 2) {
       if (mode === 2) yaw = walkingYaw
       pitch = to === 0 ? -0.096 : 0
@@ -184,7 +223,7 @@ async function start() {
       }
     }
     mode = to
-    const span = mode === 2 ? 530 : 81
+    const span = mode === 2 ? Math.max(530, (campus?.frame.size ?? 0) / 2) : 81
     Object.assign(sun.shadow.camera, {
       left: -span,
       right: span,
@@ -237,11 +276,11 @@ async function start() {
     }
     speed = 0
     distance = i === 0 ? 6.55 : 6.15
-    pitch = [
-      -0.064, 0.068, -0.32, -0.255, 0.027, -0.267, 0, 0.04, 0.02, -0.048, -0.112, 0.025, 0.09, -0.09, -0.126,
+    pitch = campus ? stops[i][5] ?? -0.08 : [
+      -0.064, 0.068, -0.025, -0.255, 0.027, -0.267, 0, 0.04, 0.02, -0.048, -0.112, 0.025, 0.09, -0.09, -0.126,
       0.023, 0.023, -0.09,
     ][i]
-    if (i === 3 && camera.aspect < 0.85) {
+    if (!campus && i === 3 && camera.aspect < 0.85) {
       pitch = -0.23
       camera.fov = 67
       camera.updateProjectionMatrix()
@@ -253,7 +292,7 @@ async function start() {
     }
     normalFov = camera.fov
     map(pos.x, pos.z, yaw, true)
-    if (loading.classList.contains('done')) notify('已到达 · ' + name)
+    if (loading.classList.contains('done') && !(campus && i === 0)) notify('已到达 · ' + name)
   }
   function visit(e, where) {
     clearTraveller()
@@ -304,14 +343,20 @@ async function start() {
     const point = rides.getPoint(vehicle.bike, vehicle)
     if (point) setPosition(point)
     else notify('车旁空间不足，请选择其他车辆')
-  })
+  }, campus)
   function setPosition(p) {
     clearTraveller()
     room = near = null
     deck = !!p.deck
     setMode(deck ? 1 : 0)
     yaw = bodyAngle = p.yaw
-    pitch = deck ? -0.21 : p.name === stops[3][0] ? -0.29 : -0.1
+    pitch = deck ? -0.21 : !campus && p.name === stops[3][0] ? -0.29 : -0.1
+    if (!campus && p === trailStart) {
+      pitch = 0.16
+      // Fit the summit and the first wayfinding lamp in the same shot.
+      camera.fov = normalFov = 64
+      camera.updateProjectionMatrix()
+    }
     tight = 0
     distance = 5.5
     pos.set(p.x, deck ? tower.base + 24.54 : surfaceHeight(p.x, p.z, p.y) + 0.005, p.z)
@@ -329,6 +374,39 @@ async function start() {
   $('#wave').onclick = () => perform('wave')
   $('#kick').onclick = () => perform('kick')
   $('#punch').onclick = () => perform('punch')
+  let vista = null
+  const skipVista = $('#skipVista')
+  function endVista() {
+    vista = null
+    hud.classList.remove('vista')
+    skipVista.hidden = true
+  }
+  function showTower() {
+    endPortrait()
+    keys.clear()
+    vista = { time: 0, still: matchMedia('(prefers-reduced-motion: reduce)').matches }
+    hud.classList.add('vista')
+    skipVista.hidden = false
+  }
+  skipVista.onclick = endVista
+  $('#towerView').onclick = showTower
+  $('#descend').onclick = () => visit(tower, 'inside')
+  function deckAction() {
+    if (lighthouse.lit || (missions.beaconActive && !missions.beaconReady)) return '返回塔内'
+    return isNight ? '点亮灯塔' : '切换夜间'
+  }
+  function useDeck() {
+    const label = deckAction()
+    if (label === '返回塔内') return visit(tower, 'inside')
+    if (label === '切换夜间') return setNight()
+    if (missions.beaconActive) {
+      if (!missions.ignite()) return
+    } else {
+      lighthouse.setBeacon(true)
+      notify('启真塔已点亮')
+    }
+    showTower()
+  }
   function interact() {
     if (mode === 2 || leap.airborne || !active()) return
     if (!rides.vehicle && (basketball.playing || basketball.label) && basketball.interact()) {
@@ -369,7 +447,7 @@ async function start() {
       missions.welcome()
       return
     }
-    if (deck) visit(tower, 'inside')
+    if (deck) useDeck()
     else if (room?.e.kind === 'tower') visit(tower, 'deck')
     else if (room) visit(room.e, 'outside')
     else if (near) visit(near, 'inside')
@@ -390,7 +468,7 @@ async function start() {
     if (mode !== 2 && !basketball.playing && !leap.airborne) {
       if (basketball.label || rides.label) label = basketball.label || rides.label
       else if (pedestrians.canTalk(pos)) label = '和小潮聊聊'
-      else if (deck) label = '返回塔内'
+      else if (deck) label = deckAction()
       else if (room?.e.kind === 'tower') label = '登上观景台'
       else if (room) label = '回到楼外'
       else if (near) label = '进入' + (near.kind === 'medical' ? '校医院' : near.name)
@@ -406,6 +484,9 @@ async function start() {
     if (key === actionKey) return
     actionKey = key
     action.classList.toggle('hostAction', label === '和小潮聊聊')
+    action.classList.toggle('lightAction', label === '点亮灯塔')
+    $('#descend').hidden = !deck || label === '返回塔内'
+    $('#towerView').hidden = !deck || label !== '返回塔内'
     $('#indoor').hidden = !label
     action.querySelector('span').textContent = label
     rooms.forEach((btn, i) => {
@@ -457,6 +538,10 @@ async function start() {
   }
   window.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return
+    if (vista && e.code !== 'KeyP') {
+      endVista()
+      if (e.code === 'Escape' || e.code === 'KeyE') return
+    }
     if (!active()) {
       if (
         (e.code === 'KeyM' || e.code === 'KeyB') &&
@@ -582,7 +667,7 @@ async function start() {
       selfie.height = clamp(selfie.height * Math.exp(delta), 0.36, 1.28)
       return
     }
-    if (mode === 2) drone = clamp(drone * Math.exp(delta), 86, 945)
+    if (mode === 2) drone = clamp(drone * Math.exp(delta), 86, maxDrone)
     if (mode === 0) distance = clamp(distance * Math.exp(delta), 2.9, 12)
   }
   canvas.addEventListener(
@@ -659,6 +744,7 @@ async function start() {
     return Math.max(0.1, max)
   }
   function permitted(x, z) {
+    if (campus) return campus.permitted(x, z)
     return (
       inside(x, z, data.boundary) ||
       inDonghai(x, z) ||
@@ -718,8 +804,8 @@ async function start() {
     if ((dx || dz) && playing) {
       lastMove = time
       if (mode === 2) {
-        fly.x = clamp(fly.x + dx, -280, 452)
-        fly.z = clamp(fly.z + dz, -500, 503)
+        fly.x = clamp(fly.x + dx, frameBounds.left, frameBounds.right)
+        fly.z = clamp(fly.z + dz, frameBounds.top, frameBounds.bottom)
       } else {
         const x = pos.x,
           z = pos.z
@@ -740,7 +826,7 @@ async function start() {
           else pos.set(x, pos.y, z)
         }
         speed = kick ? 0 : Math.min(maxSpeed, Math.hypot(pos.x - x, pos.z - z) / dt)
-        if (!showedGateTip && pos.z > 292 && pos.z < 293 && Math.abs(pos.x + 3) < 13 && dz < 0) {
+        if (!campus && !showedGateTip && pos.z > 292 && pos.z < 293 && Math.abs(pos.x + 3) < 13 && dz < 0) {
           notify('请从校名石墙两侧的通道入校')
           showedGateTip = true
         }
@@ -778,9 +864,9 @@ async function start() {
       camera.fov = nextFov
       camera.updateProjectionMatrix()
     }
-    if (Math.abs(pos.x + 4) < 6.5 && Math.abs(pos.z - 126) < 4.5)
+    if (!campus && Math.abs(pos.x + 4) < 6.5 && Math.abs(pos.z - 126) < 4.5)
       pos.y = Math.abs(pos.x + 4) < 5 && Math.abs(pos.z - 126) < 3.5 ? 0.36 : 0.264
-    if (Math.abs(pos.x - 226) < 13 && pos.z > 123.04 && pos.z < 126.3)
+    if (!campus && Math.abs(pos.x - 226) < 13 && pos.z > 123.04 && pos.z < 126.3)
       pos.y = 0.11 + 0.06 * Math.round((126 - pos.z) / 0.54)
     kayaking.update(dt, time, mode)
     if (vehicle) pos.copy(vehicle.position)
@@ -804,7 +890,7 @@ async function start() {
     basketball.step(dt, yaw, bodyAngle, speed)
     refreshAction()
     const target = mode === 2 ? fly : pos
-    const slope = vehicle && mode !== 2 ? grade(pos.x, pos.z) * -Math.cos(yaw) : 0
+    const slope = !campus && vehicle && mode !== 2 ? grade(pos.x, pos.z) * -Math.cos(yaw) : 0
     if (mode === 2) {
       const altitude = Math.max(86, -drone * Math.sin(pitch))
       camera.near = altitude * 0.15
@@ -958,9 +1044,18 @@ async function start() {
     social.draw(camera, yaw, mode !== 2 && !vehicle && !basketball.playing, rides.nearby)
     basketball.draw(camera)
     kayaking.draw(camera, yaw)
-    missions.update(dt, { pos, yaw, mode, room, active: playing, airborne: leap.airborne })
+    missions.update(dt, { pos, yaw, mode, room, near, deck, isNight, active: playing, airborne: leap.airborne })
+    if (vista) {
+      vista.time += dt
+      const t = vista.still ? .65 : T.MathUtils.smoothstep(vista.time, 0, 6)
+      lighthouse.view(camera, t)
+      if (vista.time > 6) endVista()
+    }
+    lighthouse?.update(dt, camera)
     scene.fog.density = (evening ? 0.00185 : 0.00146) * (mode === 2 ? clamp(300 / drone, 0.36, 1) : 1)
     waterUpdate(time, camera)
+    night.update(camera)
+    if (campus) map.mark(missions.goal)
     drawMap()
     $('.tip').classList.toggle(
       'fade',
@@ -982,10 +1077,12 @@ async function start() {
   if (stopped) return
   const head = walker.root.getObjectByName('head')
   dress(walker.root, 0)
-  const pedestrians = createPedestrians(scene, walker, kit.colliders, surfaceHeight, entries)
+  const pedestrians = createPedestrians(scene, walker, kit.colliders, surfaceHeight, entries,
+    campus && campusWalks(campus, kit.colliders))
   social = encounters(pedestrians, pos, kit.colliders, notify)
   spawn = createSpawn(walker, map, {
     jump: travelTo,
+    time: () => isNight ? 'night' : evening ? 'dusk' : 'day',
     restore: setPosition,
     capture: () =>
       mode === 2 || rides.vehicle || leap.airborne
@@ -996,7 +1093,7 @@ async function start() {
       [p.x, p.z, p.yaw].every(Number.isFinite) &&
       permitted(p.x, p.z) &&
       typeof p.name === 'string' &&
-      (!p.deck || Math.hypot(p.x - tower.x, p.z - tower.z + 4) < 3.6),
+      (!p.deck || !!tower && Math.hypot(p.x - tower.x, p.z - tower.z + 4) < 3.6),
     special: (key) => {
       if (key === 'pool')
         return visit(
@@ -1008,19 +1105,25 @@ async function start() {
       if (point) setPosition(point)
       else {
         travelTo(0)
-        notify('车辆附近没有空位，已返回南门')
+        notify('车辆附近没有空位，已返回' + stops[0][0])
       }
     },
+  }, campus)
+  const missionFactory = campus ? createAdventures : createMissions
+  const missions = missionFactory({
+    hud, travelTo, setPosition, rides, kayaking, notify, scene, surfaceHeight, campus,
+    setNight, setBeacon: lighthouse?.setBeacon,
   })
-  const missions = createMissions({ hud, travelTo, setPosition, rides, kayaking, notify, scene, surfaceHeight })
-  // A restored WebGL scene can still contain an unconfirmed outfit or a
-  // partially completed route. Reopen the picker from the committed choices.
+  const params = new URLSearchParams(location.search)
+  if (params.get('time') === 'night') setNight()
+  if (params.get('time') === 'dusk') {
+    evening = true
+    light()
+  }
+  // History can restore an old campus picker with a stale journal and outfit.
+  // Rehydrate both from the latest saved choices before allowing another write.
   window.addEventListener('pageshow', (event) => {
-    if (!event.persisted || !$('#start').open) return
-    clearTraveller()
-    missions.reset()
-    hud.classList.remove('off')
-    spawn.reopen()
+    if (event.persisted && $('#start').open) location.reload()
   })
   let previous = performance.now(),
     tick = 0,
@@ -1047,12 +1150,12 @@ async function start() {
     }
     if (!hud.inert) sample(now, delta)
     elapsed += dt
-    update(dt, elapsed, !hud.inert)
+    update(dt, elapsed, !hud.inert && !vista)
     render()
     if (photo) {
       photo = false
       const a = document.createElement('a')
-      a.download = '浙大舟山校区-' + $('#place').textContent + '.png'
+      a.download = '浙大' + (campus?.name ?? '舟山校区') + '-' + $('#place').textContent + '.png'
       a.href = canvas.toDataURL('image/png')
       a.click()
       notify('已保存校园照片')
@@ -1061,25 +1164,29 @@ async function start() {
       loading.querySelector('b').style.width = '100%'
       loading.classList.add('done')
       canvas.inert = hud.inert = false
-      const start = new URLSearchParams(location.search).get('start')
+      const start = params.get('start')
       const car = traffic.cars.find((v) => v.type === start && grandTourers[v.type])
-      const index = car || start === 'south' ? 0 :
-        stops.findIndex(([name]) => name === starts[start === 'zhihai' ? 'library' : start])
+      const bike = campus && start === 'bike' && cycles.bikes[0]
+      const beacon = !campus && start === 'beacon'
+      const index = beacon || car || bike || start === 'south' || start === 'gate' || start === campus?.id ? 0 :
+        campus ? stops.findIndex(pt => start && pt[6] === start) :
+          stops.findIndex(([name]) => name === starts[start === 'zhihai' ? 'library' : start])
       if (index !== -1) {
         spawn.startAt(index)
-        if (car) {
-          const point = rides.getPoint(false, car)
+        if (beacon) missions.startBeacon()
+        if (car || bike) {
+          const point = rides.getPoint(!!bike, car || bike)
           if (point) {
             setPosition(point)
             rides.refresh(pos, 0, false)
             interact()
           }
         }
-        if (start === 'zhihai') {
+        if (!campus && start === 'zhihai') {
           const { x, z, name } = zhihaiDoor
           setPosition({ x, z: z + 12, yaw: 0, name })
         }
-        if (start === 'kayak') {
+        if (!campus && start === 'kayak') {
           rides.refresh(pos, 0, false)
           interact()
         }

@@ -7,7 +7,7 @@ export const STONE = { x: 30.8, z: 150.8, name: '大学精神石' }
 export const stops = [
   ['南门广场', -3, 319, 0],
   ['图书馆', 0, 74, 0],
-  ['启真塔', 131, 153, -1.76],
+  ['启真塔', 131, 153, -0.57],
   [PIER.name, PIER.x, PIER.z, PIER.yaw],
   ['教学楼', 257, 141, -0.63],
   ['体育场', 154.261, -104.783, 0.80685],
@@ -26,4 +26,4 @@ export const stops = [
 ]
 
 // Keep saved numeric spawn IDs stable as new destinations are appended.
-export const starts = { kayak: PIER.name, stone: STONE.name, hospital: '校医院', zunyi: '遵义北楼', library: '图书馆' }
+export const starts = { tower: '启真塔', kayak: PIER.name, stone: STONE.name, hospital: '校医院', zunyi: '遵义北楼', library: '图书馆' }

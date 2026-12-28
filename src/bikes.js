@@ -150,13 +150,13 @@ function cycleModel(scene, mat, wheelPrototype, paint) {
   }
 }
 
-export function createBikes(scene, kit, data, surfaceHeight) {
+export function createBikes(scene, kit, data, surfaceHeight, bays) {
   const bikes = []
   const mat = new T.MeshPhongMaterial({ vertexColors: true, shininess: 45 })
   const wheelPrototype = wheel(mat)
   function height(x, z, altitude) {
     let h = surfaceHeight(x, z, altitude)
-    for (const [cx, cz] of cycleShelters)
+    if (!bays) for (const [cx, cz] of cycleShelters)
       if (Math.abs(x - cx) < 4.22 && Math.abs(z - cz) < 1.66) h = Math.max(h, 0.073)
     return h
   }
@@ -207,11 +207,12 @@ export function createBikes(scene, kit, data, surfaceHeight) {
     impacts.attach(bike)
     bikes.push(bike)
     const p = controls.exit(bike)
-    bike.spawn = { x: p.x, z: p.z }
+    if (p) bike.spawn = { x: p.x, z: p.z }
     bike.sync(bike)
   }
-  add('南门 · 明黄单车', 4.05, 315, PI, 0xf3b21a)
-  for (const [x, z, rot, name] of cycleShelters) {
+  if (bays) for (const bay of bays) add(...bay)
+  else add('南门 · 明黄单车', 4.05, 315, PI, 0xf3b21a)
+  if (!bays) for (const [x, z, rot, name] of cycleShelters) {
     const [px, pz] = local(x, z, rot, 2.94, 0.04)
     add(name + ' · 青蓝单车', px, pz, rot, 0x13acba)
   }

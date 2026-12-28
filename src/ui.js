@@ -1,7 +1,10 @@
 import { donghaiFootprints } from './donghai.js'
 import { zhihaiDoor } from './libraryBase.js'
 import { programs, roomName } from './rooms.js'
+import { trailPath } from './towerTrail.js'
 const icons = {
+  moon: '<path d="M20 15a9 9 0 0 1-11-11A9 9 0 1 0 20 15Zm-2-13v6m-3-3h6"/>',
+  beacon: '<path d="M5 21h14M8 21l1-10h6l1 10M7 11h10M9 10V6h6v4M8 6l4-4 4 4M2 6l4 2-4 2m20-4-4 2 4 2M9 16l6-2"/>',
   kayak:
     '<path d="M2 15q10 4 20-1l-3 5H5Zm7-3 2-4h3l3 3M6 7l13 9M3 3l4 1 1 3-3-1Z"/><circle cx="14" cy="4" r="2"/>',
   kick: '<circle cx="15" cy="4.5" r="2"/><path d="m19 10-4-3-6 5-6 1m8-3 2 4 9-6m-9 6-5 6-6 0M8 4h-6m3 4H2"/>',
@@ -40,13 +43,21 @@ export function notify(msg) {
   clearTimeout(timer)
   timer = setTimeout(() => el.classList.remove('show'), 1900)
 }
-import { stops, STONE } from './locations.js'
+import { stops as homeStops, STONE } from './locations.js'
 const buildingName = (s) => s === '医务楼' ? '校医院' : s.replace('舟山校区', '')
-export function setupMap(data, jump, entries, visit, vehicles, locateVehicle) {
+export function setupMap(data, jump, entries, visit, vehicles, locateVehicle, campus) {
+  const stops = campus?.stops ?? homeStops
+  const buildings = campus ? data.buildings : [...data.buildings, ...donghaiFootprints]
+  const frame = campus?.frame ?? { x: 72, z: 0, size: 1056 }
+  function placePin(pin, x, z) {
+    pin.style.left = 50 + (100 * (x - frame.x)) / frame.size + '%'
+    pin.style.top = 50 + (100 * (z - frame.z)) / frame.size + '%'
+  }
   const atlas = $('#atlas'),
     mini = $('#locator'),
     big = $('#overview')
-  let course = null,
+  let goal = null,
+    course = null,
     under = false
   let last = '',
     cx = 0,
@@ -55,9 +66,9 @@ export function setupMap(data, jump, entries, visit, vehicles, locateVehicle) {
     const g = canvas.getContext('2d'),
       w = canvas.width,
       h = canvas.height
-    const scale = isBig ? w / 1056 : 1.76
-    const ox = isBig ? 72 : px,
-      oz = isBig ? 0 : pz
+    const scale = isBig ? w / frame.size : 1.76
+    const ox = isBig ? frame.x : px,
+      oz = isBig ? frame.z : pz
     g.fillStyle = '#d0e0cf'
     g.fillRect(0, 0, w, h)
     g.save()
@@ -78,62 +89,68 @@ export function setupMap(data, jump, entries, visit, vehicles, locateVehicle) {
     }
     g.lineJoin = 'round'
     g.lineCap = 'round'
-    path(data.boundary, '#e8ebdb')
+    for (const border of data.boundaries ?? [data.boundary]) path(border, '#e8ebdb')
     for (const a of data.green) path(a.points, '#b7d9b0')
     for (const a of data.water) path(a.points, '#86c6d9')
     for (const a of data.sports) path(a.points, a.kind === 'basketball' ? '#e59159' : '#d9aa8f')
     for (const a of data.roads) path(a.points, '#fafaf7', a.width + 2)
-    path(
-      [
-        [-70, 352],
-        [118, 352],
-        [118, 491],
-        [-70, 491],
-      ],
-      '#e5ebd9',
-    )
-    for (const x of [-18, 12])
+    if (!campus) {
+      path(trailPath, '#ae7442', 4)
+      path(trailPath, '#ffdf96', 2.2)
       path(
         [
-          [x, 324],
-          [x, 387],
+          [-70, 352],
+          [118, 352],
+          [118, 491],
+          [-70, 491],
+        ],
+        '#e5ebd9',
+      )
+      for (const x of [-18, 12])
+        path(
+          [
+            [x, 324],
+            [x, 387],
+          ],
+          '#fff',
+          10,
+        )
+      path(
+        [
+          [-65, 387],
+          [101, 387],
+          [101, 477],
+          [-65, 477],
+          [-65, 387],
         ],
         '#fff',
-        10,
+        9,
       )
-    path(
-      [
-        [-65, 387],
-        [101, 387],
-        [101, 477],
-        [-65, 477],
-        [-65, 387],
-      ],
-      '#fff',
-      9,
-    )
-    path(
-      [
-        [33, 387],
-        [33, 477],
-      ],
-      '#fff',
-      9,
-    )
-    for (const a of [...data.buildings, ...donghaiFootprints]) {
+      path(
+        [
+          [33, 387],
+          [33, 477],
+        ],
+        '#fff',
+        9,
+      )
+    }
+    for (const a of buildings) {
       path(a.points, '#c39482')
       path(a.points.concat([a.points[0]]), '#9e766720', 1)
     }
-    g.fillStyle = '#fafaf7'
-    g.fillRect(-31, 282, 57, 36)
-    g.fillStyle = '#9aaba2'
-    g.fillRect(-17, 286, 28, 6)
-    g.save()
-    g.translate(151.185, -302.195)
-    g.rotate(0.797)
-    g.fillRect(-19, -2.5, 38, 5)
-    g.restore()
-    if (!isBig) {
+    if (!campus) {
+      g.fillStyle = '#fafaf7'
+      g.fillRect(-31, 282, 57, 36)
+      g.fillStyle = '#9aaba2'
+      g.fillRect(-17, 286, 28, 6)
+      g.save()
+      g.translate(151.185, -302.195)
+      g.rotate(0.797)
+      g.fillRect(-19, -2.5, 38, 5)
+      g.restore()
+    }
+    if (!isBig && !campus) {
       for (const s of [-1, 1]) {
         g.fillStyle = '#e3daca'
         g.fillRect(-10.25, s * 34, 20.5, s * 17.4)
@@ -149,22 +166,24 @@ export function setupMap(data, jump, entries, visit, vehicles, locateVehicle) {
       g.fillStyle = '#73675a'
       g.fillRect(STONE.x - 1, STONE.z - 3, 2, 6)
     }
-    path(
-      [
-        [160, 279],
-        [160, 243],
-      ],
-      '#6c7889',
-      11,
-    )
-    if (under && !isBig) {
-      g.fillStyle = '#536773'
-      g.fillRect(112, 213, 60, 30)
-      for (const z of [217, 239])
-        for (let i = 0; i < (z === 217 ? 19 : 13); i++) {
-          g.fillStyle = '#96c6cd'
-          g.fillRect(114 + 3 * i, z - 2, 2.4, 4)
-        }
+    if (!campus) {
+      path(
+        [
+          [160, 279],
+          [160, 243],
+        ],
+        '#6c7889',
+        11,
+      )
+      if (under && !isBig) {
+        g.fillStyle = '#536773'
+        g.fillRect(112, 213, 60, 30)
+        for (const z of [217, 239])
+          for (let i = 0; i < (z === 217 ? 19 : 13); i++) {
+            g.fillStyle = '#96c6cd'
+            g.fillRect(114 + 3 * i, z - 2, 2.4, 4)
+          }
+      }
     }
     if (course && course.gates[course.next]) {
       path(
@@ -179,6 +198,24 @@ export function setupMap(data, jump, entries, visit, vehicles, locateVehicle) {
         g.arc(gate.x, gate.z, d, 0, Math.PI * 2)
         g.fill()
       })
+    }
+    if (campus && !isBig) {
+      g.font = 'bold 8px Microsoft YaHei'
+      g.textAlign = 'center'
+      g.fillStyle = '#314e48'
+      for (const b of buildings) {
+        if (b.name && Math.hypot(b.x - px, b.z - pz) < 180)
+          g.fillText(b.name, b.x, b.z + 3, Math.max(31, b.w))
+      }
+    }
+    if (goal) {
+      g.beginPath()
+      g.arc(goal.x, goal.z, 9, 0, 2 * Math.PI)
+      g.fillStyle = '#ffaf3d88'
+      g.fill()
+      g.strokeStyle = '#b35a11'
+      g.lineWidth = 2
+      g.stroke()
     }
     if (heading !== null) {
       g.translate(px, pz)
@@ -219,7 +256,7 @@ export function setupMap(data, jump, entries, visit, vehicles, locateVehicle) {
     g.font = 'bold 20px Arial'
     g.textAlign = 'center'
     g.fillText('N', -9, -20)
-    g.rotate((-data.meta.rotationDegrees * Math.PI) / 180)
+    g.rotate((-(data.meta.rotationDegrees || 0) * Math.PI) / 180)
     path(
       [
         [0, -18],
@@ -259,11 +296,12 @@ export function setupMap(data, jump, entries, visit, vehicles, locateVehicle) {
     else render(mini, x, z, heading, false)
     if (atlas.open) render(big, x, z, heading, true)
     const nearest = stops.map(([name, u, v]) => [name, Math.hypot(u - x, v - z)])
-    for (const b of [...data.buildings, ...donghaiFootprints])
-      if (b.w > 22) nearest.push([buildingName(b.name), Math.hypot(b.x - x, b.z - z)])
+    for (const b of buildings)
+      if (b.name && b.w > 22) nearest.push([buildingName(b.name), Math.hypot(b.x - x, b.z - z)])
     if (room) $('#place').textContent = buildingName(room.e.name) + ' · ' + roomName(room.e, room.x, room.z, deck)
     else if (under) $('#place').textContent = 'B1 · 地下停车场'
     else if (route) $('#place').textContent = '湖上训练'
+    else if (campus) $('#place').textContent = nearest.sort((a, b) => a[1] - b[1])[0][0]
     else if (Math.abs(x - zhihaiDoor.x) < zhihaiDoor.half && z >= zhihaiDoor.z && z < 51.4)
       $('#place').textContent = zhihaiDoor.name
     else if (Math.hypot(x - STONE.x, z - STONE.z) < 10)
@@ -274,8 +312,7 @@ export function setupMap(data, jump, entries, visit, vehicles, locateVehicle) {
   stops.forEach(([name, x, z], i) => {
     const dot = document.createElement('button'),
       row = document.createElement('button')
-    dot.style.left = 50 + (x - 72) / 10.56 + '%'
-    dot.style.top = 50 + z / 10.56 + '%'
+    placePin(dot, x, z)
     dot.title = name
     dot.textContent = i + 1
     row.innerHTML = '<small>' + String(i + 1).padStart(2, '0') + '</small>' + name + '<span></span>'
@@ -318,9 +355,8 @@ export function setupMap(data, jump, entries, visit, vehicles, locateVehicle) {
     if (cars) {
       fleet.forEach(({ row, dot, v }) => {
         const { x, z } = v.position
-        if (v.drawExotic) dot.classList.toggle('atGate', Math.abs(x) < 27 && z > 296 && z < 330)
-        dot.style.left = 50 + (x - 72) / 10.56 + '%'
-        dot.style.top = 50 + z / 10.56 + '%'
+        if (!campus && v.drawExotic) dot.classList.toggle('atGate', Math.abs(x) < 27 && z > 296 && z < 330)
+        placePin(dot, x, z)
         const tag = v.body.fallen ? '已倒地' : v.type === 'm4' ? '主车' : v.drawExotic ? '超跑' : v.body.autonomous ? '可接管' : v.bike ? '单车' : '停放'
         row.dataset.status = dot.dataset.status = v.body.driven ? '驾驶中' : tag
         row.querySelector('b').textContent =
@@ -354,7 +390,7 @@ export function setupMap(data, jump, entries, visit, vehicles, locateVehicle) {
     const row = document.createElement('div')
     const dot = document.createElement('button')
     const label = programs[e.kind].slice(0, 2).filter(Boolean).join(' · ')
-    const name = e.kind === 'medical' ? '校医院（医务楼）' : e.name
+    const name = !campus && e.kind === 'medical' ? '校医院（医务楼）' : e.name
     row.innerHTML =
       '<button class="enter" title="直接进入' +
       name +
@@ -370,8 +406,7 @@ export function setupMap(data, jump, entries, visit, vehicles, locateVehicle) {
     dot.textContent = i + 1
     dot.title = name
     dot.dataset.building = e.id === zhihaiDoor.id ? e.id : e.kind
-    dot.style.left = 50 + (e.x - 72) / 10.56 + '%'
-    dot.style.top = 50 + e.z / 10.56 + '%'
+    placePin(dot, e.x, e.z)
     row.querySelector('.enter').onclick = dot.onclick = () => {
       atlas.close()
       visit(e, 'inside')
@@ -406,6 +441,53 @@ export function setupMap(data, jump, entries, visit, vehicles, locateVehicle) {
       if (e.target === el && !el.matches(':hover')) el.close()
     }
   })
+  // Move only the button, keeping the actual arrival and highlighted goal
+  // at their surveyed coordinates, even when the chart resizes on a phone.
+  if (campus) {
+    const observer = new ResizeObserver(() => {
+      for (const id of ['#chart', '#dots', '#entryDots', '#fleetPins']) {
+        const layer = $(id)
+        const size = layer.parentElement.id === 'paper' ? $('#paper').clientWidth : $('#chart').clientWidth
+        if (!size || layer.hidden) continue
+        const pins = Array.from(layer.querySelectorAll('button:not([hidden])'), el => ({
+          el, x: parseFloat(el.style.left) * size / 100, z: parseFloat(el.style.top) * size / 100,
+          r: el.offsetWidth / 2, dx: 0, dz: 0,
+        }))
+        for (let pass = 0; pass < 12; pass++) {
+          for (let i = 0; i < pins.length; i++) {
+            const a = pins[i]
+            for (const b of pins.slice(i + 1)) {
+              const u = a.x + a.dx - b.x - b.dx, v = a.z + a.dz - b.z - b.dz
+              const length = Math.hypot(u, v)
+              const overlap = a.r + b.r + 1 - length
+              if (overlap <= 0) continue
+              const x = (length ? u / length : 1) * overlap / 2
+              const z = (length ? v / length : 0) * overlap / 2
+              a.dx += x
+              a.dz += z
+              b.dx -= x
+              b.dz -= z
+            }
+            a.dx = Math.min(size - a.r - a.x, Math.max(a.r - a.x, a.dx))
+            a.dz = Math.min(size - a.r - a.z, Math.max(a.r - a.z, a.dz))
+          }
+        }
+        for (const {el, dx, dz} of pins) el.style.translate = dx + 'px ' + dz + 'px'
+      }
+    })
+    for (const id of ['#chart', '#paper', '#fleetPins', '#entryDots']) observer.observe($(id))
+  }
+  update.placePin = placePin
+  update.mark = (point) => {
+    if (goal?.x === point?.x && goal?.z === point?.z) return
+    goal = point
+    last = ''
+    stops.forEach(([,x,z], i) => {
+      const selected = !!goal && Math.hypot(x - goal.x, z - goal.z) < 3
+      for (const parent of ['#dots', '#places'])
+        $(parent).children[i].classList.toggle('objective', selected)
+    })
+  }
   update.drawBase = (canvas) => render(canvas, 0, 0, null, true)
   return update
 }

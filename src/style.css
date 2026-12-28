@@ -85,9 +85,23 @@ i svg {
 #osm {
   pointer-events: auto;
 }
-#hud.off {
+#hud.off, #hud.vista {
   opacity: 0;
   visibility: hidden;
+}
+#skipVista {
+  position: absolute;
+  right: var(--edge);
+  bottom: var(--edge);
+  padding: 11px 19px;
+  border-radius: 24px;
+}
+#indoor #action.lightAction {
+  background: #ffd27b;
+  color: #30200b;
+}
+#indoor #action.lightAction kbd {
+  color: #633911;
 }
 header {
   position: absolute;

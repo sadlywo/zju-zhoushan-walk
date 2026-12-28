@@ -1,4 +1,8 @@
 import { gates } from './kayak.js'
+import { trailStart, trailCheckpoints } from './towerTrail.js'
+
+const towerDoor = trailCheckpoints.at(-1)
+const lantern = { ...towerDoor, label: '观景台点灯' }
 
 export const missionKey = 'zhoushan.missions.1'
 export const missions = [
@@ -34,6 +38,14 @@ export const missions = [
     detail: '在码头按 E 或点「上艇」，按 Q 或点「计时挑战」。按顺序划过六对浮标，漏过的门可以折返补过。',
     route: gates,
   },
+  {
+    id: 'beacon',
+    title: '点亮灯塔',
+    icon: 'beacon',
+    reward: 120,
+    detail: '接取后转入夜间。从山脚沿小径依次穿过黄圈，进入启真塔。登上观景台，按 E 或点「点亮灯塔」。',
+    route: [...trailCheckpoints, lantern],
+  },
 ]
 
 // Derive first-clear points from best times, so retries cannot farm rewards.
@@ -68,9 +80,12 @@ export function createJournal(read, write) {
     abandon()
     return { kind: 'cancel' }
   }
-  function step(dt, { pos, vehicle, race, active, mode, room, airborne }) {
-    if (!run || !active || mode === 2) return
+  function step(dt, { pos, vehicle, race, active, mode, room, airborne, deck, isNight }) {
+    if (!run) return
     const { job } = run
+    const beacon = job.id === 'beacon'
+    if (beacon) run.canIgnite = false
+    if (!active || mode === 2) return
     if (job.id === 'regatta') {
       // Use the actual sweep through each gate and the race's sub-frame clock.
       if (!vehicle?.kayak || race.next < 0) {
@@ -87,29 +102,50 @@ export function createJournal(read, write) {
       if (run.last || vehicle) return cancel()
       return
     }
-    if (job.id === 'survey' && vehicle) return cancel()
+    if ((job.id === 'survey' || beacon) && vehicle) return cancel()
     const moved = run.last ? Math.hypot(pos.x - run.last.x, pos.z - run.last.z) : 0
+    const goal = job.route[run.next]
+    let towerTransfer = false
+    if (beacon) {
+      const tower = room?.e.kind === 'tower'
+      // Enter from within the door's interaction radius. The gallery lift
+      // also changes X/Z, but must only connect the two floors of this tower.
+      if (deck && (!tower || !run.inTower || goal !== lantern)) return cancel()
+      towerTransfer = tower && (goal === towerDoor || goal === lantern) && (
+        (!run.inTower && Math.hypot(run.last.x - room.e.x, run.last.z - room.e.z) <= 8.5 && moved <= 11.5) ||
+        (run.inTower && run.deck !== deck && moved <= 8)
+      )
+      run.inTower = tower
+      run.deck = deck
+      run.canIgnite = deck && isNight && !airborne
+    }
     // A map jump or respawn must not count as riding or walking a leg.
-    if (moved > 1 + dt * 18) return cancel()
+    if (!towerTransfer && moved > 1 + dt * 18) return cancel()
     run.last = { x: pos.x, z: pos.z }
     run.elapsed += dt
-    const goal = job.route[run.next]
-    const inside = !room && !airborne && Math.hypot(pos.x - goal.x, pos.z - goal.z) <= goal.radius
+    if (goal === lantern) return // Only an explicit interaction lights the lamp.
+    const inside = !airborne && (goal === towerDoor
+      ? run.inTower
+      : !room && Math.hypot(pos.x - goal.x, pos.z - goal.z) <= goal.radius)
     const stopped = vehicle ? Math.abs(vehicle.speed) < 0.25 : moved < dt * 0.25
     run.hold = inside && stopped ? run.hold + dt : 0
-    if (!inside || run.hold + 1e-8 < goal.hold) return
+    if (!inside || run.hold + 1e-8 < (goal.hold ?? 0)) return
     run.hold = 0
     if (++run.next === job.route.length) return finish()
     return { kind: 'checkpoint', label: goal.label, next: run.next }
   }
   return {
     get run() { return run },
+    get beaconReady() { return run?.job.route[run.next] === lantern },
+    ignite() {
+      if (run?.canIgnite) return finish()
+    },
     get score() { return missions.reduce((total, m) => total + (best[m.id] ? m.reward : 0), 0) },
     best,
     start(id) {
       const job = missions.find((m) => m.id === id)
       if (!job || run) return false
-      run = { job, next: 0, hold: 0, elapsed: 0, last: null }
+      run = { job, next: 0, hold: 0, elapsed: 0, last: id === 'beacon' ? trailStart : null }
       return true
     },
     abandon,

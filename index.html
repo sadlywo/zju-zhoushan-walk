@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no" />
     <meta name="theme-color" content="#142a34" />
     <title>浙江大学舟山校区 · 三维漫游</title>
-    <meta name="description" content="沿中轴漫游舟山校区，去东海实验室采样、骑车送图纸，或在湖上参加皮划艇计时挑战。非官方校园漫游，支持电脑与触屏。" />
+    <meta name="description" content="步行、骑车或驾车探索浙江大学舟山、西溪与华家池校区，体验海上观测、西溪寻诗和蜻蜓点水。非官方校园漫游，支持电脑与触屏。" />
     <link rel="icon" href="./tower.svg" />
     <link rel="stylesheet" href="./src/style.css" />
     <link rel="stylesheet" href="./src/explore.css" />
@@ -15,13 +15,14 @@
     <canvas id="world" inert aria-label="浙江大学舟山校区三维场景"></canvas>
     <div id="hud" inert>
       <header>
-        <div class="brand">
+        <button class="brand" id="campusMenu" title="切换校区与出生点（C）" aria-label="切换校区与出生点">
           <img src="./tower.svg" alt="" />
           <div>
             <h1>浙江大学舟山校区</h1>
             <small>ZJU &nbsp; / &nbsp; ZHOUSHAN CAMPUS</small>
           </div>
-        </div>
+          <span class="switchHint" aria-hidden="true">切换 <svg viewBox="0 0 12 8"><path d="m1 1 5 5 5-5"/></svg></span>
+        </button>
         <nav class="glass" id="modes" aria-label="视角">
           <button data-mode="0" aria-pressed="true" title="第三人称（1）">
             <i data-icon="walk"></i>跟随
@@ -67,6 +68,8 @@
         <button id="leftRoom" hidden><kbd>4</kbd><span></span></button>
         <button id="rightRoom" hidden><kbd>5</kbd><span></span></button>
         <button id="action"><kbd>E</kbd><span></span></button>
+        <button id="descend" hidden>返回塔内</button>
+        <button id="towerView" hidden>远眺灯塔</button>
       </div>
       <div id="social" class="glass">
         <button id="wave" title="打招呼（G）"><i data-icon="wave"></i>招呼<kbd>G</kbd></button>
@@ -127,10 +130,14 @@
         <section id="choose">
           <div class="welcome">
             <div>
-              <small>START POINT</small>
-              <h2>选择出生锚点</h2>
+              <h2>选择校区与起点</h2>
             </div>
             <button id="back" aria-label="关闭">×</button>
+          </div>
+          <div id="campuses" role="group" aria-label="切换校区">
+            <button data-campus="zhoushan"><svg viewBox="0 0 24 24"><path d="m3 10 9-5 9 5M5 10h14M7 10v6m10-6v6M4 16h16M2 20q2-2 5 0t5 0 5 0 5 0M12 5V2"/></svg>舟山校区</button>
+            <button data-campus="xixi"><svg viewBox="0 0 24 24"><path d="M12 7Q8 4 2 5v13q5-1 10 2 5-3 10-2V5q-6-1-10 2v13M5 9l4 1m-4 3 4 1m6-4 4-1m-4 5 4-1"/></svg>西溪校区</button>
+            <button data-campus="huajiachi"><svg viewBox="0 0 24 24"><path d="M12 18Q5 12 12 3q7 9 0 15Zm-3-8L2 7q0 10 10 11 10-1 10-11l-7 3M5 21h14"/></svg>华家池校区</button>
           </div>
           <div class="pointGrid">
             <div id="chart"><canvas width="864" height="864" id="chartMap"></canvas></div>
@@ -205,9 +212,9 @@
         <dt>跳跃</dt>
         <dd>步行或奔跑时按空格，触屏点「跳」。持球时空格投篮，驾驶或划艇时空格制动。</dd>
         <dt>迎新向导</dt>
-        <dd>在南门广场靠近红衣志愿者小潮，按 E 了解校区和三项委托。</dd>
+        <dd>在南门广场靠近红衣志愿者小潮，按 E 了解校区和四项委托。</dd>
         <dt>舟山委托</dt>
-        <dd>按 N 或点「舟山委托」，接取东海观测、骑行送件或六门挑战。跟随箭头前往目标，完成后保存积分与最佳用时。</dd>
+        <dd>按 N 接取东海观测、骑行送件、六门挑战或点亮灯塔。跟随箭头前往目标，完成后保存积分与最佳用时。</dd>
         <dt>加速包</dt>
         <dd>室外步行时按 X 或点「加速包」，移动可冲刺 8 秒，停步暂停计时。靠近闪电标志可拾取，每 20 秒自动补充 1 包，最多 3 包。</dd>
         <dt>调整视角</dt>
@@ -223,13 +230,13 @@
         <dt>新增区域</dt>
         <dd>从南门往南是东海实验室，龙泉南楼设有教育超市。海工楼两侧门通向庭院。地下停车场在行政楼停车场旁，可步行或驾车顺坡道出入。</dd>
         <dt>进出与登塔</dt>
-        <dd>走过门洞即可进出。按 E 快捷进出、登塔或下塔</dd>
+        <dd>从大学精神石沿灯塔小径登山。按 E 入塔、登上观景台，在夜间再按 E 点灯。</dd>
         <dt>光照 / 拍照</dt>
-        <dd>T 切换晴昼与黄昏，P 保存照片</dd>
+        <dd>T 依次切换晴昼、黄昏和夜间，P 保存照片</dd>
         <dt>界面 / 全屏</dt>
         <dd>H 隐藏或显示界面，F 全屏</dd>
         <dt>角色与出生点</dt>
-        <dd>C 换脸、换装或选起点 · K 存锚点 · R 返回</dd>
+        <dd>C 切换校区、换脸、换装或选起点 · K 存锚点 · R 返回</dd>
         <dt>与行人互动</dt>
         <dd>面向行人按 G 打招呼，近身按 J 挥拳或按 L 飞踢。被击倒的行人会在地上停留片刻，再起身走回原路线。</dd>
         <dt>皮划艇</dt>
@@ -244,6 +251,7 @@
       <p>手机上用左侧摇杆移动，右侧滑动环视，双指缩放。航拍时可自由移动，切回步行后回到人物所在位置。</p>
       <footer>非官方校园漫游，首层室内和观景台为模拟空间。</footer>
     </dialog>
+    <button id="skipVista" class="glass" hidden>返回观景台</button>
     <div id="toast" role="status"></div>
     <div id="loading">
       <img src="./tower.svg" alt="" />

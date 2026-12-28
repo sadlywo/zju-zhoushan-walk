@@ -48,7 +48,7 @@ function crownMap() {
   return atlas
 }
 
-function forestMaterial() {
+export function forestMaterial() {
   const mat = new T.MeshLambertMaterial({ map: crownMap(), alphaTest: 0.34 })
   mat.onBeforeCompile = (shader) => {
     // Compensate for the transparent black pixels blended into the

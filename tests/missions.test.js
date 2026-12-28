@@ -8,6 +8,7 @@ import { architecture } from '../src/architecture.js'
 import { ground } from '../src/grounds.js'
 import { driving } from '../src/traffic.js'
 import { moveWithCollisions } from '../src/walker.js'
+import { trailStart, trailPath, trailCheckpoints } from '../src/towerTrail.js'
 import data from '../src/osm.json' with { type: 'json' }
 
 const blank = () => createJournal(() => null, () => {})
@@ -180,4 +181,80 @@ test('重玩只更新最佳用时，重载保留积分，损坏或禁用存储�
   const blocked = createJournal(fail, fail)
   assert.equal(finish(blocked, 64).saved, false)
   assert.equal(blocked.score, 100)
+})
+
+const [x, z] = trailPath.at(-1)
+const room = { e: { kind: 'tower', x, z } }
+const night = { ...active, isNight: true, deck: false }
+const lobby = { ...night, room, pos: { x, z: z - 2.6 } }
+const deck = { ...night, room, deck: true, pos: { x: x - 2, z: z - 6.1 } }
+
+function climb(journal) {
+  assert(journal.start('beacon'))
+  let pos = trailStart
+  const passed = []
+  for (const [x, z] of trailPath) {
+    if (x < trailStart.x) continue
+    const end = { x, z }
+    travel(pos, end, (p) => {
+      const result = journal.step(dt, { ...night, pos: p })
+      if (result) passed.push(result.label)
+    })
+    pos = end
+    // The visible enter button can take us inside before the last ring.
+    if (Math.hypot(x - room.e.x, z - room.e.z) < 8 && Math.abs(x - room.e.x) < 5.4) break
+  }
+  assert.deepEqual(passed, trailCheckpoints.slice(0, -1).map((p) => p.label))
+  assert(!journal.beaconReady)
+  assert.equal(journal.step(dt, lobby).label, trailCheckpoints.at(-1).label)
+  assert(journal.beaconReady)
+  assert.equal(journal.ignite(), undefined)
+  journal.step(dt, deck)
+}
+
+test('点亮灯塔需沿小径进塔、登台且在夜间主动点灯，重玩不重复发分', () => {
+  let raw = '{"survey":30}'
+  const open = () => createJournal(() => raw, (value) => { raw = value })
+  const first = open()
+  climb(first)
+  assert.equal(first.score, survey.reward)
+  for (const props of [{ isNight: false }, { mode: 2 }, { active: false }, { airborne: true }]) {
+    first.step(dt, { ...deck, ...props })
+    assert.equal(first.ignite(), undefined)
+    first.step(dt, deck)
+  }
+  first.step(dt, lobby)
+  assert.equal(first.ignite(), undefined)
+  first.step(dt, deck)
+  assert.equal(first.ignite().reward, 120)
+  assert.equal(first.ignite(), undefined)
+  assert.equal(first.beaconReady, false)
+  const retry = open()
+  assert.equal(retry.score, survey.reward + 120)
+  assert.equal(retry.best.survey, 30)
+  climb(retry)
+  assert.equal(retry.ignite().reward, 0)
+  assert(retry.best.beacon < first.best.beacon)
+  assert.equal(open().score, survey.reward + 120)
+})
+
+test('从山脚传送、上车、跳过门厅或登台后放弃均不能点灯领分', () => {
+  const journal = blank()
+  for (const frame of [lobby, deck, { ...night, pos: trailCheckpoints[0] },
+    { ...night, pos: trailStart, vehicle: { bike: true } }]) {
+    journal.start('beacon')
+    assert.equal(journal.step(dt, frame).kind, 'cancel')
+    assert.equal(journal.ignite(), undefined)
+  }
+  journal.start('beacon')
+  let from = trailStart
+  for (const point of trailCheckpoints) {
+    travel(from, point, (pos) => journal.step(dt, { ...night, pos }))
+    from = point
+  }
+  assert.equal(journal.step(dt, deck).kind, 'cancel')
+  climb(journal)
+  journal.abandon()
+  assert.equal(journal.ignite(), undefined)
+  assert.equal(journal.score, 0)
 })

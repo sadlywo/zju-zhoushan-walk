@@ -3,9 +3,9 @@ import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { dress, looks } from './appearance.js'
 import { faces, defaultFace, updatePortrait } from './faces.js'
 import { $, icon, notify } from './ui.js'
-import { stops } from './locations.js'
+import { stops as homeStops } from './locations.js'
 
-const saveKey = 'zhoushan.explorer.3'
+const outfitKey = 'zju.explorer.outfit.1'
 function portrait(walker) {
   const canvas = $('#preview')
   const renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: true })
@@ -105,10 +105,17 @@ function portrait(walker) {
   }
 }
 
-export function createSpawn(walker, map, handlers) {
+export function createSpawn(walker, map, handlers, campus) {
+  const saveKey = (campus?.id ?? 'zhoushan') + '.explorer.3'
+  const stops = campus?.stops ?? homeStops
   let pref = {}
   try {
     pref = JSON.parse(localStorage.getItem(saveKey)) || {}
+    const outfit = JSON.parse(localStorage.getItem(outfitKey) || localStorage.getItem('zhoushan.explorer.3'))
+    if (outfit) {
+      pref.look = outfit.look
+      pref.face = outfit.face
+    }
   } catch {}
   let custom = handlers.valid(pref.custom) ? pref.custom : null
   let selected = Number.isInteger(pref.look) && looks[pref.look] ? pref.look : 0,
@@ -136,8 +143,7 @@ export function createSpawn(walker, map, handlers) {
       pin.dataset.point = key
       pin.textContent = +key + 1
       pin.title = label
-      pin.style.left = 50 + (pt[1] - 72) / 10.56 + '%'
-      pin.style.top = 50 + pt[2] / 10.56 + '%'
+      map.placePin(pin, pt[1], pt[2])
       pin.onclick = btn.onclick
       $('#chart').append(pin)
       rows.push(pin)
@@ -148,7 +154,7 @@ export function createSpawn(walker, map, handlers) {
   stops.forEach((pt, i) =>
     add(String(i), pt[0], '#choices', '<b>' + String(i + 1).padStart(2, '0') + '</b>' + pt[0], pt),
   )
-  add('pool', '圆池馆', '#special', icon('pin') + '圆池馆')
+  if (!campus) add('pool', '圆池馆', '#special', icon('pin') + '圆池馆')
   add('car', '郭少的 M4 旁', '#special', icon('car') + '郭少的 M4')
   add('bike', '单车旁', '#special', icon('bike') + '单车旁')
   const marker = add('saved', '自定锚点', '#special', icon('pin') + '自定锚点')
@@ -204,6 +210,7 @@ export function createSpawn(walker, map, handlers) {
   }
   function persist() {
     try {
+      localStorage.setItem(outfitKey, JSON.stringify({look: selected, face}))
       localStorage.setItem(saveKey, JSON.stringify({ look: selected, face, anchor, custom }))
     } catch {
       notify('浏览器未允许保存，本次漫游中仍可使用')
@@ -233,7 +240,27 @@ export function createSpawn(walker, map, handlers) {
     persist()
     notify('已设为出生锚点 · ' + custom.name)
   }
-  $('#personal').onclick = open
+  $('#personal').onclick = $('#campusMenu').onclick = open
+  for (const button of document.querySelectorAll('#campuses button')) {
+    const id = button.dataset.campus
+    const current = id === (campus?.id ?? 'zhoushan')
+    button.setAttribute('aria-pressed', current)
+    button.onclick = () => {
+      if (current) return
+      // Recreate only the selected world. A full navigation also releases
+      // WebGL textures on small devices and works in the single-file edition.
+      try {
+        localStorage.setItem(outfitKey, JSON.stringify({look: choice, face: draftFace}))
+      } catch {}
+      const url = new URL(location.href)
+      url.searchParams.delete('start')
+      const time = handlers.time()
+      if (time === 'day') url.searchParams.delete('time')
+      else url.searchParams.set('time', time)
+      url.searchParams.set('campus', id)
+      location.assign(url.href)
+    }
+  }
   $('#begin').onclick = () => {
     anchor = draft
     wear()
@@ -271,10 +298,5 @@ export function createSpawn(walker, map, handlers) {
     dress(walker.root, selected, { face })
     respawn()
   }
-  function reopen() {
-    begun = false
-    panel.close()
-    open()
-  }
-  return { open, reopen, pin, respawn, startAt, draw: viewer.draw }
+  return { open, pin, respawn, startAt, draw: viewer.draw }
 }

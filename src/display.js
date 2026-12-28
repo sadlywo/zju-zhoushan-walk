@@ -91,7 +91,7 @@ export function loadCampus(panel, models) {
     const error = await pending
     if (error) throw error
     bar.style.width = '96%'
-    await phase('正在绘制舟山校区…')
+    await phase('正在绘制校园场景…')
   }
   return { phase, finish }
 }

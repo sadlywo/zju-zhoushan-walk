@@ -289,6 +289,7 @@ export function driving(kit, data, surfaceHeight, available, roadside) {
   let active = null,
     lastPeople = []
   function land(x, z) {
+    if (data.drivable) return data.drivable(x, z)
     const plaza = z >= 290 && z < 331 && x > -42 && x < 36
     return (
       (plaza || inNorthPlaza(x, z) || inDonghai(x, z) || inside(x, z, data.boundary)) &&
@@ -396,7 +397,7 @@ export function driving(kit, data, surfaceHeight, available, roadside) {
       car.brake = brake || target * car.speed < 0
       const power = car.brake ? 6 : target === 0 ? 1.6 : 2.8
       car.speed += T.MathUtils.clamp(target - car.speed, -power * dt, power * dt)
-    } else accelerate(car, dt, throttle, brake, onRamp(b.x, b.z) || below(b.x, b.z, b.y))
+    } else accelerate(car, dt, throttle, brake, !data.drivable && (onRamp(b.x, b.z) || below(b.x, b.z, b.y)))
     const limit = bike ? 0.4 : steeringLimit(car.speed, m.axle)
     car.steer = T.MathUtils.damp(car.steer, -T.MathUtils.clamp(steer, -1, 1) * limit, 9, dt)
     car.signal = Math.abs(car.steer) > limit * 0.37 ? Math.sign(car.steer) : 0
@@ -463,9 +464,9 @@ export function driving(kit, data, surfaceHeight, available, roadside) {
   }
 }
 
-export function createTraffic(scene, kit, data, surfaceHeight) {
+export function createTraffic(scene, kit, data, surfaceHeight, routes) {
   // Short paved return lane just behind the south approach's zebra crossing.
-  kit.box(-3, 0.021, 326.5, 51, 0.036, 2.75, 0x65686a, 0, 0xffffff, false)
+  if (!routes) kit.box(-3, 0.021, 326.5, 51, 0.036, 2.75, 0x65686a, 0, 0xffffff, false)
   const cars = [],
     available = []
   const roadside = createRoadside(surfaceHeight, createImpactFX(scene))
@@ -510,17 +511,22 @@ export function createTraffic(scene, kit, data, surfaceHeight) {
     if (surfaceHeight(x, z) < 0)
       kit.box(x, -0.014, z, m.w + 0.59, 0.032, m.d + 0.52, 0x969b99, rot, 0xffffff, false)
   }
-  park('郭少的宝马 · M4', 'm4', 0x1268d9, -9.2, 316.2, 0)
-  park('绯红 · Veloce GT', 'veloce', 0xe81424, -20.55, 309.7, 0)
-  park('流金 · Fulmine R', 'fulmine', 0xffb600, 14.1, 309.7, -0.015)
-  park('冰蓝 · Brezza S', 'brezza', 0x37d7ff, -23.15, 63, PI)
-  park('紫曜 · Ombra X', 'ombra', 0x8034ed, 374, 22.9, -PI / 2)
-  park('珠白 · Lunga LT', 'lunga', 0xf3f1eb, -148, 280, PI / 2)
-  park('图书馆 · 白色 SUV', 'suv', white, -33.5, 48.5, PI)
-  park('教学楼 · 银灰轿车', 'sedan', silver, 212.1, 119.5, PI / 2)
-  park('宿舍 · 红色轿车', 'sedan', red, 45, -269, PI * 0.75)
-  park('圆池馆 · 蓝色 SUV', 'suv', navy, -248, 130.54, PI / 2)
-  for (const line of lines) {
+  if (routes) {
+    for (const bay of routes.parking) park(...bay)
+  } else parkAtZhoushan()
+  function parkAtZhoushan() {
+    park('郭少的宝马 · M4', 'm4', 0x1268d9, -9.2, 316.2, 0)
+    park('绯红 · Veloce GT', 'veloce', 0xe81424, -20.55, 309.7, 0)
+    park('流金 · Fulmine R', 'fulmine', 0xffb600, 14.1, 309.7, -0.015)
+    park('冰蓝 · Brezza S', 'brezza', 0x37d7ff, -23.15, 63, PI)
+    park('紫曜 · Ombra X', 'ombra', 0x8034ed, 374, 22.9, -PI / 2)
+    park('珠白 · Lunga LT', 'lunga', 0xf3f1eb, -148, 280, PI / 2)
+    park('图书馆 · 白色 SUV', 'suv', white, -33.5, 48.5, PI)
+    park('教学楼 · 银灰轿车', 'sedan', silver, 212.1, 119.5, PI / 2)
+    park('宿舍 · 红色轿车', 'sedan', red, 45, -269, PI * 0.75)
+    park('圆池馆 · 蓝色 SUV', 'suv', navy, -248, 130.54, PI / 2)
+  }
+  for (const line of routes?.lines ?? lines) {
     const lane = route(line)
     const convoy = line.fleet.map(([fraction, type, color], i) => {
       const car = add(type, color, 0, 0, 0, true)
@@ -538,35 +544,38 @@ export function createTraffic(scene, kit, data, surfaceHeight) {
     })
     convoy.forEach((car) => (car.convoy = convoy))
   }
-  // Only vacant bays, including clearance for existing cars and trees.
-  const paint = [silver, red, white, navy, grey]
-  const bays = []
-  for (let i = 0; i < 10; i++) {
-    for (const side of [-1, 1]) {
-      const x = 114.8 + i * 2.8,
-        z = 257.52 + side * 8
-      if (kit.colliders.some((b) => Math.abs(b.x - x) < 1.11 + b.w / 2 && Math.abs(b.z - z) < 2.5 + b.d / 2))
-        continue
-      bays.push({ x, z, i, side })
+  if (!routes) fillGarage()
+  function fillGarage() {
+    // Only vacant bays, including clearance for existing cars and trees.
+    const paint = [silver, red, white, navy, grey]
+    const bays = []
+    for (let i = 0; i < 10; i++) {
+      for (const side of [-1, 1]) {
+        const x = 114.8 + i * 2.8,
+          z = 257.52 + side * 8
+        if (kit.colliders.some((b) => Math.abs(b.x - x) < 1.11 + b.w / 2 && Math.abs(b.z - z) < 2.5 + b.d / 2))
+          continue
+        bays.push({ x, z, i, side })
+      }
     }
-  }
-  const limit = available.length + 6
-  for (const { x, z, i, side } of bays) {
-    if (available.length === limit) break
-    park(
-      '行政楼停车场 ' + (i + 1) + (side > 0 ? ' 南' : ' 北'),
-      i % 2 ? 'sedan' : 'suv',
-      paint[(i + 2) % 5],
-      x,
-      z,
-      side < 0 ? PI : 0,
-    )
-  }
-  for (const [i, x] of garageBays.entries()) {
-    const car = add(i % 3 === 0 ? 'suv' : 'sedan', paint[i % paint.length], x, 216.95, 0, false)
-    car.body.y = car.position.y = B1
-    car.name = '地下停车场 · A' + String(i + 1).padStart(2, '0')
-    available.push(car)
+    const limit = available.length + 6
+    for (const { x, z, i, side } of bays) {
+      if (available.length === limit) break
+      park(
+        '行政楼停车场 ' + (i + 1) + (side > 0 ? ' 南' : ' 北'),
+        i % 2 ? 'sedan' : 'suv',
+        paint[(i + 2) % 5],
+        x,
+        z,
+        side < 0 ? PI : 0,
+      )
+    }
+    for (const [i, x] of garageBays.entries()) {
+      const car = add(i % 3 === 0 ? 'suv' : 'sedan', paint[i % paint.length], x, 216.95, 0, false)
+      car.body.y = car.position.y = B1
+      car.name = '地下停车场 · A' + String(i + 1).padStart(2, '0')
+      available.push(car)
+    }
   }
   const moving = cars.filter((car) => car.body.autonomous)
   available.push(...moving)
@@ -575,7 +584,7 @@ export function createTraffic(scene, kit, data, surfaceHeight) {
     if (p) car.spawn = { x: p.x, y: p.y, z: p.z }
   }
   if (available[0]?.body.x === -9.2) available[0].spawn = { x: -7.15, z: 316.1 }
-  const draw = vehicleMeshes(scene, kit, cars, surfaceHeight)
+  const draw = vehicleMeshes(scene, kit, cars, surfaceHeight, routes ? () => 0 : grade)
   let time = 0
   let count = 0,
     blockers = []
@@ -1327,7 +1336,7 @@ function contactShade() {
   return new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false })
 }
 
-function vehicleMeshes(scene, kit, cars, surfaceHeight) {
+function vehicleMeshes(scene, kit, cars, surfaceHeight, slope) {
   const featured = cars.find((c) => c.type === 'm4')
   const coupe = featured && createM4(scene, kit, featured)
   for (const car of cars) if (exoticModels[car.type]) car.drawExotic = createExotic(scene, kit, car)
@@ -1430,9 +1439,9 @@ function vehicleMeshes(scene, kit, cars, surfaceHeight) {
       car.yaw = Math.atan2(Math.sin(b.rot), -Math.cos(b.rot))
       transform.position.copy(car.position)
       transform.rotation.set(
-        -grade(b.x, b.z) * Math.cos(b.rot),
+        -slope(b.x, b.z) * Math.cos(b.rot),
         b.rot,
-        grade(b.x, b.z) * Math.sin(b.rot),
+        slope(b.x, b.z) * Math.sin(b.rot),
         'YXZ',
       )
       transform.updateMatrix()

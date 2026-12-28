@@ -11,6 +11,7 @@ import { buildLibrarySteps, libraryHeight, LIBRARY_RISE } from './librarySteps.j
 import { pavilionHeight, underLibrary } from './libraryBase.js'
 import { inNorthPlaza, northSquare } from './northGate.js'
 import { buildStadium, insideStadium, stadiumApron, stadiumHeight, stadiumTerrain } from './stadium.js'
+import { buildTowerTrail, trailPath } from './towerTrail.js'
 
 export function ground(x, z, altitude = 0) {
   const garage = garageHeight(x, z, altitude)
@@ -67,7 +68,7 @@ function distanceToSegmentSquared(x, z, [a, b], [c, d]) {
 
 // Retain the actual walking surfaces in small horizontal cells. Sampling
 // rendered triangles also works on curved paths on the slope below the tower.
-export function makeSurfaceIndex() {
+export function makeSurfaceIndex(terrainHeight = ground) {
   const cells = new Map()
   const cell = (n) => Math.floor(n / 12)
   function add(geometry) {
@@ -97,7 +98,7 @@ export function makeSurfaceIndex() {
     }
   }
   function height(x, z, altitude = 0) {
-    const terrain = ground(x, z, altitude)
+    const terrain = terrainHeight(x, z, altitude)
     if (terrain < 0) return terrain
     let y = Math.max(-0.008, terrain - 0.01)
     const bucket = cells.get(cell(x) * 1024 + cell(z))
@@ -209,7 +210,11 @@ export function grounds(scene, kit, data) {
   for (let { points: p, role, width: w, id, name } of data.roads) {
     if (role === 'city' && !name && p.length < 3) continue
     if (role === 'walk') {
-      strip(p, w, 0.095, sand, 0, true)
+      if (id === 543898950) {
+        // The tower steps replace only the shared stretch of this switchback.
+        strip(p.slice(0, 12), w, 0.095, sand, 0, true)
+        strip(p.slice(15), w, 0.095, sand, 0, true)
+      } else strip(p, w, 0.095, sand, 0, true)
       continue
     }
     if (role === 'main') w = 9.6
@@ -246,6 +251,7 @@ export function grounds(scene, kit, data) {
       }
     }
   }
+  buildTowerTrail(kit, ground, surfaces, paving.map)
   northSquare({ plane, asphalt, paving, sidewalk, stripe, curb, flora, tree, bench, lamp })
   plane(-3, 302, 61, 48, 0.042, asphalt)
   plane(-3, 279, 57, 8, 0.038, asphalt)
@@ -371,7 +377,11 @@ export function grounds(scene, kit, data) {
       tree(treeX, z, 6.1 + rand() * 2.7, j % 6 === 2 ? 'autumn' : 'camphor')
       if (j % 3 === 0) bench(-4 + s * 7.4, z + 4, (-s * PI) / 2)
       if (j % 2 === 0) lamp(-4 + s * 10.6, z + 4, (s * PI) / 2)
-      if (Math.abs(z - 96) > 5 && z < 270) tree(-4 + s * 24.45, z, 7 + rand() * 3.5, 'camphor')
+      if (Math.abs(z - 96) > 5 && z < 270) {
+        // Leave an opening in the east avenue for the trailhead.
+        const treeZ = s === 1 && j === 8 ? z + 3.8 : z
+        tree(-4 + s * 24.45, treeZ, 7 + rand() * 3.5, 'camphor')
+      }
     }
     for (let j = 0; j < 5; j++) {
       const x = -3 + s * (32 + j * 7.7)
@@ -416,6 +426,10 @@ export function grounds(scene, kit, data) {
     }
     return false
   }
+  function nearTrail(x, z) {
+    if (x < 14 || x > 134 || z < 144 || z > 168) return false
+    return trailPath.some((p, i) => i > 0 && distanceToSegmentSquared(x, z, trailPath[i - 1], p) < 4.2 ** 2)
+  }
   // Preserve seeded placements elsewhere when the clinic loop changes.
   // Draw the same candidates, then omit trees on the revised carriageway.
   const survey = data.roads.map((r) => (r.surveyPoints ? { ...r, points: r.surveyPoints } : r))
@@ -438,7 +452,7 @@ export function grounds(scene, kit, data) {
     const h = 5 + rand() * 6,
       kind = rand() < 0.08 ? 'autumn' : rand() < 0.18 ? 'pine' : 'camphor',
       shrubSize = i % 3 === 0 ? 1 + rand() * 1.2 : 0
-    if ((Math.abs(x - 127.4) < 18 && Math.abs(z - 257.52) < 15) || nearRoad(x, z, revised)) continue
+    if ((Math.abs(x - 127.4) < 18 && Math.abs(z - 257.52) < 15) || nearRoad(x, z, revised) || nearTrail(x, z)) continue
     tree(x, z, h, kind)
     if (shrubSize) flora.shrub(x + 0.87, z + 1.6, shrubSize)
   }
@@ -454,8 +468,10 @@ export function grounds(scene, kit, data) {
       (z > 125 && z < 176 && x > 94 && x < 122)
     )
       continue
-    tree(x, z, 5 + rand() * 5.7, rand() < 0.24 ? 'pine' : 'camphor')
-    flora.shrub(x, z, 2.35 + rand(), y)
+    const h = 5 + rand() * 5.7, kind = rand() < 0.24 ? 'pine' : 'camphor', size = 2.35 + rand()
+    if (nearTrail(x, z)) continue
+    tree(x, z, h, kind)
+    flora.shrub(x, z, size, y)
   }
   for (let i = 0; i < 31; i++) {
     const x = 310 + (i % 6) * 12 + rand() * 2,
@@ -605,15 +621,17 @@ function mountains(scene, kit, map, boundary) {
   }
 }
 
-function createWater(scene, kit, points) {
-  const shape = new T.Shape(points.map(([x, z]) => new T.Vector2(x, -z)))
-  const geo = new T.ShapeGeometry(shape)
+export function createWater(scene, kit, outline, options = {}) {
+  const { elevation = 0.072, shores = [outline], close } = options
+  const shapes = shores.map(ring => new T.Shape(ring.map(([x, z]) => new T.Vector2(x, -z))))
+  const geo = new T.ShapeGeometry(shapes)
   const lake = new Reflector(geo, { textureWidth: 726, textureHeight: 456, multisample: 0, clipBias: 0.001 })
   lake.rotation.x = -PI / 2
-  lake.position.y = 0.072
+  lake.position.y = elevation
   lake.material.uniforms.t = { value: 0 }
+  lake.material.uniforms.isNight = kit.waterNight ??= { value: 0 }
   lake.material.fragmentShader =
-    'uniform float t;\n' +
+    'uniform float t;\nuniform float isNight;\n' +
     lake.material.fragmentShader
       .replace(
         'vec4 base = texture2DProj( tDiffuse, vUv );',
@@ -625,23 +643,23 @@ function createWater(scene, kit, points) {
       )
       .replace(
         'blendOverlay( base.rgb, color )',
-        'base.rgb*vec3(.37,.53,.50)+vec3(.028,.068,.049)+waves*.013',
+        'base.rgb*vec3(.37,.53,.50)+mix(vec3(.028,.068,.049)+waves*.013,vec3(.002,.007,.019)+waves*.003,isNight)',
       )
   scene.add(lake)
   const far = new T.Mesh(geo, new T.MeshPhongMaterial({ color: 0x327577, shininess: 76 }))
   far.rotation.x = -PI / 2
-  far.position.y = 0.07
+  far.position.y = elevation - 0.002
   scene.add(far)
-  for (let i = 0; i < points.length; i++) {
+  for (const points of shores) for (let i = 0; i < points.length; i++) {
     const [x, z] = points[i],
       [u, v] = points[(i + 1) % points.length]
     const a = Math.atan2(x - u, z - v),
       length = Math.hypot(u - x, v - z)
-    kit.box((x + u) / 2, 0.062, (z + v) / 2, 0.26, 0.21, length + 0.13, 0x837865, a)
+    kit.box((x + u) / 2, elevation - 0.01, (z + v) / 2, 0.26, 0.21, length + 0.13, 0x837865, a)
     kit.obstacle((x + u) / 2, (z + v) / 2, 0.21, length + 0.17, a, 0.2)
   }
   return (time, camera) => {
-    lake.visible = Math.hypot(camera.position.x - 218, camera.position.z - 193, camera.position.y) < 156
+    lake.visible = close ? close(camera.position) : Math.hypot(camera.position.x - 218, camera.position.z - 193, camera.position.y) < 156
     far.visible = !lake.visible
     lake.material.uniforms.t.value = time
   }
