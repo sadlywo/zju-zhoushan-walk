@@ -6,11 +6,17 @@ const profiles = {
   m4:      { limit: 162, thrust: 11,  brake: 21, gears: 7 },
   veloce:  { limit: 198, thrust: 13,  brake: 24, gears: 7 },
   fulmine: { limit: 216, thrust: 14,  brake: 26, gears: 8 },
+  brezza:  { limit: 204, thrust: 13.6, brake: 25, gears: 7 },
+  ombra:   { limit: 234, thrust: 16,   brake: 31, gears: 8 },
+  lunga:   { limit: 225, thrust: 14.8, brake: 29, gears: 8 },
 }
 export const grandTourers = {
   m4: { label: '郭少的 M4', eye: [0.37, 1.116, -0.245] },
   veloce: { label: 'Veloce GT', eye: [0.365, 0.997, -0.27] },
   fulmine: { label: 'Fulmine R', eye: [0.365, 0.997, -0.27] },
+  brezza: { label: 'Brezza S', eye: [0.365, 0.997, -0.27] },
+  ombra: { label: 'Ombra X', eye: [0.365, 0.997, -0.27] },
+  lunga: { label: 'Lunga LT', eye: [0.365, 0.997, -0.27] },
 }
 
 export function tune(type) {

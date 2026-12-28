@@ -328,6 +328,30 @@
   background: #fff8d8;
   color: #7c5112;
 }
+#fleet [data-model='brezza'] {
+  background: #d9f7ff;
+  color: #075e7c;
+}
+#fleet [data-model='ombra'] {
+  background: #efe6ff;
+  color: #5e28a3;
+}
+#fleet [data-model='lunga'] {
+  background: #f9f8f3;
+  color: #6b5126;
+}
+#fleetPins [data-model='brezza'] {
+  background: #28ccf1;
+  color: #083745;
+}
+#fleetPins [data-model='ombra'] {
+  background: #8034ed;
+}
+#fleetPins [data-model='lunga'] {
+  background: #faf8ed;
+  color: #6b5126;
+  box-shadow: 0 0 0 2px #af8a4e;
+}
 #fleetPins [data-model] {
   z-index: 3;
   border: 2px solid white;

@@ -232,6 +232,18 @@ class Surface {
       this.point(b.clone().addScaledVector(offset, r2), tone, i / sides, (a.y + a.distanceTo(b)) * 5)
     }
     this.strip(first, sides)
+    if (a.lengthSq() === 0) {
+      // The underside of a trunk becomes visible when it breaks free.
+      // Duplicate the rim so the cut face keeps a sharp edge against the bark.
+      const center = this.positions.length / 3
+      this.point(a, new THREE.Color(0xe8b57e), 0.5, 0.5)
+      const wood = new THREE.Color(0xc78d54)
+      for (let i = 0; i <= sides; i++) {
+        const p = new THREE.Vector3().fromArray(this.positions, (first + i * 2) * 3)
+        this.point(p, wood, 0.5 + p.x * 3, 0.5 + p.z * 3)
+        if (i > 0) this.indices.push(center, center + i, center + i + 1)
+      }
+    }
   }
   // A bowed strip of foliage. Curvature keeps crowns visible from above.
   spray(origin, bearing, width, length, pitch, bend, light, steps = 2) {
@@ -441,8 +453,8 @@ function furniture(kind) {
   const steel = 0x34434b,
     trim = 0x9aa9a9
   const board = (w, h, d, ...args) => part(new THREE.BoxGeometry(w, h, d), ...args)
+  const tube = (top, bottom, h, rows = 1) => new THREE.CylinderGeometry(top, bottom, h, 12, rows)
   if (kind === 'lamp') {
-    const tube = (top, bottom, h) => new THREE.CylinderGeometry(top, bottom, h, 12)
     part(tube(0.154, 0.175, 0.132), steel, 0, 0.066, 0)
     part(tube(0.086, 0.11, 0.65), steel, 0, 0.426, 0)
     part(tube(0.089, 0.089, 0.062), trim, 0, 0.76, 0)
@@ -450,6 +462,35 @@ function furniture(kind) {
     part(tube(0.038, 0.042, 0.83), steel, 0, 4.96, 0.375, 1.42)
     board(0.36, 0.093, 0.756, steel, 0, 5.02, 0.895)
     board(0.313, 0.039, 0.637, 0xfff5d5, 0, 4.961, 0.908)
+  } else if (kind === 'pole') {
+    // Tapered cast concrete, with weathering baked into the shared mesh.
+    const shaft = tube(0.104, 0.19, 8.34, 72)
+    part(shaft, 0xb8b6aa, 0, 4.17, 0)
+    const grain = randomStream(1682)
+    const colors = shaft.getAttribute('color')
+    for (let i = 0; i < colors.count; i++) {
+      const shade = grain(0.79, 1.13)
+      colors.setXYZ(i, colors.getX(i) * shade, colors.getY(i) * shade, colors.getZ(i) * shade)
+    }
+    part(tube(0.105, 0.114, 0.08), trim, 0, 8.36, 0)
+    for (let i = 0; i < 7; i++) {
+      const r = 0.191 - i * 0.0014
+      part(tube(r, r + 0.0014, 0.14), i % 2 ? 0xf7b92d : 0x2d3030, 0, 0.29 + i * 0.14, 0)
+    }
+    // Paired steel channels, diagonals, pins and glazed porcelain skirts.
+    for (const y of [6.91, 7.73]) part(tube(0.135, 0.135, 0.107), steel, 0, y, 0)
+    for (const side of [-1, 1]) {
+      board(2.5, 0.115, 0.063, trim, 0, 7.73, side * 0.139)
+      board(2.5, 0.029, 0.102, steel, 0, 7.68, side * 0.15)
+      part(new THREE.BoxGeometry(0.055, 1.17, 0.047).rotateZ(-side * 0.8), trim, side * 0.465, 7.3, 0.139)
+    }
+    for (const x of [-1.06, -0.49, 0.49, 1.06]) {
+      board(0.16, 0.032, 0.388, steel, x, 7.8, 0)
+      part(tube(0.024, 0.035, 0.424), trim, x, 8, 0)
+      part(tube(0.064, 0.048, 0.25), 0x335e68, x, 8.01, 0)
+      for (let i = 0; i < 3; i++) part(tube(0.058, 0.114, 0.057), 0x7ab2b4, x, 7.914 + 0.082 * i, 0)
+      part(tube(0.064, 0.06, 0.043), steel, x, 8.176, 0)
+    }
   } else {
     const wood = [0x955b33, 0xb37441, 0x9b6138, 0xa46d42, 0xaa693b]
     for (const side of [-0.672, 0.672]) {
@@ -550,8 +591,52 @@ export function createLandscape(scene, seed = 42) {
   const closeups = []
   const clock = { value: 0 }
   const last = vec(Infinity, 0, 0)
+  const axis = new THREE.Vector3()
+  const bounds = new THREE.Sphere()
   let built = false
 
+  // Fine branches use compact, camera-dependent slots. A moving tree must
+  // also update those slots between camera moves, including when parked.
+  function redraw({ draws, matrix }) {
+    for (const { mesh, index, slots } of draws) {
+      const slot = slots ? slots[index] : index
+      if (slot < 0) continue
+      mesh.setMatrixAt(slot, matrix)
+      mesh.instanceMatrix.addUpdateRange(slot * 16, 16)
+      mesh.instanceMatrix.needsUpdate = true
+      if (mesh.frustumCulled && mesh.boundingSphere) {
+        // Preserve culling for both the main camera and the shadow camera.
+        mesh.boundingSphere.union(bounds.copy(mesh.geometry.boundingSphere).applyMatrix4(matrix))
+      }
+    }
+  }
+  function movable(entry, height) {
+    const { matrix, contact } = entry
+    const x = matrix.elements[12], y = matrix.elements[13], z = matrix.elements[14]
+    entry.draws = []
+    if (contact) contact.draws = []
+    let upright, footprint
+    function pose(angle, dx = 0, dz = 1, lift = 0) {
+      upright ??= matrix.clone()
+      // Apply a world-space rotation about the root, retaining scale and yaw.
+      if (angle === 0) matrix.copy(upright)
+      else matrix.makeRotationAxis(axis.set(dz, 0, -dx), angle).multiply(upright)
+      matrix.setPosition(x, y + lift, z)
+      redraw(entry)
+      if (!contact) return
+      footprint ??= contact.matrix.clone()
+      const reach = height * Math.sin(angle)
+      if (reach === 0) contact.matrix.copy(footprint)
+      else {
+        const width = axis.setFromMatrixColumn(footprint, 0).length()
+        contact.matrix.makeRotationY(Math.atan2(dx, dz))
+          .scale(axis.set(width, 1, width + 1.24 * Math.abs(reach)))
+          .setPosition(x + dx * reach * 0.5, 0.029, z + dz * reach * 0.5)
+      }
+      redraw(contact)
+    }
+    return { pose }
+  }
   function place(kind, x, z, rot, sx, sy, sz, shadeW, shadeD = shadeW, y = 0) {
     const rotation = new THREE.Quaternion().setFromAxisAngle(up, rot)
     const matrix = new THREE.Matrix4().compose(vec(x, y, z), rotation, vec(sx, sy, sz))
@@ -560,16 +645,20 @@ export function createLandscape(scene, seed = 42) {
       palette &&
       new THREE.Color(palette[Math.floor(random(0, palette.length))]).multiplyScalar(random(0.88, 1.13))
     if (!groups.has(kind)) groups.set(kind, [])
-    groups.get(kind).push({ matrix, color })
-    if (y === 0)
-      contacts.push({
+    const entry = { matrix, color }
+    groups.get(kind).push(entry)
+    if (y === 0) {
+      entry.contact = {
         matrix: new THREE.Matrix4().compose(vec(x, 0.029, z), rotation, vec(shadeW, 1, shadeD)),
-      })
+      }
+      contacts.push(entry.contact)
+    }
+    return entry
   }
   function tree(x, z, height = 7, type = 'camphor', y = 0) {
     const kind = Object.hasOwn(palettes, type) ? type : 'camphor'
     const width = height * random(0.88, 1.08)
-    place(
+    const entry = place(
       kind,
       x,
       z,
@@ -581,23 +670,29 @@ export function createLandscape(scene, seed = 42) {
       width * 0.71,
       y,
     )
+    return movable(entry, height)
   }
   function shrub(x, z, size = 1, y = 0) {
     place('shrub', x, z, random(0, TAU), size, size * random(0.68, 0.95), size, size * 1.94, size * 1.94, y)
   }
   function lamp(x, z, rot = 0) {
-    place('lamp', x, z, rot, 1, 1, 1, 0.93)
+    return movable(place('lamp', x, z, rot, 1, 1, 1, 0.93), 5.07)
+  }
+  function pole(x, z, rot = 0) {
+    return movable(place('pole', x, z, rot, 1, 1, 1, 1.06), 8.4)
   }
   function bench(x, z, rot = 0) {
     place('bench', x, z, rot, 1, 1, 1, 2.65, 1.3)
   }
-  function batch(name, entries, geometry, material, tinted = false, shadow = true) {
+  function batch(name, entries, geometry, material, tinted = false, shadow = true, slots = null) {
     const mesh = new THREE.InstancedMesh(geometry, material, entries.length)
     mesh.name = 'landscape/' + name
     entries.forEach((entry, index) => {
       mesh.setMatrixAt(index, entry.matrix)
       if (tinted) mesh.setColorAt(index, entry.color)
+      entry.draws?.push({ mesh, index, slots })
     })
+    if (slots || entries.some((entry) => entry.draws)) mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
     mesh.castShadow = mesh.receiveShadow = shadow
     scene.add(mesh)
     return mesh
@@ -605,25 +700,29 @@ export function createLandscape(scene, seed = 42) {
   // All trees retain their base crown. Branch tips, roots and grass are
   // additional instanced meshes that need only the closest transforms.
   function detail(name, entries, geometry, material, radius, tinted = false) {
-    const mesh = batch(name, entries, geometry, material, tinted, false)
+    const slots = entries.some((entry) => entry.draws) ? new Int32Array(entries.length).fill(-1) : null
+    const mesh = batch(name, entries, geometry, material, tinted, false, slots)
     mesh.receiveShadow = true
     mesh.visible = false
     mesh.count = 0
     mesh.frustumCulled = false
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
     if (tinted) mesh.instanceColor.setUsage(THREE.DynamicDrawUsage)
-    closeups.push({ mesh, entries, range: radius * radius })
+    closeups.push({ mesh, entries, slots, range: radius * radius })
   }
   function update(time, camera) {
     clock.value = time
     const p = camera.position
     if (last.distanceToSquared(p) < 4) return
     last.copy(p)
-    for (const { mesh, entries, range } of closeups) {
+    for (const { mesh, entries, slots, range } of closeups) {
       let n = 0
-      for (const { matrix, color } of entries) {
+      slots?.fill(-1)
+      for (let i = 0; i < entries.length; i++) {
+        const { matrix, color } = entries[i]
         const m = matrix.elements
         if ((p.x - m[12]) ** 2 + (p.y - m[13]) ** 2 + (p.z - m[14]) ** 2 > range) continue
+        if (slots) slots[i] = n
         mesh.setMatrixAt(n, matrix)
         if (mesh.instanceColor) mesh.setColorAt(n, color)
         n++
@@ -652,7 +751,7 @@ export function createLandscape(scene, seed = 42) {
       return leaves.get(kind)
     }
     for (const [kind, entries] of groups) {
-      if (kind === 'lamp' || kind === 'bench') {
+      if (kind === 'lamp' || kind === 'bench' || kind === 'pole') {
         batch(kind, entries, furniture(kind), solid)
         continue
       }
@@ -714,5 +813,5 @@ export function createLandscape(scene, seed = 42) {
     groups.clear()
     contacts.length = 0
   }
-  return { tree, shrub, lamp, bench, finish, update }
+  return { tree, shrub, lamp, pole, bench, finish, update }
 }

@@ -115,11 +115,11 @@ test('南门首车为蓝色 M4，车辆模型跟随实际转向和位移，驾�
   assert.ok(!driver.visible)
 })
 
-test('南门两台超跑可以进驾驶舱、转向，远处显示低精度模型', () => {
+test('找车列表前六辆为 M4 和五台超跑，可进驾驶舱、转向，远处使用低精度模型', () => {
   const { cars, scene } = setup()
-  assert.deepEqual(cars.cars.slice(0, 3).map((c) => c.type), ['m4', 'veloce', 'fulmine'])
-  assert.equal(cars.cars.length, 42)
-  for (const car of cars.cars.slice(1, 3)) {
+  assert.deepEqual(cars.cars.slice(0, 6).map((c) => c.type), ['m4', 'veloce', 'fulmine', 'brezza', 'ombra', 'lunga'])
+  assert.equal(cars.cars.length, 45)
+  for (const car of cars.cars.slice(1, 6)) {
     const root = scene.getObjectByName('traffic/' + car.type)
     const wheel = root.getObjectByName('Steering')
     const driver = root.getObjectByName('Driver')
@@ -142,7 +142,8 @@ test('南门两台超跑可以进驾驶舱、转向，远处显示低精度模�
 test('各车型分档加速，高速转向保持方向，制动后可倒车', () => {
   const { cars } = setup()
   const track = { ...data, boundary: [[-100,-900],[100,-900],[100,300],[-100,300]], water: [{points: []}] }
-  for (const [type, limit] of Object.entries({ bus: 72, suv: 99, sedan: 108, m4: 162, veloce: 198, fulmine: 216 })) {
+  const limits = { bus: 72, suv: 99, sedan: 108, m4: 162, veloce: 198, fulmine: 216, brezza: 204, ombra: 234, lunga: 225 }
+  for (const [type, limit] of Object.entries(limits)) {
     const car = cars.cars.find((c) => c.type === type)
     const drive = driving({ colliders: [] }, track, () => 0, [car])
     Object.assign(car.body, { x: 0, z: 0, rot: Math.PI })
@@ -181,14 +182,14 @@ test('两台超跑开局立即加速都能穿过南门，接驳车顺利驶出�
   }
 })
 
-test('216 km/h 低帧率行驶仍不能穿过薄护栏', () => {
+test('234 km/h 低帧率行驶仍不能穿过薄护栏', () => {
   const { cars } = setup()
-  const car = cars.cars.find((c) => c.type === 'fulmine')
+  const car = cars.cars.find((c) => c.type === 'ombra')
   const wall = { x: 0, z: 100, w: 12, d: 0.02, h: 1 }
   const drive = driving({ colliders: [wall] }, data, () => 0, [car])
   Object.assign(car.body, { x: 0, z: 103, rot: Math.PI })
   assert(drive.enter(car))
-  car.speed = 60
+  car.speed = 65
   drive.drive(car, 0.1, 1, 0, false)
   assert.equal(car.speed, 0)
   assert(car.body.z > 100 + car.body.d / 2 && car.body.z < 103)

@@ -66,7 +66,7 @@ export function northSquare({ plane, asphalt, paving, sidewalk, stripe, curb, fl
       flora.shrub(...northPoint(side * (17.4 + j * 0.74), 1.6), 1.12 + (j % 4) * 0.08)
     }
     for (let j = 0; j < 5; ++j)
-      flora.tree(...northPoint(side * (13.5 + j * 10), -27.3), 5.2 + (j % 2) * 1.4, 'camphor')
+      tree(...northPoint(side * (13.5 + j * 10), -27.3), 5.2 + (j % 2) * 1.4, 'camphor')
   }
   for (let j = 0; j < 7; j++) {
     flora.tree(...northPoint(12, -35 - 9.4 * j), 7 + (j % 4), 'camphor')

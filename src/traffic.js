@@ -10,6 +10,8 @@ import { inNorthPlaza } from './northGate.js'
 import { createM4, m4Dimensions } from './m4.js'
 import { createExotic, exoticModels } from './exotics.js'
 import { accelerate, steeringLimit } from './drivetrain.js'
+import { canTopple, createRoadside } from './roadside.js'
+import { createImpactFX } from './impactFX.js'
 
 const PI = Math.PI
 const models = {
@@ -283,7 +285,7 @@ function chassisHeight(surfaceHeight, body) {
   return body.bike ? h : Math.max(body.z > 325 && body.z < 329 ? 0.039 : 0, h)
 }
 
-export function driving(kit, data, surfaceHeight, available) {
+export function driving(kit, data, surfaceHeight, available, roadside) {
   let active = null,
     lastPeople = []
   function land(x, z) {
@@ -294,7 +296,8 @@ export function driving(kit, data, surfaceHeight, available) {
       !insideStadium(x, z, 0.16)
     )
   }
-  function blocked(probe, own, people, { driver, contacts, ignore } = {}) {
+  function blocked(probe, own, people, step = {}) {
+    const { driver, contacts, ignore } = step
     const lower = below(probe.x, probe.z, probe.y ?? own?.y)
     const c = Math.cos(probe.rot),
       s = Math.sin(probe.rot)
@@ -306,6 +309,15 @@ export function driving(kit, data, surfaceHeight, available) {
       }
     for (const b of kit.colliders) {
       if (b === own || b === ignore || !sameLevel(b, lower) || !hit(probe, b, 0.056)) continue
+      if (roadside && driver && !driver.bike && b.roadside) {
+        // Braking below the threshold inside the safety margin must still
+        // allow backing away. Use the physical footprint at both speeds.
+        if (!hit(probe, b)) continue
+        if (canTopple(driver, probe, b)) {
+          contacts.push(b)
+          continue
+        }
+      }
       if (driver && !driver.bike && b.bike && !b.driven && b.carImpact) {
         if (b.fallen) continue
         if (Math.abs(driver.speed) >= 1.5) {
@@ -314,6 +326,7 @@ export function driving(kit, data, surfaceHeight, available) {
           continue
         }
       }
+      if (driver) step.blocker = b
       return true
     }
     return !lower && people.some((p) => containsPerson(probe, p.position))
@@ -366,6 +379,8 @@ export function driving(kit, data, surfaceHeight, available) {
     if (active === car) {
       car.body.driven = car.body.moving = false
       car.speed = car.steer = car.signal = 0
+      car.lift = 0
+      car.bump = null
       car.brake = false
       active = null
     }
@@ -385,12 +400,13 @@ export function driving(kit, data, surfaceHeight, available) {
     const limit = bike ? 0.4 : steeringLimit(car.speed, m.axle)
     car.steer = T.MathUtils.damp(car.steer, -T.MathUtils.clamp(steer, -1, 1) * limit, 9, dt)
     car.signal = Math.abs(car.steer) > limit * 0.37 ? Math.sign(car.steer) : 0
-    const n = Math.max(1, Math.ceil((Math.abs(car.speed) * dt) / 0.16)),
-      ds = (car.speed * dt) / n
-    const turn = (ds * Math.tan(car.steer)) / (2 * m.axle)
+    const n = Math.max(1, Math.ceil((Math.abs(car.speed) * dt) / 0.16))
     const probe = { w: b.w, d: b.d }
     const step = { driver: car, contacts: [] }
     for (let i = 0; i < n; i++) {
+      // Contacts can change the speed within this frame.
+      const ds = (car.speed * dt) / n
+      const turn = (ds * Math.tan(car.steer)) / (2 * m.axle)
       step.contacts.length = 0
       probe.rot = b.rot + turn
       probe.x = b.x + Math.sin(b.rot + turn * 0.5) * ds
@@ -411,19 +427,25 @@ export function driving(kit, data, surfaceHeight, available) {
           return !canLaunch || !person.carImpact(car, probe)
         })
       ) {
+        if (step.blocker) roadside?.impact(car, probe, step.blocker, false)
         car.speed = 0
+        if (car.bump) roadside?.rollOver(car, (dt * (n - i)) / n)
         car.brake = true
         break
       }
       // Wait until the step is accepted. A post or wall can block a whole
       // row even when the first bike was encountered earlier in the list.
-      for (const contact of step.contacts) contact.carImpact(car, probe)
+      for (const contact of step.contacts) {
+        if (contact.roadside) roadside.impact(car, probe, contact, true)
+        else contact.carImpact(car, probe)
+      }
       Object.assign(b, probe)
       b.y = chassisHeight(surfaceHeight, b)
+      roadside?.rollOver(car, dt / n)
       car.spin = (car.spin + ds / m.wheel) % (2 * PI)
       if (bike) car.phase = (car.phase + ds * 1.28) % (2 * PI)
     }
-    car.position.set(b.x, chassisHeight(surfaceHeight, b), b.z)
+    car.position.set(b.x, chassisHeight(surfaceHeight, b) + (car.lift || 0), b.z)
     car.yaw = Math.atan2(Math.sin(b.rot), -Math.cos(b.rot))
   }
   return {
@@ -446,7 +468,8 @@ export function createTraffic(scene, kit, data, surfaceHeight) {
   kit.box(-3, 0.021, 326.5, 51, 0.036, 2.75, 0x65686a, 0, 0xffffff, false)
   const cars = [],
     available = []
-  const controls = driving(kit, data, surfaceHeight, available)
+  const roadside = createRoadside(surfaceHeight, createImpactFX(scene))
+  const controls = driving(kit, data, surfaceHeight, available, roadside)
   function add(type, paint, x, z, rot, moving) {
     const model = models[type]
     const body = {
@@ -490,6 +513,9 @@ export function createTraffic(scene, kit, data, surfaceHeight) {
   park('郭少的宝马 · M4', 'm4', 0x1268d9, -9.2, 316.2, 0)
   park('绯红 · Veloce GT', 'veloce', 0xe81424, -20.55, 309.7, 0)
   park('流金 · Fulmine R', 'fulmine', 0xffb600, 14.1, 309.7, -0.015)
+  park('冰蓝 · Brezza S', 'brezza', 0x37d7ff, -23.15, 63, PI)
+  park('紫曜 · Ombra X', 'ombra', 0x8034ed, 374, 22.9, -PI / 2)
+  park('珠白 · Lunga LT', 'lunga', 0xf3f1eb, -148, 280, PI / 2)
   park('图书馆 · 白色 SUV', 'suv', white, -33.5, 48.5, PI)
   park('教学楼 · 银灰轿车', 'sedan', silver, 212.1, 119.5, PI / 2)
   park('宿舍 · 红色轿车', 'sedan', red, 45, -269, PI * 0.75)
@@ -576,6 +602,7 @@ export function createTraffic(scene, kit, data, surfaceHeight) {
     return true
   }
   function update(dt, player, camera, people = []) {
+    roadside.update(dt, controls.active ? camera : null)
     if (count !== kit.colliders.length) {
       count = kit.colliders.length
       blockers = kit.colliders.filter((b) => b.vehicle && !b.autonomous)
@@ -1399,7 +1426,7 @@ function vehicleMeshes(scene, kit, cars, surfaceHeight) {
       pi = 0
     for (const car of cars) {
       const { body: b, model: m } = car
-      car.position.set(b.x, chassisHeight(surfaceHeight, b), b.z)
+      car.position.set(b.x, chassisHeight(surfaceHeight, b) + (car.lift || 0), b.z)
       car.yaw = Math.atan2(Math.sin(b.rot), -Math.cos(b.rot))
       transform.position.copy(car.position)
       transform.rotation.set(

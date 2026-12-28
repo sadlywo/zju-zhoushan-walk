@@ -19,6 +19,7 @@ export function onRamp(x, z) {
   return x > 154.5 && x < 165.5 && z >= 243 && z <= 273
 }
 export function sameLevel(wall, lower) {
+  if (wall.toppled) return false
   if (wall.vehicle) return below(wall.x, wall.z, wall.y) === lower
   return wall.ramp || !!wall.b1 === lower
 }

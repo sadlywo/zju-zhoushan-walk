@@ -116,9 +116,14 @@ export function grounds(scene, kit, data) {
   const { mesh, box, grouped, obstacle, cylinder } = kit
   const rand = random(107)
   const flora = createLandscape(scene, 76)
+  function roadside(kind, actor, x, z, rot, w, height, base = 0) {
+    kit.colliders.push({ x, z, rot, w, d: w, h: height + base, roadside: { kind, actor, height, base } })
+  }
   function lamp(x, z, rot) {
-    flora.lamp(x, z, rot)
-    obstacle(x, z, 0.16, 0.16, 0, 5)
+    roadside('lamp', flora.lamp(x, z, rot), x, z, rot, 0.16, 5.07)
+  }
+  function pole(x, z, rot) {
+    roadside('pole', flora.pole(x, z, rot), x, z, rot, 0.38, 8.4)
   }
   function bench(x, z, rot) {
     flora.bench(x, z, rot)
@@ -346,9 +351,17 @@ export function grounds(scene, kit, data) {
   }
   function tree(x, z, h, kind) {
     const y = ground(x, z)
-    flora.tree(x, z, h, kind, y)
-    obstacle(x, z, 0.34, 0.34, 0, h + y)
+    roadside('tree', flora.tree(x, z, h, kind, y), x, z, 0, 0.34, h, y)
   }
+  // Set utility posts outside the shuttle loop and the two main traffic lanes.
+  for (const z of [81, 116, 164, 211, 255, 288]) {
+    pole(-26, z, 0)
+    pole(19, z, 0)
+  }
+  pole(-29, 313, 0)
+  pole(23.9, 313, 0)
+  for (const x of [147, 189, 225, 258, 313, 352, 389]) pole(x, 27.7, PI / 2)
+  for (const x of [-142, -104, -68, -34]) pole(x, 284, PI / 2)
   // Frame the approach while preserving the open sight line along the main axis.
   for (let s of [-1, 1]) {
     for (let j = 0; j < 19; j++) {

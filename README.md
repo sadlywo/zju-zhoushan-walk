@@ -2,9 +2,9 @@
 
 **[在线游玩](https://sadlywo.github.io/zju-zhoushan-walk/)　·　[直接上艇](https://sadlywo.github.io/zju-zhoushan-walk/?start=kayak)**
 
-**v3.6.1** 南门新来了一位迎新志愿者和两辆超跑。场景中共有 133 位虚构行人、20 辆停放的汽车、22 辆可接管的行驶车辆、5 辆可骑的单车和 3 艘皮划艇。
+**v3.7.0** 新增三辆原创超跑和可撞倒的树木、路灯、电线杆。场景中共有 133 位虚构行人、23 辆停放的汽车、22 辆可接管的行驶车辆、5 辆可骑的单车和 3 艘皮划艇。
 
-[下载离线版 ZJU-Zhoushan.html](https://github.com/sadlywo/zju-zhoushan-walk/releases/download/v3.6.1/ZJU-Zhoushan.html) · [查看版本](https://github.com/sadlywo/zju-zhoushan-walk/releases)
+[下载离线版 ZJU-Zhoushan.html](https://github.com/sadlywo/zju-zhoushan-walk/releases/download/v3.7.0/ZJU-Zhoushan.html) · [查看版本](https://github.com/sadlywo/zju-zhoushan-walk/releases)
 
 ## 从南门出发
 
@@ -12,17 +12,28 @@
 
 ![小潮介绍校园和三项委托](docs/welcome.jpg)
 
-按 **M** 打开「找车」，前三辆是主车和两辆原创超跑。选车后按 **E** 上车，或通过下表直接开车。按 **W** 加速，**A / D** 转向，**S** 减速再倒车，**空格**刹车，按 **2** 看驾驶舱，按 **1** 回到车外。
+## 驾驶与碰撞
+
+按 **M** 打开「找车」，前六辆是郭少的 M4 和五辆原创超跑。选车后按 **E** 上车，或通过下表直接开车。按 **W** 加速，**A / D** 转向，**S** 减速再倒车，**空格**刹车，按 **2** 看驾驶舱，按 **1** 回到车外。
 
 | 直接驾驶 | 游戏内极速 | 出发位置 |
 | --- | ---: | --- |
 | [郭少的蓝色 M4](https://sadlywo.github.io/zju-zhoushan-walk/?start=m4) | 162 km/h | 南门广场，起步向左绕开石墙 |
 | [绯红 Veloce GT](https://sadlywo.github.io/zju-zhoushan-walk/?start=veloce) | 198 km/h | 南门西侧，朝向西侧车道 |
 | [流金 Fulmine R](https://sadlywo.github.io/zju-zhoushan-walk/?start=fulmine) | 216 km/h | 南门东侧，朝向东侧车道 |
+| [冰蓝 Brezza S](https://sadlywo.github.io/zju-zhoushan-walk/?start=brezza) | 204 km/h | 图书馆前西侧车道，棕色双座敞篷 |
+| [紫曜 Ombra X](https://sadlywo.github.io/zju-zhoushan-walk/?start=ombra) | 234 km/h | 东门方向的海研楼旁，双层尾翼赛道款 |
+| [珠白 Lunga LT](https://sadlywo.github.io/zju-zhoushan-walk/?start=lunga) | 225 km/h | 海工楼南侧，铜色轮毂长尾款 |
 
 不同车型的提速、制动和转向响应各有区别。轿车、SUV、巴士在玩家驾驶时的游戏内极速分别为 108、99、72 km/h。地下车库及坡道会限制加速。挡位按游戏车速显示，后视镜用于装饰，车外视角的司机采用简化模型。
 
-![南门的流金 Fulmine R](docs/fulmine.jpg)
+![紫曜 Ombra X 的双层尾翼和赛道涂装](docs/ombra.jpg)
+
+从[图书馆前的冰蓝敞篷](https://sadlywo.github.io/zju-zhoushan-walk/?start=brezza)出发，右前方有黑黄警示条纹的电线杆和一排行道树。按住 **W**，轻点 **D** 向右调整方向。轻碰会让树干或杆件晃动回正，速度够快时会撞倒它们。撞击角度、车速、车型和物体种类会影响倒向、车头偏转和损失的速度。
+
+树木倒下会散落树叶、木屑并扬起尘土，路灯和电线杆会溅出火花。倒下的物体保留到刷新页面，步行可以通过，开车碾过会颠簸减速。仅玩家驾驶的汽车能撞倒这些物体。场景使用简化物理，倒下的物体不会连锁砸倒其他物体。
+
+![冰蓝敞篷与倾倒中的路边电线杆](docs/pole-impact.jpg)
 
 沿中轴开往图书馆，近处能看到分叉树枝、树皮纹理、随风摆动的树叶和林下草丛。远处的树木和车辆会减少细节以控制渲染开销。
 
@@ -224,7 +235,8 @@ npm run dev
 
 ## 项目结构与素材
 
-- `src/exotics.js`、`exoticBody.js`、`exoticCockpit.js` 构建两款超跑及座舱，`drivetrain.js` 控制各车型的加速、制动、转向与挡位。`missions.js` 和 `missionJournal.js` 负责迎新对话、委托和成绩记录。
+- `src/exotics.js`、`exoticBody.js`、`exoticCockpit.js` 构建五款超跑及座舱，`drivetrain.js` 控制各车型的加速、制动、转向与挡位。`missions.js` 和 `missionJournal.js` 负责迎新对话、委托和成绩记录。
+- `src/roadside.js` 计算撞击、倾倒、落地和车辆颠簸，`landscape.js` 更新模型姿态与阴影，`impactFX.js` 管理落叶、碎片、扬尘和火花。
 
 - `src/osm.json` 为适配场景的地理数据，© [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)，按 [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) 提供。用 `python tools/export_osm.py` 可从最新 OSM 数据重建，也可传入本地 XML 文件。更新后需核对手工建模用到的建筑编号和坐标。
 - `src/architecture.js`、`grounds.js`、`landscape.js`、`forest.js`、`sports.js` 生成建筑、地形、道路、水体、绿化和运动场。树冠、部分立面及远景使用实例化渲染。
