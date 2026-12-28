@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { clearPath } from './encounters.js'
 import { boardingRange } from './traffic.js'
+import { gearFor, grandTourers } from './drivetrain.js'
 import { $, notify } from './ui.js'
 
 export function transport(traffic, cycles, walls, paddling) {
@@ -9,6 +10,7 @@ export function transport(traffic, cycles, walls, paddling) {
     brake = false,
     preferred = null
   const status = $('#rideStatus'),
+    gear = $('#gear'),
     stop = $('#brake')
   const controls = (v) => (v.kayak ? paddling : v.bike ? cycles : traffic)
   const range = (v) => (v.kayak ? 5.34 : boardingRange(v))
@@ -31,7 +33,9 @@ export function transport(traffic, cycles, walls, paddling) {
     $('#run').hidden = !!mount
     nearby = null
     if (mount) {
-      const text = (mount.speed * 3.6).toFixed(mount.kayak ? 1 : 0)
+      gear.hidden = !!(mount.bike || mount.kayak)
+      const text = ((gear.hidden ? mount.speed : Math.abs(mount.speed)) * 3.6).toFixed(mount.kayak ? 1 : 0)
+      if (!gear.hidden && gear.textContent !== gearFor(mount)) gear.textContent = gearFor(mount)
       if (status.firstElementChild.textContent !== text) status.firstElementChild.textContent = text
       stop.classList.toggle('applied', mount.brake === true)
     } else if (!indoor && mode !== 2) {
@@ -74,6 +78,7 @@ export function transport(traffic, cycles, walls, paddling) {
       if (nearby.kayak) return '上艇 · 0' + nearby.number
       if (nearby.bike) return nearby.body.fallen ? '扶起骑行' : '骑单车'
       if (nearby.body.autonomous) return nearby.type === 'bus' ? '接管巴士' : '接管车辆'
+      if (nearby.drawExotic) return '驾驶 ' + grandTourers[nearby.type].label
       return nearby.type === 'm4' ? '驾驶 M4' : nearby.type === 'bus' ? '驾驶巴士' : '驾驶汽车'
     },
     refresh(pos, ...args) {
@@ -106,7 +111,9 @@ export function transport(traffic, cycles, walls, paddling) {
       mount = nearby
       nearby = null
       stop.querySelector('span').textContent = mount.kayak ? '停艇' : '刹车'
-      if (!mount.kayak) notify((takeover ? '已接管 ' : '') + mount.name + ' · 前后移动，左右转向')
+      const nearGate = mount.type === 'm4' && mount.position.distanceToSquared({ x: -9.2, y: 0, z: 316.2 }) < 4
+      if (!mount.kayak) notify((takeover ? '已接管 ' : '') + mount.name +
+        (nearGate ? ' · 先向左转，从石墙左侧入校' : ' · 前后移动，左右转向'))
       return true
     },
     leave(force = false) {

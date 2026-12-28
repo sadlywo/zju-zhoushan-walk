@@ -8,10 +8,13 @@ import { clearPath } from './encounters.js'
 import { insideStadium } from './stadium.js'
 import { inNorthPlaza } from './northGate.js'
 import { createM4, m4Dimensions } from './m4.js'
+import { createExotic, exoticModels } from './exotics.js'
+import { accelerate, steeringLimit } from './drivetrain.js'
 
 const PI = Math.PI
 const models = {
   m4: m4Dimensions,
+  ...exoticModels,
   sedan: { w: 1.82, d: 4.49, h: 1.48, axle: 1.36, wheel: 0.325 },
   suv: { w: 1.91, d: 4.62, h: 1.77, axle: 1.39, wheel: 0.363 },
   bus: { w: 2.14, d: 6.65, h: 2.77, axle: 1.98, wheel: 0.402 },
@@ -48,14 +51,14 @@ const lines = [
     speed: 5.1,
     radius: 7.9,
     path: [
-      [14.8, 281.25],
-      [13.8, 194],
+      [15.9, 281.25],
+      [14.95, 194],
       [14.6, 55.7],
       [-17.6, 55],
       [-17.45, 281.25],
     ],
     fleet: [
-      [0.07, ...sedan(white)],
+      [0.17, ...sedan(white)],
       [0.27, ...shuttle],
       [0.48, ...suv(grey)],
       [0.67, ...sedan(red)],
@@ -372,18 +375,15 @@ export function driving(kit, data, surfaceHeight, available) {
     const b = car.body,
       m = car.model
     const bike = car.bike
-    const target = brake ? 0 : throttle > 0 ? (bike ? 5.96 : 10.8) : throttle < 0 ? (bike ? -1.35 : -4.15) : 0
-    const decel = brake || target * car.speed < 0
-    const power = decel ? (bike ? 6 : 9.5) : target === 0 ? (bike ? 1.6 : 2.15) : bike ? 2.8 : 3.9
-    car.speed += T.MathUtils.clamp(target - car.speed, -power * dt, power * dt)
-    car.steer = T.MathUtils.damp(
-      car.steer,
-      -steer * (bike ? 0.4 : 0.591 - 0.019 * Math.abs(car.speed)),
-      9,
-      dt,
-    )
-    car.signal = Math.abs(car.steer) > 0.18 ? Math.sign(car.steer) : 0
-    car.brake = decel
+    if (bike) {
+      const target = brake ? 0 : throttle > 0 ? 5.96 : throttle < 0 ? -1.35 : 0
+      car.brake = brake || target * car.speed < 0
+      const power = car.brake ? 6 : target === 0 ? 1.6 : 2.8
+      car.speed += T.MathUtils.clamp(target - car.speed, -power * dt, power * dt)
+    } else accelerate(car, dt, throttle, brake, onRamp(b.x, b.z) || below(b.x, b.z, b.y))
+    const limit = bike ? 0.4 : steeringLimit(car.speed, m.axle)
+    car.steer = T.MathUtils.damp(car.steer, -T.MathUtils.clamp(steer, -1, 1) * limit, 9, dt)
+    car.signal = Math.abs(car.steer) > limit * 0.37 ? Math.sign(car.steer) : 0
     const n = Math.max(1, Math.ceil((Math.abs(car.speed) * dt) / 0.16)),
       ds = (car.speed * dt) / n
     const turn = (ds * Math.tan(car.steer)) / (2 * m.axle)
@@ -487,6 +487,8 @@ export function createTraffic(scene, kit, data, surfaceHeight) {
       kit.box(x, -0.014, z, m.w + 0.59, 0.032, m.d + 0.52, 0x969b99, rot, 0xffffff, false)
   }
   park('郭少的宝马 · M4', 'm4', 0x1268d9, -9.2, 316.2, 0)
+  park('绯红 · Veloce GT', 'veloce', 0xe81424, -20.55, 309.7, 0)
+  park('流金 · Fulmine R', 'fulmine', 0xffb600, 14.1, 309.7, -0.015)
   park('图书馆 · 白色 SUV', 'suv', white, -33.5, 48.5, PI)
   park('教学楼 · 银灰轿车', 'sedan', silver, 212.1, 119.5, PI / 2)
   park('宿舍 · 红色轿车', 'sedan', red, 45, -269, PI * 0.75)
@@ -662,14 +664,36 @@ function parts() {
   const shapes = []
   function add(g, color) {
     const c = new T.Color(color)
-    const buffer = new Float32Array(g.attributes.position.count * 3)
-    for (let j = 0; j < buffer.length; j += 3) c.toArray(buffer, j)
+    const p = g.attributes.position
+    const buffer = new Float32Array(p.count * 3)
+    // The top edge of a tinted windscreen reflects brighter sky than the
+    // lower seal. Keep the gradient in the existing shared colour attribute.
+    if (color === glass) {
+      g.computeBoundingBox()
+      const { min, max } = g.boundingBox
+      const bottom = new T.Color(0x11202d), tint = new T.Color()
+      for (let i = 0; i < p.count; i++) {
+        const t = (p.getY(i) - min.y) / Math.max(0.01, max.y - min.y)
+        tint.lerpColors(bottom, c, t * t).toArray(buffer, i * 3)
+      }
+    } else for (let j = 0; j < buffer.length; j += 3) c.toArray(buffer, j)
     g.setAttribute('color', new T.BufferAttribute(buffer, 3))
     g.deleteAttribute('uv')
     shapes.push(g)
   }
   function box(x, y, z, w, h, d, c, tilt = 0, roll = 0) {
     add(new T.BoxGeometry(w, h, d).rotateX(tilt).rotateZ(roll).translate(x, y, z), c)
+  }
+  // Flat inserts follow the cut of each intake and bumper. Triangulating
+  // only their visible faces keeps the whole fleet in the same two batches.
+  function insert(z, points, color) {
+    const path = points.map(([x, y]) => new T.Vector2(x, y))
+    const indices = T.ShapeUtils.triangulateShape(path, []).flat()
+    const g = new T.BufferGeometry()
+    g.setAttribute('position', new T.Float32BufferAttribute(points.flatMap(([x, y]) => [x, y, z]), 3))
+    g.setIndex(z < 0 ? indices.reverse() : indices)
+    g.computeVertexNormals()
+    add(g, color)
   }
   function line(points, radius, color) {
     for (let i = 1; i < points.length; i++) {
@@ -682,7 +706,7 @@ function parts() {
       add(segment.translate(mid.x, mid.y, mid.z), color)
     }
   }
-  return { add, box, line, result: () => mergeGeometries(shapes) }
+  return { add, box, line, insert, result: () => mergeGeometries(shapes) }
 }
 
 // Continuous transverse sections keep the bonnet, shoulders and bumpers
@@ -720,7 +744,7 @@ function passengerBody(m, paint, details) {
   const span = suv ? 1.043 : 0.926
   const smooth = T.MathUtils.smoothstep
   const belt = (z) => span - z * 0.034 - 0.109 * smooth(z, 1.31, d) - 0.065 * smooth(-z, 1.73, d)
-  const flank = (z) => w - 0.019 * (1 - Math.min(1, Math.abs(z) / a)) - 0.041 * smooth(Math.abs(z), a, d)
+  const flank = (z) => w - 0.028 * (1 - smooth(Math.abs(z), 0.15, a)) - 0.041 * smooth(Math.abs(z), a, d)
   const zs = [
     -d,
     -d + 0.034,
@@ -748,20 +772,23 @@ function passengerBody(m, paint, details) {
       const tip = smooth(end, d - 0.26, d)
       const bottom =
         dz > r * 1.113 ? 0.157 + 0.057 * tip : r + Math.sqrt(Math.max(0, (r * 1.102) ** 2 - dz ** 2))
-      const width = flank(z) - 0.116 * tip,
-        top = belt(z) + 0.048 - 0.036 * tip
+      const width = flank(z) - 0.117 * tip,
+        top = belt(z) + 0.048 - (z > 0 ? 0.062 : 0.052) * tip
+      const scallop = 0.036 * (1 - smooth(end, 0.5, a))
+      const crease = 0.021 * smooth(z, 0.74, 1.41) * (1 - tip)
       const half = [
         [width - 0.105, bottom],
         [width - 0.047, bottom + 0.022],
         [width - 0.018, bottom + 0.069],
-        [width - 0.011, bottom + (top - bottom) * 0.46],
+        [width - 0.012 - scallop, bottom + (top - bottom) * 0.39],
+        [width - 0.018 - scallop * 0.5, bottom + (top - bottom) * 0.64],
         [width - 0.002, top - 0.121],
         [width, top - 0.107],
         [width - 0.013, top - 0.077],
         [width - 0.051, top - 0.033],
-        [width - 0.11, top - 0.009],
-        [width * 0.74, top],
-        [width * 0.65, top - 0.008],
+        [width - 0.11, top - 0.009 + crease],
+        [width * 0.74, top + crease],
+        [width * 0.65, top - 0.01],
       ]
       return [
         ...half.map(([x, y]) => [x, y, z]),
@@ -849,7 +876,7 @@ function passengerBody(m, paint, details) {
         0.033,
         trim,
       )
-    const x = s * (w - 0.026)
+    const x = s * (w - 0.018)
     const seam = 0x253539
     line(
       [
@@ -867,14 +894,22 @@ function passengerBody(m, paint, details) {
     line(
       [
         [s * (flank(-0.265) - 0.002), belt(-0.265) - 0.049, -0.265],
-        [s * (w - 0.028), 0.545, -0.251],
-        [s * (w - 0.039), 0.251, -0.238],
+        [s * (w - 0.053), 0.616, -0.251],
+        [s * (w - 0.07), 0.484, -0.247],
+        [s * (w - 0.043), 0.251, -0.238],
       ],
       0.0065,
       seam,
     )
     box(s * (w - 0.014), 0.212, 0, 0.045, 0.087, 1.86, trim)
     box(s * (w + 0.009), 0.261, 0, 0.022, 0.013, 1.83, chrome)
+    // Sill tapers upward towards the rear quarter.
+    line([
+      [s * (w - 0.011), 0.348, -0.885],
+      [s * (w - 0.03), 0.293, -0.58],
+      [s * (w - 0.046), 0.266, -0.19],
+      [s * (w - 0.013), 0.299, 0.868],
+    ], 0.012, suv ? chrome : 0x57606c)
     for (const z of [-0.892, -0.041]) {
       const y = belt(z) - 0.119
       box(s * (flank(z) - 0.004), y, z, 0.014, 0.039, 0.172, trim)
@@ -902,7 +937,14 @@ function passengerBody(m, paint, details) {
           z = dir * a + r * 1.11 * Math.cos(t)
         arch.push([s * (flank(z) - 0.011), r + 0.028 + r * 1.11 * Math.sin(t), z])
       }
-      line(arch, suv ? 0.024 : 0.012, trim)
+      line(arch, suv ? 0.028 : 0.012, trim)
+      // A dark arch liner closes the gap between the fender and tread.
+      const liner = arch.map(([x, y, z]) => {
+        const edge = [x - s * 0.02, y, z]
+        const inner = [x - s * 0.02, r + 0.8 * (y - r), dir * a + (z - dir * a) * 0.8]
+        return s > 0 ? [edge, inner] : [inner, edge]
+      })
+      add(loft(liner, false), 0x101316)
     }
     if (suv)
       line(
@@ -914,89 +956,100 @@ function passengerBody(m, paint, details) {
           [s * 0.642, h - 0.05, 0.208],
         ],
         0.024,
-        trim,
+        chrome,
       )
-    // Narrow light clusters wrap around both corners rather than ending at the bumper face.
-    paint.line(
-      [
-        [s * 0.511, belt(1.23) + 0.054, 1.23],
-        [s * 0.568, belt(1.73) + 0.054, 1.73],
-        [s * 0.489, belt(d - 0.14) + 0.029, d - 0.14],
-      ],
-      0.009,
-      white,
-    )
-    const rearY = suv ? 0.862 : 0.822
-    line(
-      [
-        [s * 0.353, rearY, -d - 0.015],
-        [s * 0.678, rearY + 0.014, -d - 0.015],
-        [s * (w - 0.141), rearY + 0.047, -d + 0.008],
-        [s * (w - 0.096), rearY + 0.074, -d + 0.118],
-        [s * (w - 0.04), rearY + 0.083, -d + 0.369],
-      ],
-      0.059,
-      0x66151c,
-    )
-    line(
-      [
-        [s * 0.411, rearY + 0.029, -d - 0.061],
-        [s * 0.682, rearY + 0.044, -d - 0.061],
-        [s * (w - 0.125), rearY + 0.071, -d - 0.031],
-        [s * (w - 0.065), rearY + 0.098, -d + 0.089],
-        [s * (w - 0.019), rearY + 0.11, -d + 0.353],
-      ],
-      0.017,
-      0xed3940,
-    )
-    box(s * 0.565, rearY - 0.039, -d - 0.053, 0.205, 0.024, 0.017, 0xe9eef3)
-    line(
-      [
-        [s * 0.356, 0.635, d + 0.024],
-        [s * 0.69, 0.662, d + 0.024],
-        [s * (w - 0.14), 0.674, d + 0.008],
-        [s * (w - 0.093), 0.702, d - 0.126],
-        [s * (w - 0.049), 0.758, d - 0.327],
-      ],
-      0.058,
-      trim,
-    )
-    line(
-      [
-        [s * 0.65, 0.682, d + 0.074],
-        [s * (w - 0.126), 0.693, d + 0.049],
-        [s * (w - 0.052), 0.735, d - 0.117],
-        [s * (w - 0.026), 0.762, d - 0.284],
-      ],
-      0.013,
-      0xdce9fa,
-    )
-    box(s * 0.613, 0.304, d - 0.005, 0.213, 0.095, 0.044, trim)
-    box(s * 0.619, 0.321, d + 0.016, 0.173, 0.012, 0.016, chrome)
-    box(s * 0.616, 0.357, -d - 0.017, 0.195, 0.032, 0.018, 0xb22027)
-    for (const z of [-d - 0.023, d + 0.026]) {
-      add(
-        new T.CylinderGeometry(0.017, 0.017, 0.009, 9).rotateX(PI / 2).translate(s * 0.555, 0.436, z),
-        0x50545a,
-      )
+    // Raked C pillar, small quarter glass and lower window moulding.
+    const back = suv ? -1.98 : -1.66
+    line([[s * sideAt(back), belt(back) + 0.036, back],
+      [s * sideAt(-0.24), belt(-0.24) + 0.04, -0.24],
+      [s * sideAt(0.84), belt(0.84) + 0.034, 0.84]], 0.011, chrome)
+    if (!suv) line([[s * 0.832, 1.01, -1.25], [s * 0.707, 1.329, -1.032]], 0.016, trim)
+    // Twin wiper arms rest just above the cowling.
+    line([[s * 0.618, canopy[9][1] - 0.029, 1.055],
+      [s * 0.322, canopy[9][1] + 0.001, 1.034],
+      [s * 0.051, canopy[9][1] + 0.01, 1.028]], 0.012, trim)
+    paint.line([[s * 0.511, belt(1.23) + 0.054, 1.23],
+      [s * 0.568, belt(1.73) + 0.054, 1.73],
+      [s * 0.489, belt(d - 0.18) + 0.017, d - 0.18]], 0.012, white)
+    // Profiled lamp bezels and light guides sit just behind the animated
+    // indicators, headlights and brake lights in the dynamic emissive batch.
+    for (const end of [-1, 1]) {
+      const head = end > 0
+      const y = head ? 0.663 : suv ? 0.866 : 0.827
+      const edge = w - 0.16
+      const stations = [
+        [head ? 0.313 : 0.246, 0.032, -0.027, 0.027],
+        [0.385, 0.038, 0, 0.067],
+        [0.56, 0.04, 0.001, 0.079],
+        [0.696, 0.038, 0.012, 0.081],
+        [edge, 0.014, 0.018, 0.073],
+        [w - 0.082, -0.104, 0.048, 0.06],
+        [w - 0.033, -0.213, 0.072, 0.044],
+        [w - 0.028, head ? -0.382 : -0.48, 0.112, 0.004],
+      ]
+      function strip(top, bottom, offset, color) {
+        const bands = stations.map(([x, z, rise, half]) => {
+          const p = (u) => [s * (x + (z < 0 ? offset : 0)), y + rise + half * u, end * (d + z + offset)]
+          return end === s ? [p(top), p(bottom)] : [p(bottom), p(top)]
+        })
+        add(loft(bands, false), color)
+      }
+      strip(1.18, -1.12, 0, head ? 0x0c141b : 0x420e19)
+      strip(0.84, -0.84, 0.003, head ? 0x334250 : 0x8a0f20)
+      strip(0.83, 0.59, 0.009, head ? 0xddeeff : 0xff4450)
+      strip(-0.58, -0.84, 0.008, head ? 0x99a4ad : 0xef1726)
+      for (let j = 0; j < 3; j++) {
+        const x = s * (0.411 + 0.09 * j)
+        box(x, y - 0.035, end * (d + 0.045), 0.056, 0.027, 0.011, head ? chrome : 0xff3543, 0, s * 0.27)
+      }
+      add(new T.CylinderGeometry(0.018, 0.018, 0.01, 8).rotateX(PI / 2)
+        .translate(s * 0.53, 0.489, end * (d + 0.006)), 0x50545a)
     }
-    box(s * 0.513, 0.228, -d - 0.012, 0.239, 0.088, 0.058, chrome)
-    box(s * 0.513, 0.228, -d - 0.046, 0.203, 0.066, 0.015, trim)
+    const mirrored = (path) => path.map(([x, y]) => [s * x, y])
+    // Corner air curtain and lower daytime light.
+    details.insert(d + 0.007, mirrored([[0.551, 0.46], [0.7, 0.533], [0.729, 0.49],
+      [0.707, 0.25], [0.464, 0.25]]), trim)
+    details.insert(d + 0.009, mirrored([[0.566, 0.43], [0.683, 0.492], [0.667, 0.296],
+      [0.511, 0.296]]), 0x0a131b)
+    line([[s * 0.55, 0.271, d + 0.02], [s * 0.691, 0.271, d + 0.02],
+      [s * 0.716, 0.458, d + 0.02]], 0.012, chrome)
+    box(s * 0.606, 0.35, d + 0.018, 0.108, 0.019, 0.015, 0xc3dfec)
+    // Exhaust finishers and contrasting reflectors follow the valance.
+    box(s * 0.64, 0.374, -d - 0.023, 0.162, 0.038, 0.018, 0xd41b2f)
+    details.insert(-d - 0.037, mirrored([[0.36, 0.302], [0.662, 0.302], [0.612, 0.205], [0.387, 0.205]]), chrome)
+    details.insert(-d - 0.041, mirrored([[0.385, 0.289], [0.633, 0.289], [0.598, 0.222], [0.405, 0.222]]), trim)
   }
-  // Tailgate, badge, number plate recess and rear glass heating elements.
-  paint.box(0, belt(-d + 0.118) + 0.036, -d + 0.112, 1.396, 0.041, 0.165, white)
-  box(0, suv ? 0.86 : 0.822, -d - 0.011, 1.114, 0.079, 0.032, 0x452329)
-  box(0, suv ? 0.878 : 0.84, -d - 0.03, 0.956, 0.014, 0.018, 0xd33439)
-  box(0, 0.561, -d - 0.013, 0.595, 0.187, 0.027, trim)
-  box(0, 0.262, -d - 0.011, 1.314, 0.133, 0.033, trim)
-  box(0, 0.357, -d - 0.019, 1.048, 0.025, 0.027, chrome)
-  for (let j = -2; j <= 2; j++) box(j * 0.143, 0.227, -d - 0.045, 0.037, 0.091, 0.065, trim)
+  // Tailgate, spoiler, badge and number plate recess.
+  const { insert } = details
+  const rear = suv ? 0.866 : 0.827
+  if (suv) {
+    paint.box(0, h - 0.09, -1.558, 1.436, 0.046, 0.289, white, -0.172)
+    box(0, h - 0.146, -1.698, 1.39, 0.03, 0.023, trim)
+    line([[0, 1.19, -1.996], [0.164, 1.225, -1.98], [0.53, 1.239, -1.97]], 0.015, trim)
+  } else {
+    paint.box(0, belt(-d + 0.118) + 0.009, -d + 0.112, 1.396, 0.041, 0.165, white)
+  }
+  box(0, rear, -d - 0.011, 0.737, 0.073, 0.032, 0x452329)
+  box(0, rear + 0.013, -d - 0.03, 0.71, 0.014, 0.018, 0xe6393c)
+  insert(-d - 0.005, [[-0.456, 0.667], [0.456, 0.667], [0.319, 0.479], [-0.319, 0.479]], 0x30343d)
+  box(0, 0.561, -d - 0.018, 0.5, 0.157, 0.023, trim)
+  box(0, 0.653, -d - 0.024, 0.832, 0.015, 0.014, chrome)
+  insert(-d - 0.009, [[-0.716, 0.403], [-0.354, 0.371], [0.354, 0.371], [0.716, 0.403],
+    [0.718, 0.25], [0.592, 0.182], [-0.592, 0.182], [-0.718, 0.25]], trim)
+  box(0, 0.332, -d - 0.019, 1.152, 0.021, 0.023, chrome)
+  for (let j = -2; j <= 2; j++) box(j * 0.145, 0.246, -d - 0.025, 0.025, 0.115, 0.069, trim)
   for (const dir of [-1, 1]) {
-    const z = dir * (d + 0.039),
-      y = dir > 0 ? 0.599 : 0.728
+    const z = dir * (d + 0.043),
+      y = dir > 0 ? suv ? 0.654 : 0.614 : rear
     add(new T.TorusGeometry(0.048, 0.008, 4, 14).translate(0, y, z), chrome)
     box(0, y, z, 0.066, 0.014, 0.016, chrome, 0, -0.33)
   }
+  // Glazed roof follows the curved cross sections, not a flat box.
+  const sunroof = canopy.slice(4, 8).map(([z, y, b]) => [
+    [b * 0.75, y + 0.017, z], [0, y + 0.035, z], [-b * 0.75, y + 0.017, z],
+  ])
+  add(loft(sunroof, false), 0x243544)
+  for (const side of [-1, 1]) line(sunroof.map((row) => row[side + 1]), 0.007, trim)
   for (let i = 0; i < 3; i++) {
     const [z1, y1, w1] = canopy[i],
       [z2, y2, w2] = canopy[i + 1]
@@ -1016,11 +1069,23 @@ function passengerBody(m, paint, details) {
     }
   }
   box(0, canopy[2][1] + 0.03, canopy[2][0] - 0.01, 0.42, 0.021, 0.026, 0xb7171f)
-  box(0, 0.379, d + 0.005, 0.942, 0.178, 0.022, trim)
-  box(0, 0.598, d + 0.016, 0.751, 0.128, 0.027, trim)
-  for (let j = -1; j <= 1; j++) box(0, 0.59 + j * 0.035, d + 0.033, 0.715, 0.008, 0.008, chrome)
-  for (let j = -3; j <= 3; j++) box(j * 0.118, 0.359, d + 0.023, 0.013, 0.151, 0.012, 0x475059)
-  box(0, 0.219, d - 0.032, 1.33, 0.056, 0.093, trim)
+  // The crossover gets a tall slatted grille; the sedan has a lower,
+  // wider intake with horizontal vanes and a separate floating splitter.
+  const top = suv ? 0.763 : 0.679
+  insert(d + 0.006, [[-0.391, top], [0.391, top], [0.472, 0.399], [0.391, 0.243],
+    [-0.391, 0.243], [-0.472, 0.399]], trim)
+  insert(d + 0.009, [[-0.34, top - 0.018], [0.34, top - 0.018], [0.433, 0.388],
+    [0.379, 0.28], [-0.379, 0.28], [-0.433, 0.388]], 0x090e18)
+  if (suv) {
+    for (let i = -5; i <= 5; i++) box(i * 0.063, 0.541, d + 0.022, 0.016, 0.406, 0.012, chrome)
+    box(0, 0.242, d + 0.016, 0.909, 0.067, 0.019, chrome)
+  } else {
+    for (let i = 0; i < 6; i++) box(0, 0.31 + i * 0.063, d + 0.021, 0.81 - i * 0.027,
+      0.013, 0.014, i < 4 ? 0x535e6b : chrome)
+  }
+  box(0, 0.433, d + 0.038, 0.486, 0.166, 0.021, trim)
+  line([[-0.806, 0.212, d - 0.17], [-0.688, 0.214, d + 0.018], [-0.363, 0.211, d + 0.038],
+    [0.363, 0.211, d + 0.038], [0.688, 0.214, d + 0.018], [0.806, 0.212, d - 0.17]], 0.033, trim)
 }
 
 const trim = 0x202832,
@@ -1031,14 +1096,11 @@ function coachwork(type) {
     r = m.wheel,
     a = m.axle,
     w = m.w / 2,
-    d = m.d / 2,
-    h = m.h
-  const bus = type === 'bus',
-    suv = type === 'suv'
+    d = m.d / 2
   const paint = parts(),
     details = parts()
   const { box, add } = details
-  if (!bus) {
+  if (type !== 'bus') {
     passengerBody(m, paint, details)
     box(0, 0.295, 0, w * 1.66, 0.24, m.d - 0.23, trim)
     return [paint.result(), details.result()]
@@ -1056,68 +1118,122 @@ function coachwork(type) {
   }
   paint.add(shell(slices), white)
   box(0, 0.295, 0, w * 1.66, 0.24, m.d - 0.23, trim)
-  if (bus) {
-    paint.add(
-      shell([
-        [-d, 0.966, 0.93, 2.49],
-        [-d + 0.14, w, 0.93, 2.55],
-        [d - 0.19, w, 0.93, 2.55],
-        [d, 0.94, 0.93, 2.49],
-      ]),
-      white,
-    )
-    box(0, 1.819, d + 0.006, 1.82, 1.26, 0.055, glass)
-    box(0, 1.86, -d - 0.012, 1.77, 1.08, 0.04, glass)
-    box(0, 2.637, -0.37, 1.45, 0.19, 2.65, silver)
-    for (let i = 0; i < 9; i++) box(0, 2.739, -1.43 + i * 0.22, 1.23, 0.015, 0.08, trim)
-    for (const s of [-1, 1]) {
-      box(s * w, 1.79, 0, 0.024, 1.22, 6.27, trim)
-      for (let j = -2; j <= 2; j++) box(s * (w + 0.017), 1.78, j * 1.23, 0.018, 1.095, 1.134, glass)
-      box(s * (w + 0.016), 0.997, 0, 0.038, 0.286, 6.29, 0x14658a)
-      box(s * (w + 0.014), 0.764, 0, 0.022, 0.081, 6.29, 0x4fbae3)
-      box(s * w, 0.224, 0, 0.045, 0.098, 2.88, trim)
-      box(s * (w + 0.058), 1.965, d - 0.36, 0.122, 0.344, 0.161, trim)
-      box(s * (w + 0.038), 2.121, d - 0.495, 0.101, 0.065, 0.292, trim)
-    }
-    for (const z of [1.061, 1.569]) {
-      box(-w - 0.041, 1.345, z, 0.036, 2.053, 0.51, trim)
-      box(-w - 0.067, 1.382, z, 0.018, 1.761, 0.434, glass)
-    }
-    box(0, 1.046, d + 0.017, 1.82, 0.197, 0.044, 0x175780)
-    box(0, 2.256, d + 0.044, 1.5, 0.253, 0.024, trim)
-    for (const s of [-1, 1]) {
-      box(s * 0.355, 1.269, d + 0.048, 0.624, 0.021, 0.017, trim, 0.0, s * 0.126)
-      box(s * 0.612, 1.262, d + 0.048, 0.033, 0.156, 0.021, trim, 0.0, -s * 0.57)
-    }
-  }
+  paint.add(shell([
+    [-d, 0.966, 0.93, 2.49],
+    [-d + 0.14, w, 0.93, 2.55],
+    [d - 0.19, w, 0.93, 2.55],
+    [d, 0.94, 0.93, 2.49],
+  ]), white)
+  const { line, insert } = details
+  // Continuous black window surround, sliding upper panes and an insulated
+  // blue belt. The two door leaves sit between the axles on the curb side.
   for (const s of [-1, 1]) {
-    const z = s * d
-    box(0, 0.316, z, 0.98, 0.107, 0.042, trim)
-    box(0, 0.491, z + s * 0.027, 0.438, 0.145, 0.035, 0x147c69)
-    box(0, 0.496, z + s * 0.05, 0.321, 0.035, 0.015, white)
-    box(s * (w - 0.293), 0.292, d - 0.006, 0.211, 0.069, 0.045, chrome)
+    box(s * w, 1.79, 0, 0.024, 1.22, 6.27, trim)
+    for (let j = -2; j <= 2; j++) {
+      const z = j * 1.23
+      box(s * (w + 0.017), 1.78, z, 0.018, 1.095, 1.134, glass)
+      box(s * (w + 0.032), 2.031, z, 0.012, 0.033, 1.134, trim)
+      box(s * (w + 0.032), 2.18, z - 0.19, 0.012, 0.29, 0.032, trim)
+      box(s * (w + 0.035), 2.098, z - 0.13, 0.016, 0.083, 0.016, silver)
+    }
+    box(s * (w + 0.016), 0.996, 0, 0.038, 0.306, 6.29, 0x145479)
+    // Interrupt the stripe at the wheel openings.
+    box(s * (w + 0.016), 0.795, 0, 0.029, 0.074, 3.456, 0x4fbae3)
+    for (const end of [-1, 1])
+      box(s * (w + 0.016), 0.795, 2.69 * end, 0.029, 0.074, 0.91, 0x4fbae3)
+    box(s * w, 0.224, 0, 0.045, 0.098, 2.88, trim)
+    // Compartment seams, flush latches, marker lamps and vinyl chevrons.
+    for (const z of [-1.36, -0.57, 0.22, 1.36]) box(s * (w + 0.003), 0.516, z, 0.012, 0.483, 0.014, 0x576371)
+    for (const z of [-0.963, -0.177, 0.82]) box(s * (w + 0.013), 0.652, z, 0.031, 0.039, 0.15, trim)
+    for (const z of [-2.966, -0.747, 2.772]) {
+      box(s * (w + 0.016), 0.409, z, 0.027, 0.092, 0.142, trim)
+      box(s * (w + 0.03), 0.409, z, 0.016, 0.062, 0.108, 0xffa832)
+    }
+    for (let i = 0; i < 3; i++) {
+      box(s * (w + 0.042), 0.996, -0.355 - i * 0.174, 0.009, 0.36, 0.092, i === 1 ? white : 0x43abd3, 0.62)
+    }
+    for (const dir of [-1, 1]) {
+      const arch = []
+      for (let j = 0; j <= 12; j++) {
+        const t = j * PI / 12
+        arch.push([s * (w + 0.035), r + 0.465 * Math.sin(t), dir * a + 0.465 * Math.cos(t)])
+      }
+      line(arch, 0.031, trim)
+    }
+    // Cantilever mirrors clear the front pillars and wrap toward the driver.
+    line([[s * w, 2.289, d - 0.51], [s * (w + 0.14), 2.293, d - 0.387],
+      [s * (w + 0.169), 2.219, d - 0.27], [s * (w + 0.169), 2.136, d - 0.27]], 0.025, trim)
+    box(s * (w + 0.169), 1.979, d - 0.27, 0.163, 0.366, 0.112, trim)
+    box(s * (w + 0.169), 1.993, d - 0.328, 0.13, 0.271, 0.01, chrome)
+    box(s * (w + 0.169), 1.927, d - 0.211, 0.136, 0.027, 0.01, 0xe6ae45)
   }
-  box(0, 0.669, d, 0.715, 0.145, 0.017, trim)
-  for (let i = 0; i < 3; i++) box(0, 0.624 + i * 0.047, d + 0.014, 0.652, 0.012, 0.014, chrome)
-  box(0, 0.673, d + 0.027, 0.085, 0.085, 0.018, chrome)
-  box(0, 0.681, -d - 0.022, 0.747, 0.038, 0.036, chrome)
+  for (const z of [0.626, 1.136]) {
+    box(-w - 0.048, 1.327, z, 0.024, 2.072, 0.509, trim)
+    box(-w - 0.067, 1.382, z, 0.018, 1.761, 0.434, glass)
+    box(-w - 0.079, 1.114, z, 0.014, 0.059, 0.456, trim)
+    box(-w - 0.081, 0.417, z, 0.012, 0.047, 0.415, 0xf6ce57)
+  }
+  box(-w - 0.046, 0.262, 0.881, 0.128, 0.077, 1.137, trim)
+  box(0, 1.808, d + 0.006, 1.844, 1.298, 0.045, trim)
+  box(0, 1.652, d + 0.029, 1.774, 0.901, 0.014, glass)
+  box(0, 1.86, -d - 0.012, 1.806, 1.13, 0.04, trim)
+  box(0, 1.86, -d - 0.036, 1.702, 1.032, 0.018, glass)
+  box(0, 1.044, d + 0.017, 1.82, 0.197, 0.044, 0x175780)
+  box(0, 1.039, -d - 0.016, 1.854, 0.207, 0.04, 0x175780)
+  box(0, 2.256, d + 0.044, 1.5, 0.253, 0.024, trim)
+  // Roof-mounted condenser, rounded by tapered sections.
+  add(shell([[-1.78, 0.626, 2.528, 2.659], [-1.62, 0.712, 2.528, 2.728],
+    [0.72, 0.712, 2.528, 2.728], [1.02, 0.641, 2.528, 2.642]]), silver)
+  for (let i = 0; i < 9; i++) box(0, 2.735, -1.43 + i * 0.22, 1.23, 0.013, 0.073, trim)
+  for (const s of [-1, 1]) {
+    box(s * 0.355, 1.269, d + 0.048, 0.624, 0.021, 0.017, trim, 0, s * 0.126)
+    box(s * 0.612, 1.262, d + 0.048, 0.033, 0.156, 0.021, trim, 0, -s * 0.57)
+    for (const end of [-1, 1]) {
+      const red = end < 0
+      const path = [[0.429, 0.803], [0.906, 0.844], [0.923, 0.784], [0.88, 0.57], [0.543, 0.57]]
+      insert(end * (d + 0.009), path.map(([x, y]) => [s * x, y]), red ? 0x6e0c16 : trim)
+      box(s * 0.716, 0.614, end * (d + 0.014), 0.29, 0.021, 0.009, red ? 0xf94231 : chrome)
+      box(s * 0.787, 2.327, end * (d + 0.044), 0.116, 0.036, 0.012, red ? 0xf94231 : 0xffbf60)
+      box(s * 0.764, 0.339, end * (d + 0.009), 0.253, 0.089, 0.029, trim)
+      box(s * 0.764, 0.339, end * (d + 0.027), 0.219, 0.042, 0.02, red ? 0xd42325 : chrome)
+    }
+    const z = s * d
+    box(0, 0.319, z, 1.134, 0.14, 0.042, trim)
+    box(0, 0.492, z + s * 0.027, 0.496, 0.16, 0.035, trim)
+    box(0, 0.731, z + s * 0.008, 0.834, 0.183, 0.017, trim)
+    for (let i = 0; i < 4; i++) box(0, 0.667 + i * 0.042, z + s * 0.019, 0.773, 0.012, 0.014, chrome)
+    box(0, 0.722, z + s * 0.032, 0.094, 0.095, 0.018, chrome)
+    box(0, 0.229, z, 1.544, 0.066, 0.059, 0x23567a)
+  }
   return [paint.result(), details.result()]
 }
 
 function wheelMesh() {
   const wheel = parts()
-  wheel.add(new T.TorusGeometry(0.777, 0.222, 6, 18).rotateY(PI / 2), 0x191d23)
-  wheel.add(new T.CylinderGeometry(0.63, 0.63, 0.421, 18).rotateZ(PI / 2), trim)
-  wheel.add(new T.TorusGeometry(0.593, 0.043, 4, 16).rotateY(PI / 2).translate(0.216, 0, 0), chrome)
-  wheel.add(new T.CylinderGeometry(0.161, 0.168, 0.069, 10).rotateZ(PI / 2).translate(0.235, 0, 0), chrome)
-  wheel.add(new T.CylinderGeometry(0.092, 0.092, 0.026, 10).rotateZ(PI / 2).translate(0.271, 0, 0), trim)
+  // Profile in tyre radii. +X is always the outboard face, with the whole
+  // wheel mirrored and spun by the same instance transform as before.
+  function turn(profile, color, segments = 20) {
+    const g = new T.LatheGeometry(profile.map(([r, x]) => new T.Vector2(r, x)), segments)
+    wheel.add(g.rotateZ(-PI / 2), color)
+  }
+  turn([[0.64, -0.29], [0.90, -0.31], [1, -0.16],
+    [1, 0.173], [0.977, 0.227], [0.917, 0.275], [0.75, 0.285], [0.66, 0.254]], 0x11151b)
+  turn([[0.838, 0.284], [0.811, 0.287]], 0x282b31)
+  turn([[0.66, -0.285], [0.66, 0.25], [0.625, 0.268], [0.574, 0.178]], chrome)
+  turn([[0.58, 0.184], [0.44, 0.18]], 0x131920)
+  turn([[0.464, 0.183], [0.154, 0.19]], 0x596066)
+  turn([[0.193, 0.167], [0.179, 0.254], [0.078, 0.263]], silver, 10)
+  turn([[0.08, 0.264], [0, 0.264]], trim, 10)
   for (let i = 0; i < 5; i++) {
     const a = (2 * PI * i) / 5
-    for (const s of [-1, 1]) {
-      const b = a + s * 0.092
-      wheel.box(0.229, 0.357 * Math.cos(b), 0.357 * Math.sin(b), 0.048, 0.497, 0.059, chrome, a + s * 0.208)
+    const spoke = (r, offset, angle, length, width, x, color) => {
+      wheel.box(x, r * Math.cos(a + offset), r * Math.sin(a + offset), 0.041, length, width, color, a + angle)
     }
-    wheel.box(0.271, 0.131 * Math.cos(a), 0.131 * Math.sin(a), 0.021, 0.027, 0.027, trim, a)
+    spoke(0.259, 0.04, 0.13, 0.283, 0.128, 0.218, 0x68727c)
+    for (const s of [-1, 1]) {
+      spoke(0.418, 0.055 + s * 0.139, 0.114 + s * 0.287, 0.451, 0.072, 0.232, s < 0 ? chrome : 0x939fa7)
+    }
+    spoke(0.132, 0, 0, 0.044, 0.044, 0.256, trim)
   }
   return wheel.result()
 }
@@ -1186,6 +1302,7 @@ function contactShade() {
 function vehicleMeshes(scene, kit, cars, surfaceHeight) {
   const featured = cars.find((c) => c.type === 'm4')
   const coupe = featured && createM4(scene, kit, featured)
+  for (const car of cars) if (exoticModels[car.type]) car.drawExotic = createExotic(scene, kit, car)
   const metal = new T.MeshPhongMaterial({
     vertexColors: true,
     shininess: 62,
@@ -1257,7 +1374,7 @@ function vehicleMeshes(scene, kit, cars, surfaceHeight) {
     matrix = new T.Matrix4(),
     color = new T.Color()
   for (const type of Object.keys(models)) {
-    if (type === 'm4') continue
+    if (type === 'm4' || exoticModels[type]) continue
     const group = cars.filter((c) => c.type === type)
     const [shell, trim] = coachwork(type)
     const body = batch(type, shell, metal, group.length),
@@ -1292,8 +1409,9 @@ function vehicleMeshes(scene, kit, cars, surfaceHeight) {
       )
       transform.updateMatrix()
       part(shade, si++, 0, 0.021, 0, 0, 0, m.w * 1.45, 1, m.d * 1.225)
-      if (car === featured) {
-        coupe(time, camera)
+      if (car === featured || car.drawExotic) {
+        if (car === featured) coupe(time, camera)
+        else car.drawExotic(time, camera)
         continue
       }
       if (camera?.position && camera.position.distanceToSquared(car.position) > 95 ** 2) {

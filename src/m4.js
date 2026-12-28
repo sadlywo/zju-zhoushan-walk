@@ -1,4 +1,5 @@
 import { grade } from './garage.js'
+import { gearFor, tune } from './drivetrain.js'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -21,6 +22,7 @@ const axis = new T.Vector3(0, 1, 0)
 
 // Merge the small pieces by finish, retaining smooth normals on the panels.
 // Wheels, brake lamps and the steering wheel have their own transform groups.
+export { tools as carTools }
 function tools() {
   const parts = new Map()
   function add(m, geometry, color) {
@@ -803,7 +805,7 @@ function signage(root) {
   let previous = ''
   return (car) => {
     const speed = Math.round(Math.abs(car.speed) * 3.6)
-    const mode = car.speed < 0 ? 'R' : car.body.driven ? 'D' : 'P'
+    const mode = gearFor(car)
     const state = speed + mode
     if (previous === state) return
     previous = state
@@ -815,8 +817,8 @@ function signage(root) {
     c.fillRect(0, 0, 1024, 212)
     c.textAlign = 'center'
     for (const [x, k] of [
-      [206, speed / 50],
-      [438, (speed + 3) / 60],
+      [206, speed / tune(car.type).limit],
+      [438, mode.startsWith('D') ? Number(mode[1]) / tune(car.type).gears : 0],
     ]) {
       for (let i = 0; i < 47; i++) {
         const a = PI * (0.75 + (1.5 * i) / 46)

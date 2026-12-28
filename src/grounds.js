@@ -4,7 +4,7 @@ import { texture, random, PI, local, canvasMap } from './kit.js'
 import { createForest } from './forest.js'
 import { createLandscape } from './landscape.js'
 import { buildGarage, rampHole, garageHeight } from './garage.js'
-import { donghaiGround } from './donghai.js'
+import { donghaiGround, plantDonghai } from './donghai.js'
 import { buildPier } from './kayakPier.js'
 import { terrace } from './facades.js'
 import { buildLibrarySteps, libraryHeight, LIBRARY_RISE } from './librarySteps.js'
@@ -493,7 +493,8 @@ export function grounds(scene, kit, data) {
         }
       obstacle(x + 1.4, z, 1.83, 4.38, 0, 1.53)
     }
-  flora.finish()
+  plantDonghai(flora)
+  flora.finish(surfaces.height)
   flowers(scene, lake)
   for (const site of data.sports) {
     if (site.kind === 'soccer') continue
@@ -510,7 +511,11 @@ export function grounds(scene, kit, data) {
     }
     return surfaces.height(x, z, altitude)
   }
-  return { waterUpdate: water, surfaceHeight }
+  function waterUpdate(time, camera) {
+    flora.update(time, camera)
+    water(time, camera)
+  }
+  return { waterUpdate, surfaceHeight }
 }
 
 // A ridge triangle can extend a full grid diagonal beyond its nearest

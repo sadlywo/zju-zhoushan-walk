@@ -1,6 +1,7 @@
 import { Group, Mesh, MeshBasicMaterial, OctahedronGeometry, RingGeometry } from 'three'
 import { createJournal, missions, missionKey } from './missionJournal.js'
 import { icon } from './ui.js'
+import { faces } from './faces.js'
 import './missions.css'
 
 function clock(seconds) {
@@ -65,15 +66,22 @@ export function createMissions({ hud, travelTo, setPosition, rides, kayaking, no
   }
   showHub()
 
-  function open() {
+  function open(welcome = false) {
     if (hud.inert || document.querySelector('dialog[open]')) return
     const run = journal.run
     board.innerHTML = `
       <div class="bar">
-        <div><small>ZHOUSHAN</small><h2 id="missionTitle">舟山委托</h2></div>
+        <div><small>${welcome ? '南门广场' : 'ZHOUSHAN'}</small><h2 id="missionTitle">${welcome ? '迎新志愿者 · 小潮' : '舟山委托'}</h2></div>
         <strong>${Object.keys(journal.best).length} / ${missions.length} 完成 · ${journal.score} 积分</strong>
         <button class="close" aria-label="关闭委托册"><i>${icon('close')}</i></button>
       </div>
+      ${welcome ? `<section id="welcome">
+        <img alt="" src="${faces[2].thumb(2)}">
+        <div><h3>同学，欢迎来浙大舟山校区！</h3>
+        <p>我是小潮。这里是浙江大学海洋学院，红砖墙和大屋顶延续了玉泉校区的风格。想看船模实验用的大水池，可以去圆池馆。</p>
+        <p>从南门沿中轴一直走就是图书馆。从正门下台阶，右边能进智海楼。想逛湖边的话，码头还有皮划艇。</p>
+        <p>${run ? '你正在做「' + run.job.title + '」，完成后再来找我吧！' : '我这儿有三项委托，挑一项试试吧！以后按 N 也能接。'}</p></div>
+      </section>` : ''}
       <div class="mission-list">${missions.map((job) => {
         const current = run?.job === job
         const best = journal.best[job.id]
@@ -89,7 +97,7 @@ export function createMissions({ hud, travelTo, setPosition, rides, kayaking, no
       <footer>${run ? '先完成或放弃当前委托，再接取下一项。' : '接取后将前往起点。'}途中请勿传送。仅保留已完成的成绩。</footer>`
     board.showModal()
   }
-  hub.onclick = open
+  hub.onclick = () => open()
   window.addEventListener('keydown', (e) => {
     if (hud.inert || e.repeat || e.ctrlKey || e.altKey || e.metaKey || e.code !== 'KeyN') return
     if (board.open) board.close()
@@ -158,5 +166,5 @@ export function createMissions({ hud, travelTo, setPosition, rides, kayaking, no
     journal.abandon()
     showHub()
   }
-  return { update, reset }
+  return { update, reset, welcome: () => open(true) }
 }

@@ -1,0 +1,45 @@
+// Arcade tuning for the compressed campus. Speeds are km/h, acceleration m/s².
+const profiles = {
+  bus:     { limit: 72,  thrust: 4.5, brake: 12, gears: 5 },
+  suv:     { limit: 99,  thrust: 6.4, brake: 15, gears: 6 },
+  sedan:   { limit: 108, thrust: 7.4, brake: 16, gears: 6 },
+  m4:      { limit: 162, thrust: 11,  brake: 21, gears: 7 },
+  veloce:  { limit: 198, thrust: 13,  brake: 24, gears: 7 },
+  fulmine: { limit: 216, thrust: 14,  brake: 26, gears: 8 },
+}
+export const grandTourers = {
+  m4: { label: '郭少的 M4', eye: [0.37, 1.116, -0.245] },
+  veloce: { label: 'Veloce GT', eye: [0.365, 0.997, -0.27] },
+  fulmine: { label: 'Fulmine R', eye: [0.365, 0.997, -0.27] },
+}
+
+export function tune(type) {
+  return profiles[type] ?? profiles.sedan
+}
+
+export function gearFor(car) {
+  if (!car.body.driven) return 'P'
+  if (car.speed < -0.02) return 'R'
+  const { limit, gears } = tune(car.type)
+  return 'D' + Math.min(gears, 1 + Math.floor(Math.max(0, car.speed) * 3.6 * gears / limit))
+}
+
+export function accelerate(car, dt, input, brake, ramp) {
+  const v = car.speed, speed = Math.abs(v)
+  const { limit, thrust, brake: stopping } = tune(car.type)
+  const max = ramp ? 12 : limit / 3.6
+  const target = brake ? 0 : Math.max(-1, Math.min(1, input)) * (input < 0 ? 5.5 : max)
+  const decel = brake || v * target < 0 || (input !== 0 && speed > Math.abs(target))
+  const power = decel ? stopping + 0.14 * speed
+    : target === 0 ? 2.5 + 0.08 * speed
+    : target < 0 ? 5
+    : thrust * (1 - 0.34 * (v / (limit / 3.6)) ** 2)
+  car.speed = v + Math.max(-power * dt, Math.min(power * dt, target - v))
+  car.brake = decel
+}
+
+// Keep steering responsive while parking, then limit the sideways acceleration
+// at speed. A linear reduction would reverse steering above 112 km/h.
+export function steeringLimit(speed, axle) {
+  return Math.atan((2 * axle * 24) / (speed * speed + 2 * axle * 36))
+}

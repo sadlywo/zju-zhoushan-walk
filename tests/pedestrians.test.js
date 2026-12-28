@@ -18,6 +18,31 @@ function setup(colliders = [], surfaceHeight = () => 0) {
   return { ...crowd, player: walker.root.position, tick: (dt) => crowd.update(dt, camera) }
 }
 
+test('南门迎新志愿者会迎接新到的玩家，隔墙或离开时不能对话', () => {
+  const walls = []
+  const { people, volunteer, player, tick, canTalk } = setup(walls)
+  assert.equal(people.filter((p) => p.volunteer).length, 1)
+  assert.equal(volunteer.name, '小潮')
+  assert(volunteer.position.x > player.x && volunteer.position.z < player.z)
+  assert(canTalk(player))
+  tick(0.1)
+  assert.equal(volunteer.action.kind, 'wave')
+  assert(canTalk(player))
+  for (let i = 0; i < 30; i++) tick(0.1)
+  assert.equal(volunteer.action, null)
+  walls.push({ x: -2, z: 318, w: 4, d: 0.13, h: 3 })
+  assert(!canTalk(player))
+  walls.length = 0
+  player.x -= 12
+  tick(0.1)
+  assert(!canTalk(player))
+  player.x += 12
+  tick(0.1)
+  assert.equal(volunteer.action.kind, 'wave')
+  volunteer.airborne = true
+  assert(!canTalk(player))
+})
+
 test('起点左前方可直接打招呼，挥手后恢复原来的行进路线', () => {
   const { people, player, tick, react } = setup()
   const guide = people[0]

@@ -102,27 +102,49 @@ function branchMap(kind) {
       }
     }
   } else {
-    // Dense center fading to parted twigs along an uneven silhouette.
-    twig(0.5, 0.79, 0.48, 0.38, 0.011)
-    for (let i = 0; i < 48; i++) {
-      const a = i * 2.4,
-        spread = Math.sqrt(rand()) * (0.82 + Math.sin(a * 5) * 0.084)
-      const x = 0.5 + Math.cos(a) * spread * 0.469
-      const y = 0.45 + Math.sin(a) * spread * 0.446
-      twig(0.5, 0.62 + (y - 0.45) * 0.72, x, y, 0.004)
-      const tone = rand(177, 254)
-      for (let j = 0; j < 22; j++) {
-        const theta = rand(0, TAU),
-          r = rand(0, 0.074)
-        leaf(
-          x + Math.cos(theta) * r,
-          y + Math.sin(theta) * r,
-          theta + rand(-0.7, 0.7),
-          rand(0.024, 0.059),
-          rand(0.014, 0.029),
-          tone,
-        )
+    // Tapered twigs fan out from a fork, leaving openings between sprays.
+    // Paint the two halves of each leaf separately along its raised midrib.
+    const leaves = []
+    twig(0.5, 0.91, 0.48, 0.35, 0.012)
+    for (let i = 0; i < 17; i++) {
+      const a = 2.4 * i, span = rand(0.29, 0.425)
+      const x = 0.5 + Math.cos(a) * span, y = 0.47 + Math.sin(a) * span
+      const rootY = 0.36 + (y - 0.05) * 0.54
+      twig(0.49, rootY, x, y, 0.005)
+      const light = rand(164, 228) - 34 * (y - 0.45)
+      for (let j = 0; j < 8; j++) {
+        const k = j / 8, u = 0.49 + (x - 0.49) * k, v = rootY + (y - rootY) * k
+        const dir = a + (j % 2 ? 1 : -1) * rand(0.47, 1.3)
+        const dx = Math.cos(dir) * 0.079, dy = Math.sin(dir) * 0.079
+        if (Math.min(u + dx, 1 - u - dx, v + dy, 1 - v - dy) < 0.035) continue
+        twig(u, v, u + dx, v + dy, 0.0026)
+        for (let n = 0; n < 6; n++) {
+          const theta = dir + (n % 2 ? 1 : -1) * rand(0.23, 1.61)
+          const length = rand(0.034, 0.072)
+          const px = u + dx * n / 6, py = v + dy * n / 6
+          if (Math.min(px, 1 - px, py, 1 - py) < length) continue
+          leaves.push([px, py, theta, length, light + rand(-29, 34)])
+        }
       }
+    }
+    leaves.sort((a, b) => a[4] - b[4])
+    for (const [x, y, a, length, light] of leaves) {
+      const dx = Math.cos(a) * length, dy = Math.sin(a) * length
+      const width = rand(0.21, 0.49)
+      for (const side of [-1, 1]) {
+        const n = Math.min(255, Math.round(light * (side === -1 ? 0.84 : 1.06)))
+        ctx.fillStyle = `rgb(${Math.round(n * rand(0.88, 1.08))},${n},${Math.round(n * rand(0.69, 1.12))})`
+        ctx.beginPath()
+        ctx.moveTo(x, y)
+        ctx.quadraticCurveTo(x + dx * 0.43 - dy * side * width, y + dy * 0.43 + dx * side * width, x + dx, y + dy)
+        ctx.fill()
+      }
+      ctx.beginPath()
+      ctx.moveTo(x, y)
+      ctx.lineTo(x + dx * 0.87, y + dy * 0.87)
+      ctx.strokeStyle = 'rgba(255,250,189,0.42)'
+      ctx.lineWidth = 0.00125
+      ctx.stroke()
     }
   }
   const map = new THREE.CanvasTexture(surface)
@@ -136,8 +158,30 @@ function barkMap() {
   surface.height = 512
   const ctx = surface.getContext('2d')
   const rand = randomStream(5126)
-  ctx.fillStyle = '#e0ddd8'
+  ctx.fillStyle = '#e6dfd4'
   ctx.fillRect(0, 0, 256, 512)
+  // Linked furrows with one chipped light edge, broken by lichen and knots.
+  for (let i = 0; i < 450; i++) {
+    const x = rand(0, 256), y = rand(-80, 512), h = rand(12, 93)
+    const points = Array.from({ length: 7 }, (_, j) => [x + rand(-3, 3) + 4 * Math.sin(j * 0.9), y + h * j / 6])
+    const w = rand(0.4, 3)
+    for (const offset of [-w, 0]) {
+      ctx.beginPath()
+      for (const [u, v] of points) ctx.lineTo(u + offset, v)
+      ctx.lineWidth = w
+      ctx.strokeStyle = offset ? 'rgba(255,243,207,0.49)' : 'rgba(42,32,30,0.45)'
+      ctx.stroke()
+    }
+  }
+  for (let i = 0; i < 60; i++) {
+    const x = rand(0, 256), y = rand(0, 512)
+    for (let j = 0; j < 24; j++) {
+      ctx.beginPath()
+      ctx.ellipse(x + rand(-5, 5), y + rand(-9, 9), rand(0.3, 2), rand(0.6, 4), 0, 0, TAU)
+      ctx.fillStyle = i % 4 ? 'rgba(245,255,224,0.33)' : 'rgba(74,90,32,0.39)'
+      ctx.fill()
+    }
+  }
   for (let i = 0; i < 4200; i++) {
     const x = rand(0, 256),
       y = rand(-80, 512)
@@ -174,7 +218,7 @@ class Surface {
       this.indices.push(i, i + 1, i + 2, i + 2, i + 1, i + 3)
     }
   }
-  stem(a, b, r, r2, sides = 5, color = 0x776249) {
+  stem(a, b, r, r2, sides = 5, color = 0x927e68) {
     const dir = b.clone().sub(a).normalize()
     const basis = dir
       .clone()
@@ -183,9 +227,9 @@ class Surface {
     const first = this.positions.length / 3
     for (let i = 0; i <= sides; i++) {
       const offset = basis.clone().applyAxisAngle(dir, (-TAU * i) / sides)
-      const tone = new THREE.Color(color).multiplyScalar(i % 2 ? 0.81 : 1)
-      this.point(a.clone().addScaledVector(offset, r), tone, i / sides, a.y * 4)
-      this.point(b.clone().addScaledVector(offset, r2), tone, i / sides, b.y * 4)
+      const tone = new THREE.Color(color).multiplyScalar(i % 2 ? 0.9 : 1)
+      this.point(a.clone().addScaledVector(offset, r), tone, i / sides, a.y * 5)
+      this.point(b.clone().addScaledVector(offset, r2), tone, i / sides, (a.y + a.distanceTo(b)) * 5)
     }
     this.strip(first, sides)
   }
@@ -238,6 +282,8 @@ class Surface {
 function treeModel(kind) {
   const wood = new Surface(),
     crown = new Surface(),
+    fine = new Surface(),
+    twigs = new Surface(),
     fringe = new Surface()
   const rand = randomStream(912)
   const willow = kind === 'willow'
@@ -247,13 +293,16 @@ function treeModel(kind) {
       const a = i * 2.4,
         inner = i >= 7
       crown.tuft(
-        radial(a, inner ? 0.16 : 0.49, inner ? 0.724 : rand(0.22, 0.4)),
+        radial(a, inner ? 0.16 : rand(0.33, 0.52), inner ? 0.637 : rand(0.22, 0.43)),
         a,
-        0.872,
-        inner ? 0.82 : 0.989,
+        1.04,
+        inner ? 0.89 : 0.959,
         inner ? 1.21 : rand(0.04, 0.52),
-        rand(0.95, 1.3),
+        inner ? 1.48 : rand(0.71, 1.01),
       )
+      const y = rand(0.31, 0.67)
+      fine.tuft(radial(a, 0.572, y), a, 0.523, 0.58, rand(0.12, 0.78), rand(1.07, 1.61), a)
+      fine.tuft(radial(a, 0.34, y + 0.184), a + 0.7, 0.515, 0.49, 1.13, rand(1.19, 1.72), a)
     }
   } else if (kind === 'pine') {
     wood.stem(base, vec(0, 0.974, 0), 0.019, 0.002, 8)
@@ -312,55 +361,52 @@ function treeModel(kind) {
       )
     }
   } else {
-    const fork = vec(-0.011, willow ? 0.37 : 0.287, 0.01)
-    const trunk = vec(0.019, 0.725, -0.013)
-    const ankle = vec(0, 0.045, 0)
-    wood.stem(base, ankle.clone().setY(0.049), 0.036, 0.024, 9)
-    wood.stem(ankle, fork.clone().setY(fork.y + 0.004), 0.024, 0.017, 9)
-    wood.stem(fork.clone().setY(fork.y - 0.006), trunk, 0.018, 0.006, 7)
+    // Place supporting limbs first. Each fork carries an irregular spray of
+    // leaves, with smaller sunlit clusters on the outer tips. Keep the same
+    // silhouette at distance and add finer branches only as we get closer.
+    const amber = kind === 'autumn'
+    const bend = vec(-0.008, 0.175, 0.006)
+    const fork = vec(0.005, willow ? 0.38 : amber ? 0.34 : 0.294, 0.004)
+    const trunk = vec(-0.035, 0.765, 0.012)
+    const flare = vec(-0.002, 0.041, 0.001)
+    wood.stem(base, flare.clone().setY(0.043), 0.041, 0.026, 8)
+    wood.stem(flare, bend.clone().setY(bend.y + 0.005), 0.026, 0.021, 8)
+    wood.stem(bend, fork.clone().setY(fork.y + 0.007), 0.0215, 0.017, 8)
+    wood.stem(fork, trunk, 0.017, 0.0045, 6)
     for (let i = 0; i < 6; i++) {
       const a = i * 2.4
-      const elbow = radial(a, 0.098, fork.y + rand(0.08, 0.18))
-      const tip = radial(a + rand(-0.26, 0.26), 0.199, rand(willow ? 0.7 : 0.54, 0.75))
-      wood.stem(fork.clone().lerp(trunk, i * 0.045), elbow.clone().setY(elbow.y + 0.004), 0.012, 0.008)
-      wood.stem(elbow.clone().setY(elbow.y - 0.005), tip, 0.0085, 0.003)
-      wood.stem(elbow, radial(a + 0.65, 0.153, tip.y + 0.03), 0.005, 0.002, 4)
+      twigs.stem(radial(a, 0.014, 0.049), radial(a + 0.2, rand(0.039, 0.058), -0.009), 0.012, 0.005, 5, 0x75624f)
     }
-    // Lower branches, rounded sides and an overlapping cap.
-    for (let band = 0; band < 3; band++) {
-      const count = [10, 8, 6][band]
-      for (let i = 0; i < count; i++) {
-        const a = (i * TAU) / count + band * 2.4
-        const y = [willow ? 0.662 : 0.555, willow ? 0.761 : 0.716, 0.833][band]
-        const length = [willow ? 0.247 : 0.414, willow ? 0.296 : 0.394, 0.317][band]
-        const radius = [0.237, 0.228, 0.136][band] + rand(-0.027, 0.031)
-        crown.tuft(
-          radial(a, radius, y + rand(-0.041, 0.042)),
-          a + rand(-0.37, 0.37),
-          rand(0.3, 0.403),
-          length * rand(0.91, 1.06),
-          -0.077 + band * 0.41 + rand(-0.17, 0.17),
-          rand(1.03, 1.33),
-          rand(-1.03, 1.03),
-        )
-        if (!willow && band < 2) {
-          crown.tuft(
-            radial(a + 0.28, radius + 0.058, y + rand(-0.086, 0.073)),
-            a + rand(-0.27, 1.07),
-            rand(0.164, 0.218),
-            0.196,
-            rand(-0.12, 0.66),
-            rand(1.16, 1.46),
-            rand(-0.94, 0.94),
-          )
-        }
+    for (let i = 0; i < 9; i++) {
+      const a = i * 2.4 + rand(-0.25, 0.25)
+      const root = fork.clone().lerp(trunk, i / 11)
+      const span = (amber ? 0.865 : 1) * rand(0.18, 0.265) * (1 - (i / 12) ** 2)
+      const y = (willow ? 0.676 + i * 0.022 : 0.512 + i * 0.043) + rand(-0.034, 0.04)
+      const tip = radial(a, span, y)
+      const elbow = radial(a + rand(-0.29, 0.29), span * 0.53, root.y + (y - root.y) * rand(0.35, 0.66))
+      const r = 0.012 - i * 0.00075
+      wood.stem(root, elbow, r, r * 0.65, 4)
+      twigs.stem(elbow, tip, r * 0.79, 0.002, 5)
+      const width = rand(0.315, 0.394) * (amber ? 0.92 : 1)
+      const height = width * (willow ? 0.68 : 0.9)
+      // A pair of intersecting, folded branches gives a canopy volume both
+      // from the ground and from the drone, without concentric rings.
+      crown.tuft(tip, a, width, height, rand(-0.19, 0.48), 0.96 + i * 0.058, rand(-0.6, 0.6))
+      crown.tuft(tip.clone().add(radial(a, -0.056, 0.026)), a + 1.4, width * 1.25,
+        height * 1.19, rand(0.92, 1.36), 0.83 + i * 0.063, rand(-0.5, 0.5))
+      for (const s of [-1, 1]) {
+        const end = tip.clone().add(radial(a + s * 1.52, rand(0.06, 0.119), rand(-0.055, 0.086)))
+        const reach = rand(0.182, 0.261)
+        twigs.stem(elbow, end, r * 0.45, 0.0015, 4)
+        fine.tuft(end, a + 0.89 * s, reach, reach * 0.89, rand(-0.28, 0.77), rand(1, 1.56), s * 0.61)
+        fine.tuft(end.clone().add(radial(a, 0.053, rand(-0.047, 0.04))), a + s * 0.21,
+          reach * 0.74, reach * 0.68, rand(-0.35, 0.82), rand(1.23, 1.7), s * 0.47)
       }
     }
-    for (let i = 0; i < 3; i++) {
-      const a = (i * TAU) / 3
-      crown.tuft(radial(a, 0.042, 0.913), a, 0.322, 0.318, 1.37, 1.33)
-      crown.spray(radial(a, -0.245, 0.646), a, 0.54, 0.551, 0.61, -1.13, 1.03)
-      crown.spray(radial(a, -0.032, 0.417), a, 0.556, 0.564, 1.32, 0.15, 1.08)
+    for (let i = 0; i < 4; i++) {
+      const a = i * 2.4
+      crown.tuft(radial(a, 0.071, rand(0.768, 0.858)), a, 0.348, 0.319, 0.91, 1.46, a)
+      crown.tuft(radial(a, 0.057, rand(0.53, 0.66)), a, 0.392, 0.395, 0.38, 0.81, a)
     }
     if (willow) {
       for (let i = 0; i < 19; i++) {
@@ -378,7 +424,7 @@ function treeModel(kind) {
       }
     }
   }
-  return { wood, crown, fringe }
+  return { wood, crown, fringe, twigs, fine }
 }
 
 function furniture(kind) {
@@ -425,7 +471,7 @@ function furniture(kind) {
 }
 
 const palettes = {
-  camphor: [0x82ab58, 0x739e55, 0x6e995c, 0x90ae57, 0x729c47],
+  camphor: [0x83ae59, 0x739e5e, 0x618c57, 0x8eab54, 0x78a66a],
   willow: [0xadca5e, 0xa6bd57, 0x9fbf61],
   pine: [0x538965, 0x608e64, 0x58825a],
   autumn: [0xe79b42, 0xe27837, 0xeebb46, 0xd76131],
@@ -446,10 +492,64 @@ function contactMap() {
   return new THREE.CanvasTexture(canvas)
 }
 
+function meadowClump() {
+  const rand = randomStream(4539)
+  const blades = new Surface()
+  const root = new THREE.Color(0x95967d)
+  for (let i = 0; i < 22; i++) {
+    const a = i * 2.4, p = radial(a, rand(0.014, 0.4), -0.012)
+    const side = radial(rand(0, TAU), rand(0.009, 0.021), 0)
+    const tip = p.clone().add(radial(a, rand(0.018, 0.12), rand(0.33, 0.92)))
+    const light = new THREE.Color(0xfff6d3).multiplyScalar(rand(1.25, 2.16))
+    blades.point(p.clone().sub(side), root)
+    blades.point(p.clone().add(side), root)
+    blades.point(tip, light, 0.5, 1)
+    blades.indices.push(3 * i, 3 * i + 1, 3 * i + 2)
+  }
+  return blades.build()
+}
+
+function leafMaterial(kind, clock) {
+  const material = new THREE.MeshLambertMaterial({
+    map: kind === 'grass' ? null : branchMap(kind),
+    vertexColors: true,
+    side: THREE.DoubleSide,
+    alphaTest: kind === 'grass' ? 0 : 0.27,
+    alphaToCoverage: kind !== 'grass',
+  })
+  // Keep the shadow term from Three's light loop. A small part of the
+  // backlight passes through the leaf, strongest looking towards the sun.
+  const lighting = THREE.ShaderChunk.lights_lambert_pars_fragment.replace(
+    'vec3 irradiance = dotNL * directLight.color;',
+    `float back = max(0., -dot(geometryNormal, directLight.direction));
+     float forward = max(0., -dot(geometryViewDir, directLight.direction));
+     vec3 through = vec3(.47, .52, .24) * back * (.52 + forward * forward);
+     vec3 irradiance = (vec3(dotNL) + through) * directLight.color;`,
+  )
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.foliageTime = clock
+    shader.vertexShader = 'uniform float foliageTime;\n' + shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      `#include <begin_vertex>
+       vec2 p = (instanceMatrix * vec4(position, 1.)).xz;
+       float phase = dot(p, vec2(.38,.15)) + foliageTime * 1.63;
+       float sway = sin(phase) + .39 * sin(phase * 2.45 + p.y);
+       transformed.xz += vec2(.005, .0025) * sway * uv.y * position.y * ${kind === 'grass' ? '10.' : '1.'};`,
+    )
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <lights_lambert_pars_fragment>', lighting)
+      .replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb /= max(.59, diffuseColor.a);')
+  }
+  return material
+}
+
 export function createLandscape(scene, seed = 42) {
   const random = randomStream(seed)
   const groups = new Map()
   const contacts = []
+  const closeups = []
+  const clock = { value: 0 }
+  const last = vec(Infinity, 0, 0)
   let built = false
 
   function place(kind, x, z, rot, sx, sy, sz, shadeW, shadeD = shadeW, y = 0) {
@@ -500,25 +600,55 @@ export function createLandscape(scene, seed = 42) {
     })
     mesh.castShadow = mesh.receiveShadow = shadow
     scene.add(mesh)
+    return mesh
   }
-  function finish() {
+  // All trees retain their base crown. Branch tips, roots and grass are
+  // additional instanced meshes that need only the closest transforms.
+  function detail(name, entries, geometry, material, radius, tinted = false) {
+    const mesh = batch(name, entries, geometry, material, tinted, false)
+    mesh.receiveShadow = true
+    mesh.visible = false
+    mesh.count = 0
+    mesh.frustumCulled = false
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
+    if (tinted) mesh.instanceColor.setUsage(THREE.DynamicDrawUsage)
+    closeups.push({ mesh, entries, range: radius * radius })
+  }
+  function update(time, camera) {
+    clock.value = time
+    const p = camera.position
+    if (last.distanceToSquared(p) < 4) return
+    last.copy(p)
+    for (const { mesh, entries, range } of closeups) {
+      let n = 0
+      for (const { matrix, color } of entries) {
+        const m = matrix.elements
+        if ((p.x - m[12]) ** 2 + (p.y - m[13]) ** 2 + (p.z - m[14]) ** 2 > range) continue
+        mesh.setMatrixAt(n, matrix)
+        if (mesh.instanceColor) mesh.setColorAt(n, color)
+        n++
+      }
+      mesh.count = n
+      mesh.visible = n > 0
+      if (!n) continue
+      mesh.instanceMatrix.clearUpdateRanges()
+      mesh.instanceMatrix.addUpdateRange(0, n * 16)
+      mesh.instanceMatrix.needsUpdate = true
+      if (mesh.instanceColor) {
+        mesh.instanceColor.clearUpdateRanges()
+        mesh.instanceColor.addUpdateRange(0, n * 3)
+        mesh.instanceColor.needsUpdate = true
+      }
+    }
+  }
+  function finish(heightAt) {
     if (built || !groups.size) return
     built = true
     const solid = new THREE.MeshLambertMaterial({ vertexColors: true })
     const bark = new THREE.MeshLambertMaterial({ vertexColors: true, map: barkMap() })
     const leaves = new Map()
     function foliage(kind) {
-      if (!leaves.has(kind)) {
-        leaves.set(
-          kind,
-          new THREE.MeshLambertMaterial({
-            map: branchMap(kind),
-            vertexColors: true,
-            side: THREE.DoubleSide,
-            alphaTest: 0.36,
-          }),
-        )
-      }
+      if (!leaves.has(kind)) leaves.set(kind, leafMaterial(kind, clock))
       return leaves.get(kind)
     }
     for (const [kind, entries] of groups) {
@@ -526,13 +656,51 @@ export function createLandscape(scene, seed = 42) {
         batch(kind, entries, furniture(kind), solid)
         continue
       }
-      const { wood, crown, fringe } = treeModel(kind)
+      const { wood, crown, fringe, fine, twigs } = treeModel(kind)
       if (wood.indices.length) batch(kind + '/stem', entries, wood.build(), bark)
       const mapKind = kind === 'palm' || kind === 'pine' ? kind : 'broadleaf'
       batch(kind + '/leaves', entries, crown.build(), foliage(mapKind), true)
+      if (twigs.indices.length) detail(kind + '/branches', entries, twigs.build(), bark, 95)
+      if (fine.indices.length)
+        detail(kind + '/tips', entries, fine.build(), foliage(mapKind), kind === 'shrub' ? 47 : 95, true)
       if (fringe.indices.length) {
         batch(kind + '/fringe', entries, fringe.build(), foliage('willow'), true)
       }
+    }
+    if (heightAt) {
+      const patches = []
+      const scatter = randomStream(1176)
+      const tint = new THREE.Color(0x97b850)
+      function plant(x, z, width, height) {
+        // Only grow on exposed turf. Paved surfaces, athletics fields and
+        // ramps use the same height index as the walking controller.
+        const y = heightAt(x, z)
+        if (y >= 0 || y < -0.01) return
+        const rotation = new THREE.Quaternion().setFromAxisAngle(up, scatter(0, TAU))
+        const matrix = new THREE.Matrix4().compose(vec(x, -0.01, z), rotation,
+          vec(width, height, width))
+        const color = tint.clone().multiplyScalar(scatter(0.87, 1.42))
+        patches.push({ matrix, color })
+      }
+      for (const kind of Object.keys(palettes)) {
+        for (const { matrix } of groups.get(kind) || []) {
+          const m = matrix.elements
+          if (m[13] !== 0) continue
+          for (let i = 0; i < 6; i++) {
+            const a = i * 2.4, r = scatter(0.32, 0.92)
+            plant(m[12] + r * Math.cos(a), m[14] + r * Math.sin(a), scatter(0.43, 0.82), scatter(0.31, 0.73))
+          }
+        }
+      }
+      // Low grass across the lawn of the central promenade.
+      for (let i = 0; i < 2750; i++) {
+        const x = scatter(-12, 4), z = scatter(61, 267)
+        const height = 0.065 + 0.062 * Math.abs(Math.sin(x * 0.9 + z * 0.34) * Math.sin(z * 0.6))
+        for (let j = 0; j < 3; j++) {
+          plant(x + scatter(-0.32, 0.32), z + scatter(-0.29, 0.29), scatter(0.27, 0.59), height * scatter(0.75, 1.35))
+        }
+      }
+      if (patches.length) detail('meadow', patches, meadowClump(), foliage('grass'), 22, true)
     }
     if (contacts.length)
       batch(
@@ -546,5 +714,5 @@ export function createLandscape(scene, seed = 42) {
     groups.clear()
     contacts.length = 0
   }
-  return { tree, shrub, lamp, bench, finish }
+  return { tree, shrub, lamp, bench, finish, update }
 }

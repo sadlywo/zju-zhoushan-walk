@@ -87,6 +87,15 @@ export function donghaiGround(kit, surfaces) {
   for (const x of [-3, 66, -41]) for (let j = -4; j <= 4; j++) road(x + j * 0.86, 387, 0.47, 9, 0.061, stripe)
 }
 
+const planters = [375, 396].flatMap((z) => [-52, -25, 22, 46, 88].map((x) => [x, z]))
+
+export function plantDonghai(flora) {
+  for (const [x, z] of planters) {
+    for (const d of [-2, 2]) flora.tree(x + d, z, 5.35 + d * 0.16, 'camphor', 0.86)
+    for (let i = -3; i <= 3; i++) flora.shrub(x + i * 1.04, z + (i % 2) * 0.24, 0.85, 0.86)
+  }
+}
+
 export function buildDonghai(kit, entries, ground) {
   const { box: B, obstacle: hit, sign, cylinder: C } = kit
   const window = kit.glass ?? 0x315470
@@ -180,17 +189,11 @@ export function buildDonghai(kit, entries, ground) {
     }
     hit(-3 + s * 8.2, 364, 3.08, 1.46, 0, 7.7)
   }
-  for (const z of [375, 396])
-    for (const x of [-52, -25, 22, 46, 88]) {
-      B(x, 0.32, z, 8, 0.65, 2.2, 0xafb9b7)
-      B(x, 0.72, z, 7.8, 0.31, 2, 0x436842)
-      hit(x, z, 8, 2.2, 0, 0.89)
-      for (const d of [-2, 2]) {
-        C(x + d, 2.25, z, 0.116, 0.17, 3.7, 0x66503c, 8)
-        C(x + d, 4.16, z, 0.92, 1.68, 1.86, 0x45693b, 10)
-        C(x + d, 3.29, z, 1.73, 0.89, 0.88, 0x375d37, 10)
-      }
-    }
+  for (const [x, z] of planters) {
+    B(x, 0.32, z, 8, 0.65, 2.2, 0xafb9b7)
+    B(x, 0.72, z, 7.8, 0.31, 2, 0x436842)
+    hit(x, z, 8, 2.2, 0, 0.89)
+  }
   // Bollard lighting and inset guide stripes lead back to the crossings.
   for (const x of [-8.31, 2.31]) {
     B(x, 0.054, 357, 0.105, 0.008, 36, ivory)

@@ -84,7 +84,8 @@ export function encounters(peds, pos, walls, notify) {
     clock = 0,
     subject = null
   const banner = document.getElementById('callout'),
-    carPin = document.getElementById('vehiclePin')
+    carPin = document.getElementById('vehiclePin'),
+    hostPin = document.getElementById('hostPin')
   const projection = new Vector3()
   function pin(el, p, offset, camera) {
     projection.copy(p).addScaledVector(up, offset).project(camera)
@@ -170,9 +171,15 @@ export function encounters(peds, pos, walls, notify) {
   }
   function draw(camera, yaw, enabled, vehicle) {
     banner.hidden = carPin.hidden = true
+    if (hostPin) hostPin.hidden = true
     if (!enabled) return
+    const host = peds.volunteer
+    if (host && hostPin && !host.airborne && !host.rejoin.length && host.action?.kind !== 'fall' &&
+        host.position.distanceToSquared(pos) < 15 ** 2 && clearPath(pos, host.position, walls) &&
+        !(clock > 0 && subject === host))
+      pin(hostPin, host.position, 2.01, camera)
     const p = clock > 0 ? subject : targetFor(pos, yaw, peds.people, walls)
-    if (p && clearPath(pos, p.position, walls)) {
+    if (p && (clock > 0 || !p.volunteer) && clearPath(pos, p.position, walls)) {
       const content = clock > 0 ? phrase : p.name + '  ·  ' + pos.distanceTo(p.position).toFixed(1) + ' m'
       if (banner.textContent !== content) banner.textContent = content
       banner.classList.toggle('reply', clock > 0)
@@ -189,7 +196,7 @@ export function encounters(peds, pos, walls, notify) {
             ? '郭少的 M4'
             : vehicle.body.autonomous
               ? '可接管'
-              : '可驾驶'
+              : vehicle.drawExotic ? vehicle.name : '可驾驶'
       pin(
         carPin,
         vehicle.position,

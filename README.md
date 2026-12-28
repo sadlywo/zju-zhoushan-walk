@@ -2,9 +2,31 @@
 
 **[在线游玩](https://sadlywo.github.io/zju-zhoushan-walk/)　·　[直接上艇](https://sadlywo.github.io/zju-zhoushan-walk/?start=kayak)**
 
-**v3.5.0** 图书馆搬上高台，楼下增设智海楼侧门。网页版和离线版均支持跳跃与三项舟山委托。场景中共有 132 位虚构行人、18 辆停放的汽车、22 辆可接管的行驶车辆、5 辆可骑的单车和 3 艘皮划艇。
+**v3.6.0** 南门新来了一位迎新志愿者和两辆超跑。场景中共有 133 位虚构行人、20 辆停放的汽车、22 辆可接管的行驶车辆、5 辆可骑的单车和 3 艘皮划艇。
 
-[下载离线版 ZJU-Zhoushan.html](https://github.com/sadlywo/zju-zhoushan-walk/releases/download/v3.5.0/ZJU-Zhoushan.html) · [查看版本](https://github.com/sadlywo/zju-zhoushan-walk/releases)
+[下载离线版 ZJU-Zhoushan.html](https://github.com/sadlywo/zju-zhoushan-walk/releases/download/v3.6.0/ZJU-Zhoushan.html) · [查看版本](https://github.com/sadlywo/zju-zhoushan-walk/releases)
+
+## 从南门出发
+
+在[南门广场](https://sadlywo.github.io/zju-zhoushan-walk/?start=south)找右前方穿红衣服的小潮，按 **E** 或点「和小潮聊聊」。她会介绍校区和游览路线，还可以直接向她接取东海观测、骑行送件、六门挑战。校区介绍参考[浙大舟山校区简介](https://www.zjucce.zju.edu.cn/zh-cn/zhoushangxiaoqu.html)和[海洋学院实验设施介绍](https://atc.zju.edu.cn/about/detail-18.html)。
+
+![小潮介绍校园和三项委托](docs/welcome.jpg)
+
+按 **M** 打开「找车」，前三辆是主车和两辆原创超跑。选车后按 **E** 上车，或通过下表直接开车。按 **W** 加速，**A / D** 转向，**S** 减速再倒车，**空格**刹车，按 **2** 看驾驶舱，按 **1** 回到车外。
+
+| 直接驾驶 | 游戏内极速 | 出发位置 |
+| --- | ---: | --- |
+| [郭少的蓝色 M4](https://sadlywo.github.io/zju-zhoushan-walk/?start=m4) | 162 km/h | 南门广场，起步向左绕开石墙 |
+| [绯红 Veloce GT](https://sadlywo.github.io/zju-zhoushan-walk/?start=veloce) | 198 km/h | 南门西侧，朝向西侧车道 |
+| [流金 Fulmine R](https://sadlywo.github.io/zju-zhoushan-walk/?start=fulmine) | 216 km/h | 南门东侧，朝向东侧车道 |
+
+不同车型的提速、制动和转向响应各有区别。轿车、SUV、巴士在玩家驾驶时的游戏内极速分别为 108、99、72 km/h。地下车库及坡道会限制加速。挡位按游戏车速显示，后视镜用于装饰，车外视角的司机采用简化模型。
+
+![南门的流金 Fulmine R](docs/fulmine.jpg)
+
+沿中轴开往图书馆，近处能看到分叉树枝、树皮纹理、随风摆动的树叶和林下草丛。远处的树木和车辆会减少细节以控制渲染开销。
+
+![图书馆前的树木与草坪](docs/garden.jpg)
 
 ## 图书馆大台阶与智海楼
 
@@ -133,6 +155,7 @@
 | 行走 / 奔跑 | WASD 或方向键，按住 Shift 加速 |
 | 步行跳跃 | 空格，触屏点「跳」 |
 | 舟山委托 | N，触屏点「舟山委托」 |
+| 向迎新志愿者询问路线与任务 | 南门广场靠近小潮按 E 或点她的名字 |
 | 使用加速包 | 室外步行时按 X |
 | 上艇 / 返岸 | 码头按 E 上艇，水上按 E 返岸下艇 |
 | 划桨 / 转向 / 停艇 | W 前划，S 倒划，A / D 转向，空格停艇 |
@@ -200,6 +223,8 @@ npm run dev
 ![校园航拍总览](docs/aerial.jpg)
 
 ## 项目结构与素材
+
+- `src/exotics.js`、`exoticBody.js`、`exoticCockpit.js` 构建两款超跑及座舱，`drivetrain.js` 控制各车型的加速、制动、转向与挡位。`missions.js` 和 `missionJournal.js` 负责迎新对话、委托和成绩记录。
 
 - `src/osm.json` 为适配场景的地理数据，© [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)，按 [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) 提供。用 `python tools/export_osm.py` 可从最新 OSM 数据重建，也可传入本地 XML 文件。更新后需核对手工建模用到的建筑编号和坐标。
 - `src/architecture.js`、`grounds.js`、`landscape.js`、`forest.js`、`sports.js` 生成建筑、地形、道路、水体、绿化和运动场。树冠、部分立面及远景使用实例化渲染。

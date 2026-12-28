@@ -75,7 +75,7 @@
         <button id="punch" title="挥拳（J）"><i data-icon="fist"></i>挥拳<kbd>J</kbd></button>
       </div>
       <div id="rideStatus" class="glass" hidden>
-        <strong>0</strong> km/h <button id="brake"><span>刹车</span> <kbd>空格</kbd></button>
+        <strong>0</strong> km/h <b id="gear" hidden></b><button id="brake"><span>刹车</span> <kbd>空格</kbd></button>
       </div>
       <section id="boatCard" class="glass" hidden aria-label="皮划艇">
         <div class="boatRow">
@@ -103,6 +103,7 @@
       <div id="ballCue" hidden></div>
       <div id="callout" hidden></div>
       <div id="vehiclePin" hidden></div>
+      <button id="hostPin" hidden><b>!</b>迎新志愿者 · 小潮</button>
       <div id="joystick"><div></div></div>
       <button id="run" class="glass" aria-pressed="false">跑</button>
     </div>
@@ -171,7 +172,7 @@
           <div id="places"></div>
         </div>
         <div id="fleetPanel" hidden>
-          <p>选车前往车旁。行驶车辆会临停 10 秒，按 E 接管。</p>
+          <p>选车后按 E 上车。超跑和 M4 可按 2 看驾驶舱。行驶车辆会临停 10 秒。</p>
           <div id="fleet"></div>
         </div>
         <div id="entryPanel" hidden>
@@ -203,6 +204,8 @@
         <dd>W A S D 或方向键 / 按住 Shift</dd>
         <dt>跳跃</dt>
         <dd>步行或奔跑时按空格，触屏点「跳」。持球时空格投篮，驾驶或划艇时空格制动。</dd>
+        <dt>迎新向导</dt>
+        <dd>在南门广场靠近红衣志愿者小潮，按 E 了解校区和三项委托。</dd>
         <dt>舟山委托</dt>
         <dd>按 N 或点「舟山委托」，接取东海观测、骑行送件或六门挑战。跟随箭头前往目标，完成后保存积分与最佳用时。</dd>
         <dt>加速包</dt>
@@ -234,7 +237,7 @@
         <dt>篮球练习</dt>
         <dd>前往篮球场，按 E 捡球或放球。近距离轻按空格投篮，远投按住蓄力，在绿色区松开。</dd>
         <dt>主车与车流</dt>
-        <dd>按 C 选「郭少的 M4」，按 E 上车，按 2 看驾驶舱。路上靠近车流按 E 接管，也可以按 M 找车。</dd>
+        <dd>按 M 打开「找车」，选择郭少的 M4、绯红 Veloce GT 或流金 Fulmine R。按 E 上车，按 2 看驾驶舱。靠近车流按 E 接管。</dd>
         <dt>驾驶 / 骑车</dt>
         <dd>E 上下车，W 加速，S 倒车，A / D 转向，空格刹车。开车约 6 km/h 可撞倒单车，靠近可骑单车按 E 扶起。驾车或骑行约 12 km/h 可撞倒行人。</dd>
       </dl>

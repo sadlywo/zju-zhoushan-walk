@@ -15,10 +15,10 @@ function crownMap() {
           r = Math.sqrt(rand()) * (0.91 + 0.09 * Math.sin(a * 7 + tile))
         const v = Math.sin(a) * r,
           u = Math.cos(a) * r
-        const width = tile === 1 ? 78 + 29 * v : 99
+        const width = tile === 1 ? 78 + 32 * v : 91 + tile * 2
         const x = 128 + Math.cos(a) * r * width
-        const y = 128 + v * 99
-        const shade = 0.94 - v * 0.31 - u * 0.085 - r * r * 0.16
+        const y = 128 + v * 97 + 9 * Math.cos(11 * u + tile)
+        const shade = 0.96 - v * 0.24 - u * 0.11 - r * r * 0.08 + 0.09 * Math.sin(13 * v + 7 * u)
         clusters.push({ x, y, shade: shade * (0.85 + rand() * 0.28) })
       }
       clusters.sort((a, b) => a.shade - b.shade)
@@ -32,8 +32,8 @@ function crownMap() {
           ctx.ellipse(
             x + r * Math.cos(a),
             y + r * Math.sin(a),
-            3 + rand() * 5,
-            2 + rand() * 4,
+            3 + rand() * 4,
+            1 + rand() * 4,
             a,
             0,
             Math.PI * 2,
@@ -51,6 +51,12 @@ function crownMap() {
 function forestMaterial() {
   const mat = new T.MeshLambertMaterial({ map: crownMap(), alphaTest: 0.34 })
   mat.onBeforeCompile = (shader) => {
+    // Compensate for the transparent black pixels blended into the
+    // mipmaps, so the distant ridge has no dark rings around the cutouts.
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <map_fragment>',
+      '#include <map_fragment>\n diffuseColor.rgb /= max(.39, diffuseColor.a);',
+    )
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <uv_vertex>',

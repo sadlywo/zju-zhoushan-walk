@@ -294,6 +294,7 @@ export function setupMap(data, jump, entries, visit, vehicles, locateVehicle) {
     row.querySelector('span').textContent = v.name
     dot.className = name
     dot.title = v.name
+    if (v.drawExotic) row.dataset.model = dot.dataset.model = v.type
     dot.textContent = i + 1
     row.onclick = dot.onclick = () => {
       atlas.close()
@@ -317,9 +318,10 @@ export function setupMap(data, jump, entries, visit, vehicles, locateVehicle) {
     if (cars) {
       fleet.forEach(({ row, dot, v }) => {
         const { x, z } = v.position
+        if (v.drawExotic) dot.classList.toggle('atGate', Math.abs(x) < 27 && z > 296 && z < 330)
         dot.style.left = 50 + (x - 72) / 10.56 + '%'
         dot.style.top = 50 + z / 10.56 + '%'
-        const tag = v.body.fallen ? '已倒地' : v.type === 'm4' ? '主车' : v.body.autonomous ? '可接管' : v.bike ? '单车' : '停放'
+        const tag = v.body.fallen ? '已倒地' : v.type === 'm4' ? '主车' : v.drawExotic ? '超跑' : v.body.autonomous ? '可接管' : v.bike ? '单车' : '停放'
         row.dataset.status = dot.dataset.status = v.body.driven ? '驾驶中' : tag
         row.querySelector('b').textContent =
           row.dataset.status + ' · ' + Math.round(Math.hypot(cx - x, cz - z)) + ' m'

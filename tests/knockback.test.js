@@ -85,11 +85,13 @@ test('快速骑行时撞倒行人，侧向摔倒后起身，不会像汽车撞�
 test('高速擦身后刹车进入低速预留带，仍允许保持侧向间距前进或倒车', () => {
   for (const direction of [-1, 1]) {
     const { car, p, control, step } = approach(0)
+    car.type = 'm4'
     car.model = m4Dimensions
     Object.assign(car.body, { x: -5.6, z: 323, w: car.model.w + 0.14, d: car.model.d + 0.08 })
     car.position.set(car.body.x, 0, car.body.z)
     assert(control.enter(car))
-    for (let i = 0; i < 40; i++) step()
+    // Brake a little before drawing level, including the new M4 stopping distance.
+    for (let i = 0; i < 50 && car.position.z - p.position.z > 1.9; i++) step()
     assert(car.speed > 3.2)
     for (let i = 0; i < 19; i++) step(0, true)
     const gap = Math.abs(car.position.x - p.position.x) - car.body.w / 2

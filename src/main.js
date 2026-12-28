@@ -16,6 +16,7 @@ import { createTraffic } from './traffic.js'
 import { createBikes } from './bikes.js'
 import { createKayaking } from './kayakHud.js'
 import { transport } from './ride.js'
+import { grandTourers } from './drivetrain.js'
 import { hallViews } from './halls.js'
 import { asset } from './assets.js'
 import { createPedestrians } from './pedestrians.js'
@@ -179,7 +180,7 @@ async function start() {
         const { bike, type, kayak } = rides.vehicle
         if (kayak) pitch = to === 1 ? -0.28 : -0.285
         else if (bike) pitch = to === 1 ? -0.23 : -0.145
-        else pitch = to === 0 ? -0.288 : type === 'm4' ? -0.17 : -0.13
+        else pitch = to === 0 ? -0.288 : grandTourers[type] ? -0.17 : -0.13
       }
     }
     mode = to
@@ -196,7 +197,7 @@ async function start() {
     document
       .querySelectorAll('[data-mode]')
       .forEach((el) => el.setAttribute('aria-pressed', Number(el.dataset.mode) === mode))
-    const cockpit = mode === 1 && rides.vehicle?.type === 'm4'
+    const cockpit = mode === 1 && !!grandTourers[rides.vehicle?.type]
     const paddling = mode === 1 && rides.vehicle?.kayak
     camera.near = mode === 2 ? 1.4 : cockpit || paddling ? 0.042 : 0.19
     normalFov = paddling ? 76 : cockpit ? 73 : mode === 1 ? 69 : mode === 2 ? 56 : 52
@@ -352,11 +353,20 @@ async function start() {
           ? 5.5
           : rides.vehicle.type === 'bus'
             ? 10.6
-            : rides.vehicle.type === 'm4'
+            : grandTourers[rides.vehicle.type]
               ? 6.8
               : 8.1
       pos.copy(rides.vehicle.position)
       lastDrag = 0
+      return
+    }
+    if (pedestrians.canTalk(pos)) {
+      keys.clear()
+      velocity.set(0, 0)
+      endPortrait()
+      social.cancel()
+      pedestrians.react(pedestrians.volunteer, 'wave', pos)
+      missions.welcome()
       return
     }
     if (deck) visit(tower, 'inside')
@@ -365,6 +375,10 @@ async function start() {
     else if (near) visit(near, 'inside')
   }
   action.onclick = interact
+  $('#hostPin').onclick = () => {
+    if (pedestrians.canTalk(pos) && !rides.label) interact()
+    else notify('走近红衣志愿者小潮，按 E 或点「和小潮聊聊」')
+  }
   const rooms = [$('#leftRoom'), $('#rightRoom')]
   function visitSide(i) {
     if (leap.airborne) return
@@ -372,22 +386,15 @@ async function start() {
   }
   rooms.forEach((btn, i) => (btn.onclick = () => visitSide(i)))
   function refreshAction() {
-    const label =
-      mode === 2 || basketball.playing || leap.airborne
-        ? ''
-        : basketball.label
-          ? basketball.label
-          : rides.label
-            ? rides.label
-            : deck
-              ? '返回塔内'
-              : room?.e.kind === 'tower'
-                ? '登上观景台'
-                : room
-                  ? '回到楼外'
-                  : near
-                    ? '进入' + (near.kind === 'medical' ? '校医院' : near.name)
-                    : ''
+    let label = ''
+    if (mode !== 2 && !basketball.playing && !leap.airborne) {
+      if (basketball.label || rides.label) label = basketball.label || rides.label
+      else if (pedestrians.canTalk(pos)) label = '和小潮聊聊'
+      else if (deck) label = '返回塔内'
+      else if (room?.e.kind === 'tower') label = '登上观景台'
+      else if (room) label = '回到楼外'
+      else if (near) label = '进入' + (near.kind === 'medical' ? '校医院' : near.name)
+    }
     const pair = mode !== 2 && room?.e.half > 10
     const side =
       pair && room.e.hall
@@ -398,6 +405,7 @@ async function start() {
     const key = label + (room?.e.kind || '') + side
     if (key === actionKey) return
     actionKey = key
+    action.classList.toggle('hostAction', label === '和小潮聊聊')
     $('#indoor').hidden = !label
     action.querySelector('span').textContent = label
     rooms.forEach((btn, i) => {
@@ -764,7 +772,8 @@ async function start() {
       normalFov +
       (mode === 0 ? tight * (67 - normalFov) : 0) +
       runBlend * 3.2 +
-      (mode !== 2 ? 4.8 * T.MathUtils.smoothstep(speed, 8.2, 15.5) : 0)
+      (mode !== 2 ? 4.8 * T.MathUtils.smoothstep(speed, 8.2, 15.5) : 0) +
+      (vehicle && mode !== 2 ? 10 * T.MathUtils.smoothstep(Math.abs(vehicle.speed), 9, 45) : 0)
     if (!selfie && Math.abs(nextFov - camera.fov) > 0.015) {
       camera.fov = nextFov
       camera.updateProjectionMatrix()
@@ -809,8 +818,8 @@ async function start() {
           pos.y + 0.94,
           pos.z - Math.cos(bodyAngle) * 0.11,
         )
-      } else if (vehicle?.type === 'm4') {
-        driverEye.set(0.37, 1.116, -0.245).applyAxisAngle(vertical, vehicle.body.rot)
+      } else if (grandTourers[vehicle?.type]) {
+        driverEye.fromArray(grandTourers[vehicle.type].eye).applyAxisAngle(vertical, vehicle.body.rot)
         camera.position.copy(pos).add(driverEye)
       } else
         camera.position.set(
@@ -862,8 +871,8 @@ async function start() {
             ? 1.51
             : vehicle.type === 'bus'
               ? 1.95
-              : vehicle.type === 'm4'
-                ? 1.14
+              : grandTourers[vehicle.type]
+                ? vehicle.model.h * 0.82
                 : 1.36
         : room?.e.hall
           ? 2.04
@@ -960,6 +969,7 @@ async function start() {
         cramped ||
         !!vehicle ||
         !!rides.label ||
+        pedestrians.canTalk(pos) ||
         !!basketball.label ||
         basketball.playing,
     )
@@ -1052,9 +1062,19 @@ async function start() {
       loading.classList.add('done')
       canvas.inert = hud.inert = false
       const start = new URLSearchParams(location.search).get('start')
-      const index = stops.findIndex(([name]) => name === starts[start === 'zhihai' ? 'library' : start])
+      const car = traffic.cars.find((v) => v.type === start && grandTourers[v.type])
+      const index = car || start === 'south' ? 0 :
+        stops.findIndex(([name]) => name === starts[start === 'zhihai' ? 'library' : start])
       if (index !== -1) {
         spawn.startAt(index)
+        if (car) {
+          const point = rides.getPoint(false, car)
+          if (point) {
+            setPosition(point)
+            rides.refresh(pos, 0, false)
+            interact()
+          }
+        }
         if (start === 'zhihai') {
           const { x, z, name } = zhihaiDoor
           setPosition({ x, z: z + 12, yaw: 0, name })

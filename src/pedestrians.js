@@ -243,6 +243,11 @@ function population(entries) {
         break
     }
   }
+  // Append the volunteer to keep existing students, outfits and paths stable.
+  stand(-1.56, 316.93, -0.61)
+  Object.assign(people.at(-1), {
+    volunteer: true, name: '小潮', gear: 'cap', shirt: new THREE.Color(0xe84132), height: 0.966,
+  })
   return people
 }
 
@@ -372,14 +377,16 @@ function makeActor(scene, walker) {
   function pose(p, dt) {
     if (this.person !== p) {
       this.person = p
-      const look = p.index % 3
-      const face = (look === 2 ? 2 : 0) + (Math.floor(p.index / 3) % 2)
+      const look = p.volunteer ? 2 : p.index % 3
+      const face = p.volunteer ? 2 : (look === 2 ? 2 : 0) + (Math.floor(p.index / 3) % 2)
       dress(root, look, { npc: true, face, shirt: p.shirt, gear: p.gear })
       root.scale.set(p.width, p.height, p.width)
     }
     root.visible = true
     root.position.copy(p.position)
-    root.rotation.y = p.yaw
+    // A clone of a player facing away may have x and z both represented as π.
+    // Author the full rotation to avoid mirroring the NPC's heading.
+    root.rotation.set(0, p.yaw, 0)
     const running = p.speed > 2 && !p.rejoin.length
     const look = p.action ? 0 : 0.27 * (1 + Math.sin(p.idleTime * 0.68)) * (1 - p.motion)
     idle.time = p.idleTime % idle.getClip().duration
@@ -403,6 +410,8 @@ function makeActor(scene, walker) {
 
 export function createPedestrians(scene, walker, colliders, surfaceHeight, entries) {
   const people = population(entries)
+  const volunteer = people.find((p) => p.volunteer)
+  let greeted = false
   for (const p of people) {
     if (p.floor === undefined) p.position.y = surfaceHeight(p.position.x, p.position.z) + 0.004
     p.carImpact = (car, probe) => launch(p, probe, car, colliders, surfaceHeight)
@@ -435,7 +444,20 @@ export function createPedestrians(scene, walker, colliders, surfaceHeight, entri
     return true
   }
 
+  function canTalk(pos) {
+    return !volunteer.airborne && !volunteer.rejoin.length &&
+      (!volunteer.action || volunteer.action.kind === 'wave') &&
+      Math.abs(pos.y - volunteer.position.y) < 0.85 &&
+      volunteer.position.distanceToSquared(pos) <= 3.6 ** 2 &&
+      clearPath(pos, volunteer.position, colliders)
+  }
   function update(dt, camera) {
+    const playerPos = walker.root.position
+    if (volunteer.position.distanceToSquared(playerPos) > 7 ** 2) greeted = false
+    if (!greeted && canTalk(playerPos)) {
+      greeted = true
+      react(volunteer, 'wave', playerPos)
+    }
     camera.updateMatrixWorld()
     view.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
     nearby.length = vehicles.length = 0
@@ -477,5 +499,5 @@ export function createPedestrians(scene, walker, colliders, surfaceHeight, entri
       p.rendered = true
     }
   }
-  return { people, update, react }
+  return { people, update, react, volunteer, canTalk }
 }
