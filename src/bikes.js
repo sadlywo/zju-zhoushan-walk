@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { cycleShelters } from './campusDetails.js'
 import { local } from './kit.js'
 import { driving } from './traffic.js'
+import { createBikeImpacts } from './bikeImpact.js'
 
 const PI = Math.PI
 const alloy = 0xb9c7cb,
@@ -101,6 +102,17 @@ function handlebar(mat, paint) {
   return finish()
 }
 
+// The wheel contact line is the model origin. Roll about the frame's
+// centre instead, keeping its horizontal footprint on the collision body.
+function pose(group, bike) {
+  group.rotation.set(0, bike.body.rot, bike.roll, 'YXZ')
+  group.position.copy(bike.position)
+  group.position.y += bike.lift
+  const shift = 0.58 * Math.sin(bike.roll)
+  group.position.x += shift * Math.cos(bike.body.rot)
+  group.position.z -= shift * Math.sin(bike.body.rot)
+}
+
 function cycleModel(scene, mat, wheelPrototype, paint) {
   const group = new T.Group()
   group.name = '校园自行车'
@@ -130,8 +142,7 @@ function cycleModel(scene, mat, wheelPrototype, paint) {
   group.add(cranks)
   scene.add(group)
   return function sync(bike) {
-    group.position.copy(bike.position)
-    group.rotation.y = bike.body.rot
+    pose(group, bike)
     front.rotation.y = bike.steer
     rearWheel.rotation.x = frontWheel.rotation.x = bike.spin
     cranks.rotation.x = bike.phase
@@ -150,14 +161,40 @@ export function createBikes(scene, kit, data, surfaceHeight) {
     return h
   }
   const controls = driving(kit, data, height, bikes)
+  const impacts = createBikeImpacts(controls, height)
+  // The bikes in the first eight bays are lightweight instanced scenery.
+  // Give them individual footprints without adding draw calls or map icons.
+  const slot = new T.Object3D()
+  for (const mesh of kit.parkedBikeMeshes ?? []) {
+    for (let i = 0; i < mesh.count; i++) {
+      mesh.getMatrixAt(i, slot.matrix)
+      const position = new T.Vector3().setFromMatrixPosition(slot.matrix)
+      const { x, y, z } = position
+      const rot = Math.atan2(slot.matrix.elements[8], slot.matrix.elements[10])
+      const body = { x, y, z, rot, w: 0.52, d: 1.72, h: 1.05, bike: true, vehicle: true }
+      kit.colliders.push(body)
+      impacts.attach({
+        body,
+        position,
+        sync(bike) {
+          pose(slot, bike)
+          slot.updateMatrix()
+          mesh.setMatrixAt(i, slot.matrix)
+          mesh.instanceMatrix.needsUpdate = true
+          mesh.boundingSphere = null
+        },
+      })
+    }
+  }
   function add(name, x, z, rot, paint) {
-    const body = { x, z, rot, w: 0.74, d: 1.86, h: 1.124, bike: true, vehicle: true, moving: false }
+    const y = height(x, z)
+    const body = { x, y, z, rot, w: 0.74, d: 1.86, h: 1.124, bike: true, vehicle: true, moving: false }
     if (controls.blocked(body, null, [])) return
     kit.colliders.push(body)
     const bike = {
       name,
       bike: true,
-      position: new T.Vector3(x, height(x, z), z),
+      position: new T.Vector3(x, y, z),
       body,
       model: { axle: 0.55, wheel: 0.345 },
       speed: 0,
@@ -167,6 +204,7 @@ export function createBikes(scene, kit, data, surfaceHeight) {
       yaw: Math.atan2(Math.sin(rot), -Math.cos(rot)),
       sync: cycleModel(scene, mat, wheelPrototype, paint),
     }
+    impacts.attach(bike)
     bikes.push(bike)
     const p = controls.exit(bike)
     bike.spawn = { x: p.x, z: p.z }
@@ -179,6 +217,7 @@ export function createBikes(scene, kit, data, surfaceHeight) {
   }
   function update(dt, playerPos, camera, people = []) {
     controls.people(people)
+    impacts.update(dt)
     if (controls.active) controls.active.sync(controls.active)
   }
   function drive(bike, ...args) {
@@ -190,5 +229,5 @@ export function createBikes(scene, kit, data, surfaceHeight) {
     if (p) bike.sync(bike)
     return p
   }
-  return { bikes, update, drive, exit, nearest: controls.nearest, enter: controls.enter }
+  return { bikes, update, drive, exit, nearest: controls.nearest, enter: impacts.enter }
 }

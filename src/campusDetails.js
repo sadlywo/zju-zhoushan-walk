@@ -99,6 +99,7 @@ function batches(scene) {
     mesh.castShadow = cast
     mesh.receiveShadow = true
     scene.add(mesh)
+    return mesh
   }
   return { place, flush }
 }
@@ -218,6 +219,7 @@ export function addCampusDetails(scene, kit, data, ground) {
       block(u, 2.392, 0, 0.1, 0.135, 2.85, steel)
       block(u, 2.51, 0.967, 0.11, 0.161, 0.136, steel)
       block(u, 0.22, -1, 0.185, 0.31, 0.185, aluminum)
+      obstacle(...local(x, z, a, u, -1), 0.19, 0.19, a, 2.69)
     }
     block(0, 2.334, -1, 7.78, 0.145, 0.14, steel)
     for (let i = 0; i < 7; i++) {
@@ -238,11 +240,11 @@ export function addCampusDetails(scene, kit, data, ground) {
       if (i < 8) place(kind, px, 0.073, pz, yaw)
     }
     block(3.65, 0.074, 0, 0.036, 0.004, 2.15, 0xf0d58b)
-    // Leave the last two slots accessible for the bicycle that can be ridden.
-    obstacle(...local(x, z, a, -0.89, 0), 6.12, 2.2, a, 2.69)
-    obstacle(...local(x, z, a, 3.75, -1), 0.19, 0.19, a, 2.69)
   }
-  paints.forEach((color, i) => flush('bike' + i, cityBike(color), vertexPaint(), true))
+  // Keep batching by paint. The bike controller moves just the slot that was struck.
+  kit.parkedBikeMeshes = paints
+    .map((color, i) => flush('bike' + i, cityBike(color), vertexPaint(), true))
+    .filter(Boolean)
   for (const [x, z, a] of [
     [21.6, 47, 0],
     [-11.8, 266.4, PI / 2],

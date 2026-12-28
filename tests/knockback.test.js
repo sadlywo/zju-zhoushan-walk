@@ -25,7 +25,8 @@ function approach(speed, bike = false) {
   const test = scene()
   const { p, surface, walls, player, tick } = test
   const { x, z } = p.position
-  const body = { x, z: z + 2.72, w: 2, d: 4.7, rot: Math.PI, vehicle: true }
+  const d = bike ? 1.86 : 4.7
+  const body = { x, z: z + d / 2 + 0.37, w: bike ? 0.74 : 2, d, rot: Math.PI, vehicle: true, bike }
   const car = {
     body,
     bike,
@@ -45,10 +46,10 @@ function approach(speed, bike = false) {
   return { ...test, car, control, step }
 }
 
-test('只有玩家驾驶汽车高速接触行人才会触发，低速汽车和自行车仍停车', () => {
+test('只有玩家驾驶时才能触发行人碰撞，低速汽车和自行车仍停车', () => {
   for (const [speed, bike] of [
     [1.8, false],
-    [5, true],
+    [2, true],
   ]) {
     const { car, control, p, step } = approach(speed, bike)
     assert(control.enter(car))
@@ -59,6 +60,26 @@ test('只有玩家驾驶汽车高速接触行人才会触发，低速汽车和�
   const { car, p } = approach(9)
   assert.equal(p.carImpact(car, car.body), false)
   assert.equal(p.action, null)
+})
+
+test('快速骑行时撞倒行人，侧向摔倒后起身，不会像汽车撞击一样翻滚', () => {
+  for (const speed of [3.2, 5.9]) {
+    const { car, p, control, step, tick } = approach(speed, true)
+    const origin = p.position.clone()
+    assert(control.enter(car))
+    step()
+    const fall = p.action
+    assert.equal(fall.kind, 'fall')
+    assert.equal(fall.roll, false)
+    assert(fall.apex <= 0.4 && fall.offset.length() <= 2.5)
+    for (let i = 0; i < 45; i++) step()
+    assert(!p.airborne && p.action === fall)
+    assert(Math.abs(p.position.x - origin.x) > car.body.w / 2 + 0.6)
+    assert(car.position.z < p.position.z)
+    for (let i = 0; i < 230; i++) tick()
+    assert.equal(p.action, null)
+    assert(p.position.distanceTo(origin) < 1e-6)
+  }
 })
 
 test('高速擦身后刹车进入低速预留带，仍允许保持侧向间距前进或倒车', () => {

@@ -1,5 +1,7 @@
 import { garageSpawn } from './garage.js'
 export const PIER = { x: 234.6, z: 229.82, yaw: 0, name: '皮划艇码头' }
+// Approximate site on the western lawn at the foot of the tower hill.
+export const STONE = { x: 30.8, z: 150.8, name: '大学精神石' }
 
 // Display name, horizontal position in metres and heading in radians.
 export const stops = [
@@ -18,4 +20,10 @@ export const stops = [
   ['东海实验室', -3, 377, Math.PI],
   ['教育超市', 113.66, -298.04, -0.78598],
   garageSpawn,
+  ['遵义北楼', -14.887, -399.482, 2.371394],
+  ['校医院', -10.966, -407.334, -0.794871],
+  [STONE.name, STONE.x - 5.45, STONE.z, Math.PI / 2],
 ]
+
+// Keep saved numeric spawn IDs stable as new destinations are appended.
+export const starts = { kayak: PIER.name, stone: STONE.name, hospital: '校医院', zunyi: '遵义北楼' }

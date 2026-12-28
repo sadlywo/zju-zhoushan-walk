@@ -6,7 +6,8 @@ import { Vector3, PlaneGeometry } from 'three'
 import { architecture } from '../src/architecture.js'
 import { ground, inside, makeSurfaceIndex } from '../src/grounds.js'
 import { inNorthPlaza } from '../src/northGate.js'
-import { stops } from '../src/locations.js'
+import { stops, starts, STONE } from '../src/locations.js'
+import { stoneGeometry } from '../src/spiritStone.js'
 import { moveWithCollisions, strideLength } from '../src/walker.js'
 
 const campus = JSON.parse(readFileSync(new URL('../src/osm.json', import.meta.url)))
@@ -48,8 +49,8 @@ test('地标与校园数据坐标一致', () => {
   assert.equal(ground(0, 0), 0)
   assert(inside(220, 185, campus.water[0].points))
 })
-test('十五个目的地在可走区域且未落入湖中', () => {
-  assert.equal(stops.length, 15)
+test('十八个目的地在可走区域且未落入湖中', () => {
+  assert.equal(stops.length, 18)
   for (const [name, x, z] of stops) {
     if (name === '北门') assert(inNorthPlaza(x, z), name)
     else if (name === '东海实验室') assert(inDonghai(x, z), name)
@@ -59,6 +60,25 @@ test('十五个目的地在可走区域且未落入湖中', () => {
     moveWithCollisions(p, 0, 0, walls)
     assert(p.distanceTo(new Vector3(x, 0, z)) < 0.001, name)
   }
+})
+test('精神石题字面朝向锚点，四条直达链接都对应唯一的出生点', () => {
+  for (const name of Object.values(starts))
+    assert.equal(stops.filter(([s]) => s === name).length, 1)
+  const [, x, z, yaw] = stops.find(([s]) => s === starts.stone)
+  const g = stoneGeometry()
+  g.computeBoundingBox()
+  const { min, max } = g.boundingBox
+  assert(min.y < 0 && max.y > 2 && max.x - min.x > 5.5)
+  const { normal, uv } = g.attributes
+  let face = 0
+  for (let i = 0; i < uv.count; i++) {
+    const u = uv.getX(i), v = uv.getY(i)
+    if (u < 0.27 || u > 0.79 || v < 0.23 || v > 0.8) continue
+    assert(normal.getZ(i) > 0.5)
+    face++
+  }
+  assert(face > 100)
+  assert(Math.abs(Math.atan2(STONE.x - x, z - STONE.z) - yaw) < 1e-6)
 })
 test('南门校名墙挡住直行路线，两侧仍然可通行', () => {
   const p = new Vector3(-3, 0, 319)

@@ -27,6 +27,41 @@ export function inside(x, z, points) {
   }
   return yes
 }
+// The imported centreline hugs the east wall of the clinic, then passes
+// through the north dorm canopy. Keep the map, paving and tree clearance on
+// the same rounded loop, without changing the source survey points.
+export function northCampusRoutes(data) {
+  const roads = data.roads.map((road) => {
+    if (road.id !== 543898188) return road
+    return {
+      ...road,
+      surveyPoints: road.points,
+      points: [
+        ...road.points.slice(0, 5),
+        [-35.86, -459.78],
+        [-32.96, -461.75],
+        [-29.52, -462.47],
+        [-26.07, -461.82],
+        [-23.13, -459.9],
+        [2.71, -434.55],
+        [5.02, -431.16],
+        [5.85, -427.15],
+        [5.09, -423.13],
+        [2.85, -419.7],
+        [-43.06, -372.92],
+      ],
+    }
+  })
+  return { ...data, roads }
+}
+
+function distanceToSegmentSquared(x, z, [a, b], [c, d]) {
+  const u = c - a,
+    v = d - b
+  const k = T.MathUtils.clamp(((x - a) * u + (z - b) * v) / (u * u + v * v || 1), 0, 1)
+  return (x - a - u * k) ** 2 + (z - b - v * k) ** 2
+}
+
 // Retain the actual walking surfaces in small horizontal cells. Sampling
 // rendered triangles also works on curved paths on the slope below the tower.
 export function makeSurfaceIndex() {
@@ -123,7 +158,7 @@ export function grounds(scene, kit, data) {
   hill.computeVertexNormals()
   worldUV(hill)
   mesh(hill, grass)
-  mountains(scene, kit, lawn)
+  mountains(scene, kit, lawn, data.boundary)
   // Continuous strips are sampled against the same height function as the avatar.
   function strip(points, width, y, mat, offset = 0, curve = false) {
     const line = curve
@@ -244,6 +279,14 @@ export function grounds(scene, kit, data) {
         b.angle,
       )
   }
+  // The two doors face the same street, offset along it by about 8.5 m.
+  const clinic = data.buildings.find((b) => b.name === '医务楼')
+  if (clinic) {
+    const { x, z, angle, d } = clinic
+    for (const offset of [-8.55, 0])
+      for (let i = -2; i <= 2; i++)
+        plane(...local(x, z, angle, offset + i * 0.71, d / 2 + 9), 0.36, 5.54, 0.047, stripe, angle)
+  }
   // Paths through the library and the four teaching courtyards.
   for (const b of data.buildings) {
     if (![96216, 98182, 99774, 96210, 84013].includes(b.id % 100000)) continue
@@ -343,20 +386,18 @@ export function grounds(scene, kit, data) {
   ]) {
     tree(x, z, 7 + rand() * 3, 'willow')
   }
-  function nearRoad(x, z) {
-    for (const r of data.roads) {
+  function nearRoad(x, z, roads = data.roads) {
+    for (const r of roads) {
       const w = r.width / 2 + (r.role === 'walk' ? 1.24 : 3)
-      for (let i = 1; i < r.points.length; i++) {
-        const [a, b] = r.points[i - 1],
-          [c, d] = r.points[i],
-          u = c - a,
-          v = d - b
-        const k = T.MathUtils.clamp(((x - a) * u + (z - b) * v) / (u * u + v * v), 0, 1)
-        if ((x - a - u * k) ** 2 + (z - b - v * k) ** 2 < w * w) return true
-      }
+      for (let i = 1; i < r.points.length; i++)
+        if (distanceToSegmentSquared(x, z, r.points[i - 1], r.points[i]) < w * w) return true
     }
     return false
   }
+  // Preserve seeded placements elsewhere when the clinic loop changes.
+  // Draw the same candidates, then omit trees on the revised carriageway.
+  const survey = data.roads.map((r) => (r.surveyPoints ? { ...r, points: r.surveyPoints } : r))
+  const revised = data.roads.filter((r) => r.surveyPoints)
   for (let i = 0; i < 1950; i++) {
     const x = -280 + rand() * 720,
       z = -472 + rand() * 762
@@ -371,11 +412,11 @@ export function grounds(scene, kit, data) {
       (x > 20 && x < 131 && Math.abs(z) < 42)
     )
       continue
-    if (blocked(x, z, 5) || nearRoad(x, z) || ground(x, z) > 0) continue
+    if (blocked(x, z, 5) || nearRoad(x, z, survey) || ground(x, z) > 0) continue
     const h = 5 + rand() * 6,
       kind = rand() < 0.08 ? 'autumn' : rand() < 0.18 ? 'pine' : 'camphor',
       shrubSize = i % 3 === 0 ? 1 + rand() * 1.2 : 0
-    if (Math.abs(x - 127.4) < 18 && Math.abs(z - 257.52) < 15) continue
+    if ((Math.abs(x - 127.4) < 18 && Math.abs(z - 257.52) < 15) || nearRoad(x, z, revised)) continue
     tree(x, z, h, kind)
     if (shrubSize) flora.shrub(x + 0.87, z + 1.6, shrubSize)
   }
@@ -456,9 +497,22 @@ export function grounds(scene, kit, data) {
   return { waterUpdate: water, surfaceHeight: surfaces.height }
 }
 
-function mountains(scene, kit, map) {
+// A ridge triangle can extend a full grid diagonal beyond its nearest
+// vertex. Keep that margin clear and grow the slope only outside campus.
+const ridgeWidth = 3800,
+  ridgeSteps = 300,
+  ridgeMargin = (Math.SQRT2 * ridgeWidth) / ridgeSteps + 0.1
+function ridgeClearance(x, z, boundary) {
+  if (inside(x, z, boundary)) return 0
+  let nearest = Infinity
+  for (let i = 0, j = boundary.length - 1; i < boundary.length; j = i++)
+    nearest = Math.min(nearest, distanceToSegmentSquared(x, z, boundary[i], boundary[j]))
+  return T.MathUtils.smoothstep(Math.sqrt(nearest), ridgeMargin, ridgeMargin + 54)
+}
+
+function mountains(scene, kit, map, boundary) {
   // Distant ridges surround the bowl, leaving the southern view open.
-  const geo = new T.PlaneGeometry(3800, 3800, 300, 300).rotateX(-PI / 2)
+  const geo = new T.PlaneGeometry(ridgeWidth, ridgeWidth, ridgeSteps, ridgeSteps).rotateX(-PI / 2)
   const { position: p, uv } = geo.attributes
   const colors = [],
     rand = random(2077)
@@ -480,6 +534,7 @@ function mountains(scene, kit, map) {
     y += peak(-213, -103, 152, 166) * (93 + 9 * slope + 4 * Math.sin(0.066 * x + 0.043 * z))
     y += peak(-151, -268, 163, 195) * (122 + 11 * slope + 6 * Math.cos(0.06 * x - 0.07 * z))
     y += peak(-396, 35, 121, 269) * (82 + 4 * Math.sin(0.05 * x + 0.06 * z))
+    if (y > 0 && distance < 748) y *= ridgeClearance(x, z, boundary)
     return y - 1.15
   }
   for (let i = 0; i < p.count; i++) {

@@ -72,7 +72,7 @@ export function transport(traffic, cycles, walls, paddling) {
       if (mount) return mount.kayak ? '返岸下艇' : '下车'
       if (!canEnter()) return ''
       if (nearby.kayak) return '上艇 · 0' + nearby.number
-      if (nearby.bike) return '骑单车'
+      if (nearby.bike) return nearby.body.fallen ? '扶起骑行' : '骑单车'
       if (nearby.body.autonomous) return nearby.type === 'bus' ? '接管巴士' : '接管车辆'
       return nearby.type === 'm4' ? '驾驶 M4' : nearby.type === 'bus' ? '驾驶巴士' : '驾驶汽车'
     },
@@ -98,7 +98,10 @@ export function transport(traffic, cycles, walls, paddling) {
     board() {
       if (!canEnter() || !clearPath(current, nearby.position, walls, nearby.body)) return false
       const takeover = nearby.body?.autonomous
-      if (!controls(nearby).enter(nearby)) return false
+      if (!controls(nearby).enter(nearby)) {
+        if (nearby.body?.fallen) notify('请等单车停稳、周围腾出空间再扶起')
+        return false
+      }
       preferred = null
       mount = nearby
       nearby = null

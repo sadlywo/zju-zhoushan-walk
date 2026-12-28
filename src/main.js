@@ -14,20 +14,22 @@ import { transport } from './ride.js'
 import { hallViews } from './halls.js'
 import { asset } from './assets.js'
 import { createPedestrians } from './pedestrians.js'
-import data from './osm.json' with { type: 'json' }
+import osm from './osm.json' with { type: 'json' }
+import { buildSpiritStone } from './spiritStone.js'
 import { makeKit } from './kit.js'
 import { architecture } from './architecture.js'
 import { addCampusDetails } from './campusDetails.js'
 import { createInteriors } from './interiors.js'
 import { pointAt, programs, relative, roomName } from './rooms.js'
-import { grounds, ground, inside } from './grounds.js'
+import { grounds, ground, inside, northCampusRoutes } from './grounds.js'
 import { inNorthPlaza } from './northGate.js'
 import { createBasketball } from './basketball.js'
 import { createSports } from './sports.js'
 import { createWalker, moveWithCollisions } from './walker.js'
-import { stops } from './locations.js'
+import { starts, stops, STONE } from './locations.js'
 import { setupMap, $, icon, notify } from './ui.js'
 
+const data = northCampusRoutes(osm)
 const clamp = T.MathUtils.clamp
 const canvas = $('#world')
 const loading = $('#loading')
@@ -104,6 +106,7 @@ async function start() {
   createSports(scene, data.sports, kit.colliders)
   const { waterUpdate, surfaceHeight } = grounds(scene, kit, data)
   addCampusDetails(scene, kit, data, ground)
+  buildSpiritStone(kit)
   const traffic = createTraffic(scene, kit, data, surfaceHeight)
   const basketball = createBasketball(scene, data.sports, walker.root.position)
   const driverEye = new T.Vector3(),
@@ -221,13 +224,22 @@ async function start() {
     room = near = null
     deck = false
     tight = 0
-    setMode(0)
+    const reading = name === STONE.name
+    setMode(reading ? 1 : 0)
     yaw = bodyAngle = a
-    pos.set(x, surfaceHeight(x, z, height) + 0.005, z)
+    if (reading && camera.aspect < 1) {
+      // Step back on a tall screen to keep both ends of the inscription in frame.
+      pos.set(x - 2.15, surfaceHeight(x - 2.15, z, height) + 0.005, z)
+      camera.fov = 88
+      camera.updateProjectionMatrix()
+    } else {
+      pos.set(x, surfaceHeight(x, z, height) + 0.005, z)
+    }
     speed = 0
     distance = i === 0 ? 6.55 : 6.15
     pitch = [
       -0.064, 0.068, -0.32, -0.255, 0.027, -0.267, 0, 0.04, 0.02, -0.048, -0.112, 0.025, 0.09, -0.09, -0.126,
+      0.023, 0.023, -0.09,
     ][i]
     if (i === 3 && camera.aspect < 0.85) {
       pitch = -0.23
@@ -240,7 +252,7 @@ async function start() {
       distance = 5.3
     }
     normalFov = camera.fov
-    map(x, z, yaw, true)
+    map(pos.x, pos.z, yaw, true)
     if (loading.classList.contains('done')) notify('已到达 · ' + name)
   }
   function visit(e, where) {
@@ -373,7 +385,7 @@ async function start() {
                 : room
                   ? '回到楼外'
                   : near
-                    ? '进入' + near.name
+                    ? '进入' + (near.kind === 'medical' ? '校医院' : near.name)
                     : ''
     const pair = mode !== 2 && room?.e.half > 10
     const side =
@@ -994,10 +1006,14 @@ async function start() {
     }
     if (++tick === 2) {
       loading.classList.add('done')
-      if (new URLSearchParams(location.search).get('start') === 'kayak') {
-        spawn.startAt(3)
-        rides.refresh(pos, 0, false)
-        interact()
+      const start = new URLSearchParams(location.search).get('start')
+      const index = stops.findIndex(([name]) => name === starts[start])
+      if (index !== -1) {
+        spawn.startAt(index)
+        if (start === 'kayak') {
+          rides.refresh(pos, 0, false)
+          interact()
+        }
       } else spawn.open()
     }
     requestAnimationFrame(frame)

@@ -207,6 +207,7 @@ function safeSpeed(car, player, people, parked) {
   pedestrian(player)
   for (const p of people) pedestrian(p.position)
   for (const b of parked) {
+    if (b.fallen) continue
     if (Math.abs(body.x - b.x) > look + 6 || Math.abs(body.z - b.z) > look + 6) continue
     const dx = b.x - body.x,
       dz = b.z - body.z
@@ -289,7 +290,7 @@ export function driving(kit, data, surfaceHeight, available) {
       !insideStadium(x, z, 0.16)
     )
   }
-  function blocked(probe, own, people) {
+  function blocked(probe, own, people, { driver, contacts, ignore } = {}) {
     const lower = below(probe.x, probe.z, probe.y ?? own?.y)
     const c = Math.cos(probe.rot),
       s = Math.sin(probe.rot)
@@ -299,7 +300,18 @@ export function driving(kit, data, surfaceHeight, available) {
         const z = probe.z + (-sx * probe.w * s + sz * probe.d * c) / 2
         if (!land(x, z) || (!onRamp(x, z) && Math.abs(surfaceHeight(x, z)) > 0.35)) return true
       }
-    for (const b of kit.colliders) if (b !== own && sameLevel(b, lower) && hit(probe, b, 0.056)) return true
+    for (const b of kit.colliders) {
+      if (b === own || b === ignore || !sameLevel(b, lower) || !hit(probe, b, 0.056)) continue
+      if (driver && !driver.bike && b.bike && !b.driven && b.carImpact) {
+        if (b.fallen) continue
+        if (Math.abs(driver.speed) >= 1.5) {
+          // The clearance margin is for walls. Only physical contact tips a bike.
+          if (hit(probe, b)) contacts.push(b)
+          continue
+        }
+      }
+      return true
+    }
     return !lower && people.some((p) => containsPerson(probe, p.position))
   }
   function nearest(p) {
@@ -376,16 +388,18 @@ export function driving(kit, data, surfaceHeight, available) {
       ds = (car.speed * dt) / n
     const turn = (ds * Math.tan(car.steer)) / (2 * m.axle)
     const probe = { w: b.w, d: b.d }
+    const step = { driver: car, contacts: [] }
     for (let i = 0; i < n; i++) {
+      step.contacts.length = 0
       probe.rot = b.rot + turn
       probe.x = b.x + Math.sin(b.rot + turn * 0.5) * ds
       probe.z = b.z + Math.cos(b.rot + turn * 0.5) * ds
       if (
-        blocked(probe, b, []) ||
+        blocked(probe, b, [], step) ||
         people.some((person) => {
           if (below(b.x, b.z, b.y)) return false
-          if (!bike && person.airborne) return false
-          const canLaunch = !bike && Math.abs(car.speed) >= 3.2 && person.carImpact
+          if (person.airborne) return false
+          const canLaunch = Math.abs(car.speed) >= 3.2 && person.carImpact
           const gap = personGap(probe, person.position)
           if (gap >= (canLaunch ? contactGap : stoppingGap)) return false
           // Braking can expand the stopping buffer around a pedestrian already
@@ -400,6 +414,9 @@ export function driving(kit, data, surfaceHeight, available) {
         car.brake = true
         break
       }
+      // Wait until the step is accepted. A post or wall can block a whole
+      // row even when the first bike was encountered earlier in the list.
+      for (const contact of step.contacts) contact.carImpact(car, probe)
       Object.assign(b, probe)
       b.y = chassisHeight(surfaceHeight, b)
       car.spin = (car.spin + ds / m.wheel) % (2 * PI)
@@ -579,7 +596,7 @@ export function createTraffic(scene, kit, data, surfaceHeight) {
       if (
         (!controls.active && player && containsPerson(car.body, player, 0.42)) ||
         people.some((p) => containsPerson(car.body, p.position)) ||
-        blockers.some((b) => hit(car.body, b, 0.14))
+        blockers.some((b) => !b.fallen && hit(car.body, b, 0.14))
       ) {
         car.s = old
         car.speed = 0

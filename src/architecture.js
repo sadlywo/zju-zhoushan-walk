@@ -219,8 +219,18 @@ export function architecture(kit, data, ground) {
           const [cx, cz] = local(x0, z0, a, s * (canopy / 2 - 0.48), 3)
           obstacle(cx, cz, 0.54, 0.54, a, 4.2)
         }
-        const [sx, sz] = local(x0, z0, a, 0, 3.745)
-        sign(name, sx, 4.62, sz, Math.min(canopy - 0.4, name.length * 1.12), 0.92, a, 'white')
+        const clinic = name === '医务楼'
+        const [sx, sz] = local(x0, z0, a, 0, clinic ? 3.766 : 3.745)
+        const title = clinic ? '校医院·医务楼' : name
+        const textWidth = Math.min(canopy - 0.4, title.length * 1.12)
+        if (clinic) {
+          front(0, 4.6, 3.737, canopy, 0.97, 0.012, 0x13706d)
+          for (const s of [-1, 1]) {
+            front(s * 4.71, 4.6, 3.761, 0.64, 0.21, 0.035, 0xfafffa)
+            front(s * 4.71, 4.6, 3.762, 0.21, 0.64, 0.036, 0xfafffa)
+          }
+        }
+        sign(title, sx, 4.62, sz, textWidth, 0.92, a, 'white')
         front(0, 0.026, 2.3, canopy + 0.4, 0.052, 4.6, trim)
         front(0, 4.06, 1.82, canopy + 0.03, 0.11, 3.84, 0x92765b)
         for (let j = -3; j <= 3; j++) front((j * canopy) / 8, 3.99, 2.08, 0.31, 0.06, 0.31, 0xffefc8)
@@ -247,7 +257,7 @@ export function architecture(kit, data, ground) {
         front(0, 4.135, 3.758, canopy + 0.12, 0.074, 0.093, finish)
         front(0, 5.052, 3.756, canopy + 0.12, 0.069, 0.089, finish)
         if (!link) {
-          const margin = canopy / 2 - Math.min(canopy - 0.4, name.length * 1.12) / 2
+          const margin = canopy / 2 - textWidth / 2 - (clinic ? 1.4 : 0)
           for (const s of [-1, 1])
             for (let i = 0; i < Math.floor((margin - 0.35) / 0.259); i++) {
               front(s * (canopy / 2 - 0.18 - i * 0.259), 4.581, 3.765, 0.088, 0.76, 0.122, finish)
@@ -411,17 +421,20 @@ export function architecture(kit, data, ground) {
 
     for (let i of [-1, 1]) box(-3 + s * 24.64 + 1.47 * i, 1.94, 290.955, 0.075, 2.03, 0.09, frame)
   }
-  for (const [x, z, here, there] of [
+  for (const [x, z, here, there, rot = 0] of [
     [-28, 265, '图书馆 ↑', '海工楼 ←'],
     [21, 178, '图书馆 ↑', '启真塔 →'],
     [36, 46, '教学楼 →', '图书馆 ←'],
     [68, -67, '知味馆 ↑', '体育馆 →'],
     [286, 31, '海科楼 →', '教学楼 ←'],
+    [0.84, -332.7, '遵义北楼 ↑', '校医院 ↑', 0.78],
+    [-36, -369.69, '遵义北楼 →', '校医院 →', 0.78],
   ]) {
     box(x, 1.36, z, 0.14, 2.72, 0.14, 0x2b3843)
     for (const [j, name] of [here, there].entries()) {
-      box(x, 2.4 - 0.51 * j, z, 2.55, 0.47, 0.13, 0x153957)
-      sign(name, x, 2.4 - 0.51 * j, z + 0.075, 1.89, 0.31, 0, 'white')
+      const [sx, sz] = local(x, z, rot, 0, 0.075)
+      box(x, 2.4 - 0.51 * j, z, 2.55, 0.47, 0.13, name.startsWith('校医院') ? 0x13706d : 0x153957, rot)
+      sign(name, sx, 2.4 - 0.51 * j, sz, 1.89, 0.31, rot, 'white')
     }
     obstacle(x, z, 0.16, 0.16, 0, 2.72)
   }

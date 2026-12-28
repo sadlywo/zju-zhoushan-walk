@@ -1,4 +1,26 @@
 /* Small maps need space between the dorms, north gate and market pins. */
+#chart [data-point='15'],
+#dots button:nth-child(16) {
+  margin-left: 10px;
+  margin-top: 3px;
+}
+#chart [data-point='16'],
+#dots button:nth-child(17) {
+  margin-left: -15px;
+  margin-top: -4px;
+}
+#entryDots [data-building='medical'] {
+  margin-left: -11px;
+  margin-top: -6px;
+}
+#entryDots [data-building='dorm4'] {
+  margin-left: 8px;
+  margin-top: 4px;
+}
+#chart [data-point='17'] {
+  margin-left: 3px;
+  margin-top: 8px;
+}
 #chart [data-point='11'] {
   margin-left: 6px;
   margin-top: -4px;
@@ -17,6 +39,13 @@
   margin-top: -4px;
 }
 @media (max-width: 650px) {
+  #dots button:nth-child(2) {
+    margin-left: -6px;
+    margin-top: -3px;
+  }
+  #dots button:nth-child(18) {
+    margin-top: 6px;
+  }
   #chart [data-point='11'] {
     margin-left: 8px;
   }
@@ -286,6 +315,37 @@
 }
 #places button {
   padding-block: 5px;
+}
+/* Fit the six newest destinations under the chart on narrow screens. */
+@media (max-width: 650px) and (orientation: portrait) {
+  #choose .pointGrid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1px 6px;
+  }
+  #choose #chart {
+    grid-area: 1 / 1 / 13 / 3;
+    width: min(100%, 230px);
+  }
+  #choices {
+    display: contents;
+  }
+  #choices button:nth-child(-n + 12) {
+    grid-column: 3;
+  }
+  #choices button:nth-child(n + 13) {
+    min-height: 25px;
+    margin-top: 2px;
+    background: #e5eef0;
+  }
+  #choices button:nth-child(n + 13)[aria-pressed='true'] {
+    background: #194f68;
+  }
+  #choose #begin {
+    position: sticky;
+    bottom: 0;
+    z-index: 3;
+  }
 }
 @media (max-width: 1030px), (pointer: coarse) {
   #scoreboard {

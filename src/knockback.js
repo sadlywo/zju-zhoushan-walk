@@ -53,12 +53,13 @@ export function launch(p, source, car, colliders, terrain, hit = 'kick') {
   if (p.airborne || p.action?.kind === 'fall') return false
   const origin = p.position.clone()
   const speed = car ? Math.abs(car.speed) : 0
-  if (car && (!car.body.driven || car.bike || speed < 3.2 || p.floor !== undefined)) return false
+  if (car && (!car.body.driven || speed < 3.2 || p.floor !== undefined)) return false
   const from = car ? { x: source.x, y: car.position.y, z: source.z } : source
   if (Math.abs(from.y - origin.y) > 0.85 || !clearPath(from, origin, colliders, car?.body)) return false
-  const power = clamp((speed - 3.2) / 7.6, 0, 1)
+  const bike = !!car?.bike
+  const power = clamp((speed - 3.2) / (bike ? 2.76 : 7.6), 0, 1)
   const punch = !car && hit === 'hit'
-  const reach = car ? 2.9 + power * 6.6 : punch ? 0.97 : 1.85
+  const reach = bike ? 1.32 + power * 1.18 : car ? 2.9 + power * 6.6 : punch ? 0.97 : 1.85
   const walls = colliders.filter(
     (b) => b !== car?.body && Math.abs(b.x - origin.x) + Math.abs(b.z - origin.z) < b.w + b.d + 22,
   )
@@ -85,7 +86,7 @@ export function launch(p, source, car, colliders, terrain, hit = 'kick') {
   }
   if (offset.lengthSq() < 0.28 ** 2) return false
   // A punch tips the person back about their heels, with no upward launch.
-  const apex = car ? 0.89 + power * 1.91 : punch ? 0 : 0.54
+  const apex = bike ? 0.19 + power * 0.21 : car ? 0.89 + power * 1.91 : punch ? 0 : 0.54
   const flight = punch ? 0.58 : Math.sqrt((8 * apex) / 9.81)
   const riseAt = flight + 2.28 + 0.08 * (p.index % 3)
   const yaw = Math.atan2(-offset.x, -offset.z)
@@ -102,7 +103,7 @@ export function launch(p, source, car, colliders, terrain, hit = 'kick') {
     yaw,
     apex,
     flight,
-    roll: speed >= 5.2,
+    roll: !bike && speed >= 5.2,
     riseAt,
     duration: riseAt + 1.24,
     slope: 0,

@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { Scene, Vector3 } from 'three'
+import { Box3, Matrix4, Scene, Vector3 } from 'three'
 import { createTraffic, driving } from '../src/traffic.js'
 import { createBikes } from '../src/bikes.js'
+import { addCampusDetails } from '../src/campusDetails.js'
 import { fieldPoint } from '../src/stadium.js'
 import { northPoint } from '../src/northGate.js'
 import { moveWithCollisions } from '../src/walker.js'
@@ -13,7 +14,7 @@ import { ground } from '../src/grounds.js'
 const data = JSON.parse(readFileSync(new URL('../src/osm.json', import.meta.url)))
 const dt = 1 / 30
 
-function setup() {
+function setup(shelters = false) {
   const scene = new Scene()
   const noop = () => {}
   const kit = {
@@ -30,6 +31,16 @@ function setup() {
   }
   kit.obstacle = kit.obstacle.bind(kit)
   architecture(kit, data, ground)
+  if (shelters) {
+    kit.grouped = noop
+    const ctx = new Proxy({}, { get: () => noop })
+    globalThis.document = { createElement: () => ({ getContext: () => ctx }) }
+    try {
+      addCampusDetails(scene, kit, data, ground)
+    } finally {
+      delete globalThis.document
+    }
+  }
   const cars = createTraffic(scene, kit, data, ground)
   const cycles = createBikes(scene, kit, data, ground)
   return { cars, cycles, kit, scene }
@@ -117,15 +128,16 @@ test('自行车踏板随骑行转动，向右转弯，刹车和低速后退', ()
   assert.ok(cycles.exit(bike))
 })
 
-test('可驾驶车辆会被停靠的自行车阻挡，封闭两侧及前后时不允许下车', () => {
+test('低速挪车遇到自行车会停下，封闭两侧及前后时不允许下车', () => {
   const { cars, cycles, kit } = setup()
   const car = cars.cars[0]
   const bike = cycles.bikes[0]
-  Object.assign(bike.body, { x: car.body.x, z: 310 })
+  const gap = (car.body.d + bike.body.d) * 0.5 + 0.15
+  Object.assign(bike.body, { x: car.body.x, z: car.body.z - gap })
   cars.enter(car)
   for (let i = 0; i < 120; i++) cars.drive(car, dt, 1, 0, false, [])
   assert.equal(car.speed, 0)
-  assert.ok(car.body.z > 313.2)
+  assert.ok(car.body.z > 316 && !bike.body.fallen)
   for (const s of [-1, 1]) {
     kit.obstacle(car.body.x + s * 2, car.body.z, 0.5, 6)
     kit.obstacle(car.body.x, car.body.z + s * 3.45, 5, 0.5)
@@ -134,6 +146,93 @@ test('可驾驶车辆会被停靠的自行车阻挡，封闭两侧及前后时�
   assert.ok(car.body.driven)
   cars.exit(car, true)
   assert.equal(car.body.driven, false)
+})
+
+test('汽车撞倒停放单车后可以通过，车身滑行侧翻，玩家可以扶起并继续骑', () => {
+  const { cars, cycles, scene } = setup()
+  const car = cars.cars[0]
+  const bike = cycles.bikes[0]
+  const model = scene.getObjectByName('校园自行车')
+  Object.assign(bike.body, { x: car.body.x, z: 310 })
+  bike.position.set(car.body.x, 0, 310)
+  const origin = bike.position.clone()
+  assert.ok(cycles.enter(bike) && cycles.exit(bike))
+  assert.ok(cars.enter(car))
+  for (let i = 0; i < 60 && !bike.body.fallen; i++) cars.drive(car, dt, 1, 0, false)
+  assert.ok(bike.body.fallen && car.speed > 3)
+  cycles.update(dt)
+  assert.ok(!cycles.enter(bike))
+  assert.ok(model.position.y > 0 && Math.abs(model.rotation.z) > 0)
+  for (let i = 0; i < 36; i++) {
+    cars.drive(car, dt, 1, 0, false)
+    cycles.update(dt)
+  }
+  assert.ok(car.position.z < origin.z - 4)
+  assert.ok(bike.position.distanceTo(origin) > 2)
+  assert.ok(Math.abs(model.rotation.z) > 1.3 && bike.body.h < 0.8)
+  assert.ok(Math.abs(new Box3().setFromObject(model, true).min.y - bike.position.y) < 0.005)
+  const resting = bike.position.clone()
+  cycles.update(10)
+  assert.ok(bike.position.equals(resting))
+  assert.ok(cars.exit(car))
+  assert.ok(cycles.enter(bike))
+  assert.equal(model.rotation.z, 0)
+  assert.equal(bike.body.h, 1.124)
+  assert.ok(!bike.body.fallen)
+  for (let i = 0; i < 16; i++) cycles.drive(bike, dt, 1, 0, false)
+  assert.ok(bike.position.distanceTo(resting) > 0.2)
+})
+
+test('倒车也能撞倒单车，薄墙能截停滑行，实体阻挡时不能隔墙撞车', () => {
+  for (const behind of [false, true]) {
+    const { cars, cycles, kit } = setup()
+    const car = cars.cars[0]
+    const bike = cycles.bikes[0]
+    Object.assign(bike.body, { x: car.body.x, z: 322 })
+    const barrier = behind ? 323.24 : 321
+    kit.obstacle(car.body.x, barrier, 14, 0.02)
+    assert.ok(cars.enter(car))
+    for (let i = 0; i < 32; i++) {
+      cars.drive(car, 0.11, -1, 0, false)
+      cycles.update(0.11)
+    }
+    assert.equal(!!bike.body.fallen, behind)
+    if (behind) assert.ok(bike.position.z < barrier - 0.75)
+    assert.equal(car.speed, 0)
+  }
+})
+
+test('车棚的单车分别受力，未撞到的实例保持原位，仍有五辆可骑', () => {
+  const { cars, cycles, kit } = setup(true)
+  assert.equal(cycles.bikes.length, 5)
+  assert.ok(cycles.bikes.every((bike) => bike.spawn))
+  const car = cars.cars[0]
+  const slots = kit.parkedBikeMeshes.flatMap((mesh) =>
+    Array.from({ length: mesh.count }, (_, i) => {
+      const m = new Matrix4()
+      mesh.getMatrixAt(i, m)
+      const { x, z } = new Vector3().setFromMatrixPosition(m)
+      const body = kit.colliders.find((b) => b.bike && b.x === x && b.z === z)
+      return { mesh, i, m, body }
+    }),
+  )
+  assert.ok(slots.length >= 16 && slots.every((slot) => slot.body?.carImpact))
+  Object.assign(car.body, { x: -27.6, z: 51, rot: Math.PI })
+  assert.ok(cars.enter(car))
+  for (let i = 0; i < 96; i++) {
+    cars.drive(car, dt, 1, 0, false)
+    cycles.update(dt)
+  }
+  let fallen = 0
+  for (const { mesh, i, m, body } of slots) {
+    const current = new Matrix4()
+    mesh.getMatrixAt(i, current)
+    if (body.fallen) {
+      fallen++
+      assert.ok(current.elements[5] < 0.3)
+    } else assert.ok(m.equals(current))
+  }
+  assert.ok(fallen > 0 && fallen < 5)
 })
 
 test('南门接驳车遇到站立访客让行，访客走开后重新前行', () => {
