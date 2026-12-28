@@ -294,8 +294,8 @@ export function furnish(kit, kind, side) {
   }
 
   function readingRoom() {
-    panel('海洋文献阅览室', 'MARINE SCIENCES    /    READING ROOM', 'sea', 0, 0, 2.27, 4.2, 1.62)
-    panel('逐浪东海', 'ZHOU SHAN    /    ISLANDS', 'sea', -1, -0.05)
+    panel(kind === 'reading' ? '期刊阅览室' : '海洋文献阅览室', kind === 'reading' ? 'PERIODICALS' : 'MARINE SCIENCES    /    READING ROOM', 'sea', 0, 0, 2.27, 4.2, 1.62)
+    panel(kind === 'reading' ? '书香满园' : '逐浪东海', kind === 'reading' ? 'ZHEJIANG UNIVERSITY' : 'ZHOU SHAN    /    ISLANDS', 'sea', -1, -0.05)
     for (const s of BOTH) {
       bookshelf(s * 1.69, -4.48, 2.97, 2)
       for (const z of [-2.1, 1.55]) {
@@ -314,7 +314,7 @@ export function furnish(kit, kind, side) {
     plant(3.28, 3.98)
   }
   function stacks() {
-    panel('海洋科学与技术', 'P7    /    OCEANOGRAPHY', 'sea', 0, 0, 2.77, 3.7, 1.08)
+    panel(kind === 'reading' ? '文学与艺术' : '海洋科学与技术', kind === 'reading' ? 'I    /    LITERATURE' : 'P7    /    OCEANOGRAPHY', 'sea', 0, 0, 2.77, 3.7, 1.08)
     for (const s of BOTH) {
       for (const z of [-4.54, -2.44, -0.34, 1.76]) {
         bookshelf(s * 2.17, z, 2.35, 4)
@@ -333,7 +333,11 @@ export function furnish(kit, kind, side) {
     plant(-3.24, 3.9)
   }
   function classroom() {
-    panel('波动与海洋', '海洋物理学     /     线性波动', 'chalk', 0, 0, 2.12, 5.52, 1.94)
+    const course = {
+      humanities: ['诗与江南', '杜牧     /     江南春'],
+      agriculture: ['植物与光', '植物生理学     /     光合作用'],
+    }[kind]
+    panel(...(course ?? ['波动与海洋', '海洋物理学     /     线性波动']), 'chalk', 0, 0, 2.12, 5.52, 1.94)
     box(0, 1.092, -4.802, 5.7, 0.048, 0.153, STEEL)
     box(-0.78, 1.144, -4.783, 0.165, 0.056, 0.087, WALNUT)
     box(-0.39, 1.126, -4.773, 0.085, 0.02, 0.02, WHITE)
@@ -349,10 +353,10 @@ export function furnish(kit, kind, side) {
         if (i % 2 === 0) notebook(x + 0.62, z, 0.76, i === 0)
       }
     }
-    panel('海洋科学', 'EXPLORING OUR OCEANS', 'sea', 1, 0.38)
+    panel(course ? '求是创新' : '海洋科学', course ? 'ZHEJIANG UNIVERSITY' : 'EXPLORING OUR OCEANS', 'sea', 1, 0.38)
   }
   function office() {
-    panel(kind === 'teaching' ? '教学研讨室' : '求是创新', 'ZHEJIANG UNIVERSITY    /    ZHOUSHAN', 'sea')
+    panel(({ teaching: '教学研讨室', humanities: '读书会', agriculture: '课程研讨室' })[kind] || '求是创新', 'ZHEJIANG UNIVERSITY', 'sea')
     for (const s of BOTH) {
       const x = 2.13 * s
       cabinet(x, -4.44, 2.45, 1.05, OAK)
@@ -881,6 +885,9 @@ export function furnish(kit, kind, side) {
   }
 
   const layout = {
+    reading: left ? readingRoom : stacks,
+    humanities: left ? classroom : office,
+    agriculture: left ? classroom : office,
     library: left ? readingRoom : stacks,
     student: left ? club : creativeStudio,
     dorm2: left ? residence : study,

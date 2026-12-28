@@ -1,4 +1,12 @@
-# 浙江大学舟山校区 · 三维漫游
+# 浙江大学校园漫游 · 舟山、西溪与华家池
+
+**[西溪与华家池游玩指南、实机截图和建模依据](docs/campuses.md)**
+
+在开始界面选择校区，途中按 **C** 或点击左上角校名切换。按 **M** 选地点或找车，**E** 上下车，**B** 找楼宇入口，**N** 打开当地手记。每个分校区有 10 个直达点。西溪可沿途收集诗笺、连字成诗，华家池可沿湖寻荷、抓拍蜻蜓。完成三站就能保存校区明信片。
+
+本地运行 `npm ci` 和 `npm run dev` 即可体验三校区，或运行 `npm run offline` 后双击 `dist/ZJU-Zhoushan.html`。下方 v3.7.0 下载链接对应此前发布的舟山版本。
+
+## 舟山校区
 
 **[在线游玩](https://sadlywo.github.io/zju-zhoushan-walk/)　·　[直接上艇](https://sadlywo.github.io/zju-zhoushan-walk/?start=kayak)**
 

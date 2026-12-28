@@ -67,7 +67,7 @@ function distanceToSegmentSquared(x, z, [a, b], [c, d]) {
 
 // Retain the actual walking surfaces in small horizontal cells. Sampling
 // rendered triangles also works on curved paths on the slope below the tower.
-export function makeSurfaceIndex() {
+export function makeSurfaceIndex(terrainHeight = ground) {
   const cells = new Map()
   const cell = (n) => Math.floor(n / 12)
   function add(geometry) {
@@ -97,7 +97,7 @@ export function makeSurfaceIndex() {
     }
   }
   function height(x, z, altitude = 0) {
-    const terrain = ground(x, z, altitude)
+    const terrain = terrainHeight(x, z, altitude)
     if (terrain < 0) return terrain
     let y = Math.max(-0.008, terrain - 0.01)
     const bucket = cells.get(cell(x) * 1024 + cell(z))
@@ -605,12 +605,13 @@ function mountains(scene, kit, map, boundary) {
   }
 }
 
-function createWater(scene, kit, points) {
-  const shape = new T.Shape(points.map(([x, z]) => new T.Vector2(x, -z)))
-  const geo = new T.ShapeGeometry(shape)
+export function createWater(scene, kit, outline, options = {}) {
+  const { elevation = 0.072, shores = [outline], close } = options
+  const shapes = shores.map(ring => new T.Shape(ring.map(([x, z]) => new T.Vector2(x, -z))))
+  const geo = new T.ShapeGeometry(shapes)
   const lake = new Reflector(geo, { textureWidth: 726, textureHeight: 456, multisample: 0, clipBias: 0.001 })
   lake.rotation.x = -PI / 2
-  lake.position.y = 0.072
+  lake.position.y = elevation
   lake.material.uniforms.t = { value: 0 }
   lake.material.fragmentShader =
     'uniform float t;\n' +
@@ -630,18 +631,18 @@ function createWater(scene, kit, points) {
   scene.add(lake)
   const far = new T.Mesh(geo, new T.MeshPhongMaterial({ color: 0x327577, shininess: 76 }))
   far.rotation.x = -PI / 2
-  far.position.y = 0.07
+  far.position.y = elevation - 0.002
   scene.add(far)
-  for (let i = 0; i < points.length; i++) {
+  for (const points of shores) for (let i = 0; i < points.length; i++) {
     const [x, z] = points[i],
       [u, v] = points[(i + 1) % points.length]
     const a = Math.atan2(x - u, z - v),
       length = Math.hypot(u - x, v - z)
-    kit.box((x + u) / 2, 0.062, (z + v) / 2, 0.26, 0.21, length + 0.13, 0x837865, a)
+    kit.box((x + u) / 2, elevation - 0.01, (z + v) / 2, 0.26, 0.21, length + 0.13, 0x837865, a)
     kit.obstacle((x + u) / 2, (z + v) / 2, 0.21, length + 0.17, a, 0.2)
   }
   return (time, camera) => {
-    lake.visible = Math.hypot(camera.position.x - 218, camera.position.z - 193, camera.position.y) < 156
+    lake.visible = close ? close(camera.position) : Math.hypot(camera.position.x - 218, camera.position.z - 193, camera.position.y) < 156
     far.visible = !lake.visible
     lake.material.uniforms.t.value = time
   }

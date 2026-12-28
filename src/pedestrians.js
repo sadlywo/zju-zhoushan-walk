@@ -29,7 +29,7 @@ const nicknames = [
   .join(' ')
   .split(' ')
 
-function population(entries) {
+function population(entries, walks) {
   const people = []
   const rand = random(1018)
   function add(points, speed = 0, facing = 0, floor, lane = 0, start = 0) {
@@ -99,6 +99,16 @@ function population(entries) {
       ],
       speed,
     )
+  }
+
+  if (walks) {
+    for (const route of walks.paths) add(route.points, route.speed, route.facing)
+    stand(...walks.host)
+    for (const p of people) p.permitted = walks.permitted
+    Object.assign(people.at(-1), {
+      volunteer: true, name: '小潮', gear: 'cap', shirt: new THREE.Color(0xe84132), height: 0.966,
+    })
+    return people
   }
 
   // Meet the first student from the starting point, leaving a clear line to the gate.
@@ -408,8 +418,8 @@ function makeActor(scene, walker) {
   return { root, pose, person: null }
 }
 
-export function createPedestrians(scene, walker, colliders, surfaceHeight, entries) {
-  const people = population(entries)
+export function createPedestrians(scene, walker, colliders, surfaceHeight, entries, walks) {
+  const people = population(entries, walks)
   const volunteer = people.find((p) => p.volunteer)
   let greeted = false
   for (const p of people) {

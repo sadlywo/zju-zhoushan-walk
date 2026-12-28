@@ -740,7 +740,7 @@ export function createLandscape(scene, seed = 42) {
       }
     }
   }
-  function finish(heightAt) {
+  function finish(heightAt, promenade = true) {
     if (built || !groups.size) return
     built = true
     const solid = new THREE.MeshLambertMaterial({ vertexColors: true })
@@ -792,7 +792,7 @@ export function createLandscape(scene, seed = 42) {
         }
       }
       // Low grass across the lawn of the central promenade.
-      for (let i = 0; i < 2750; i++) {
+      if (promenade) for (let i = 0; i < 2750; i++) {
         const x = scatter(-12, 4), z = scatter(61, 267)
         const height = 0.065 + 0.062 * Math.abs(Math.sin(x * 0.9 + z * 0.34) * Math.sin(z * 0.6))
         for (let j = 0; j < 3; j++) {

@@ -69,7 +69,7 @@ export function boostStock() {
 }
 
 // Shared bevelled lightning medallions with a soft halo in one instanced batch.
-function tokens(scene, surfaceHeight) {
+function tokens(scene, surfaceHeight, spots) {
   const bolt = new T.Shape()
   bolt.moveTo(0.047, 0.31)
   for (const [x, y] of [
@@ -149,9 +149,9 @@ function tokens(scene, surfaceHeight) {
   }
 }
 
-export function createBoost(scene, surfaceHeight) {
+export function createBoost(scene, surfaceHeight, locations = spots) {
   const stock = boostStock()
-  const pickups = tokens(scene, surfaceHeight)
+  const pickups = tokens(scene, surfaceHeight, locations)
   const button = document.createElement('button')
   button.id = 'boost'
   button.className = 'glass'

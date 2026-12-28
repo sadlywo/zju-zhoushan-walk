@@ -1,5 +1,7 @@
 node_modules/
+__pycache__/
 dist/
+/浙江大学三校区漫游.html
 .research/
 .DS_Store
 *.log

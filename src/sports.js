@@ -145,10 +145,10 @@ function paintCourt(ctx, kind, w, d) {
 }
 
 // A single atlas stores all eight playing surfaces, including the track.
-function surfaceAtlas() {
+function surfaceAtlas(numCourts) {
   const canvas = document.createElement('canvas')
   canvas.width = 3072
-  canvas.height = 2560
+  canvas.height = Math.max(2560, 1664 + Math.ceil(numCourts / 4) * 448)
   const ctx = canvas.getContext('2d')
   const planes = []
   let courtIndex = 0
@@ -215,9 +215,9 @@ function surfaceAtlas() {
   return { add, finish }
 }
 
-export function createSports(scene, sports, colliders) {
+export function createSports(scene, sports, colliders, trackHeight = TRACK_Y) {
   if (!sports.length) return
-  const floors = surfaceAtlas(),
+  const floors = surfaceAtlas(sports.filter(s => s.kind !== 'soccer').length),
     hardware = [],
     nets = []
   const vec = (x, y, z) => new THREE.Vector3(x, y, z)
@@ -230,7 +230,7 @@ export function createSports(scene, sports, colliders) {
     const w = Math.max(site.w, site.d),
       d = Math.min(site.w, site.d)
     const rot = site.angle + (site.w < site.d ? PI / 2 : 0)
-    const floorY = site.kind === 'soccer' ? TRACK_Y : Y
+    const floorY = site.kind === 'soccer' ? trackHeight : Y
     const matrix = new THREE.Matrix4().makeRotationY(rot).setPosition(site.x, floorY, site.z)
     floors.add(site, matrix, w, d)
 

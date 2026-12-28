@@ -1,0 +1,170 @@
+#hud.off ~ #toast {
+  visibility: hidden;
+}
+body[data-branch] .where strong {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#campusMenu {
+  text-align: left;
+  justify-self: start;
+  border-radius: 12px;
+}
+#campusMenu:hover {
+  color: #c5f7ff;
+}
+.switchHint {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  background: #102f4485;
+  padding: 5px 9px;
+  border-radius: 18px;
+  font-size: 12px;
+}
+.switchHint svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  width: 10px;
+  height: 8px;
+}
+#choose .welcome {
+  margin-bottom: 12px;
+}
+#campuses {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 3px;
+  padding: 4px;
+  background: #e1eced;
+  border-radius: 14px;
+  margin-bottom: 16px;
+}
+#campuses button {
+  height: 36px;
+  gap: 7px;
+  border-radius: 10px;
+  color: #406172;
+  font-weight: 600;
+  font-size: 14px;
+}
+#campuses button:hover {
+  background: #f7fafa;
+}
+#campuses button[aria-pressed='true'] {
+  background: #174b62;
+  color: white;
+  box-shadow: 0 2px 6px #0a334633;
+  cursor: default;
+}
+#campuses svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.65;
+  width: 19px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+body[data-branch] #chart [data-point],
+body[data-branch] #dots button,
+body[data-branch] #entryDots button {
+  margin: 0;
+}
+body[data-branch] #choices button {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  gap: 7px;
+  padding-inline: 7px;
+}
+body[data-branch] #choices {
+  min-width: 0;
+}
+body[data-branch] #chart {
+  width: 59%;
+}
+body[data-branch] #places button {
+  gap: 6px;
+}
+body[data-branch] #places small {
+  letter-spacing: 0;
+}
+#dots button.objective,
+#chart button.objective {
+  background: #c26418;
+  outline: 3px solid #ffbd61;
+  z-index: 3;
+}
+#places button.objective {
+  color: #a95312;
+  background: #f9e8cf;
+}
+@media (max-width: 1060px), (max-height: 630px) {
+  .switchHint {
+    font-size: 0;
+    gap: 0;
+    padding: 6px 5px;
+  }
+  #campuses {
+    margin-bottom: 9px;
+  }
+  #campuses button {
+    height: 31px;
+    font-size: 13px;
+  }
+}
+@media (max-width: 650px), (max-height: 520px) {
+  #campuses button {
+    font-size: 12px;
+    gap: 4px;
+    height: 29px;
+  }
+  #campuses svg {
+    width: 15px;
+  }
+  #choose .welcome {
+    margin-bottom: 6px;
+  }
+  #campuses {
+    padding: 3px;
+    margin-bottom: 7px;
+  }
+  body[data-branch] #choices button {
+    font-size: 11px;
+    padding-inline: 2px;
+    gap: 2px;
+  }
+  body[data-branch] #choices b {
+    font-size: 9px;
+  }
+  #campusMenu {
+    gap: 4px;
+  }
+}
+@media (max-width: 405px) {
+  #campusMenu img,
+  #campuses svg {
+    display: none;
+  }
+  #campusMenu h1 {
+    font-size: 13px;
+  }
+  #campusMenu small {
+    letter-spacing: 0.1px;
+    font-size: 6px;
+  }
+}
+@media (max-width: 650px) and (orientation: portrait) {
+  body[data-branch] #choose .pointGrid {
+    grid-template-columns: 29% 29% 1fr;
+  }
+  body[data-branch] #choose #chart {
+    width: 100%;
+  }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  body[data-branch] #choose #chart {
+    width: min(47%, 53vh);
+  }
+}

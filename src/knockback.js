@@ -22,7 +22,7 @@ export function shortRecoil(p, origin, yaw, colliders, terrain) {
   const back = origin.clone()
   moveWithCollisions(back, -0.37 * Math.sin(yaw), -0.37 * Math.cos(yaw), colliders)
   const height = floorAt(p, terrain, back.x, back.z)
-  if (!onLand(back.x, back.z) || Math.abs(height - origin.y) > 0.22) return new Vector3()
+  if (!(p.permitted ?? onLand)(back.x, back.z) || Math.abs(height - origin.y) > 0.22) return new Vector3()
   return back.sub(origin)
 }
 
@@ -40,7 +40,7 @@ function clearance(p, direction, range, walls, terrain) {
     const y = floorAt(p, terrain, x, z)
     point.set(x, y, z)
     moveWithCollisions(point, 0, 0, walls)
-    if (point.x !== x || point.z !== z || !onLand(x, z) || Math.abs(y - previous) > 0.22)
+    if (point.x !== x || point.z !== z || !(p.permitted ?? onLand)(x, z) || Math.abs(y - previous) > 0.22)
       return Math.max(0, d - 0.74)
     previous = y
   }

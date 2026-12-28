@@ -1,0 +1,314 @@
+#adventureBoard {
+  width: min(610px, 94vw);
+  background: #f4f8f5;
+  color: #123f46;
+  --accent: #126c67;
+  --wash: #dceee7;
+  --paper: #fff;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+#adventureBoard.poetry {
+  background: #fbf8ef;
+  --accent: #94502d;
+  --wash: #efe5cf;
+  --paper: #fffdf5;
+}
+#adventureBoard .bar {
+  margin-bottom: 14px;
+}
+#adventureBoard section {
+  outline: 0;
+}
+#adventureBoard small {
+  color: var(--accent);
+  letter-spacing: 1px;
+  font-size: 11px;
+}
+#adventureBoard h2 {
+  margin-top: 4px;
+}
+#adventureBoard .close {
+  flex-shrink: 0;
+  background: var(--wash);
+}
+#adventureBoard button {
+  touch-action: manipulation;
+}
+#adventureBoard button:enabled:hover {
+  filter: brightness(0.94);
+}
+#adventureBoard p {
+  line-height: 1.65;
+  color: #456368;
+  font-size: 14px;
+}
+#adventureBoard .storyCover {
+  position: relative;
+  isolation: isolate;
+  padding: 22px;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #104a4b;
+  min-height: 138px;
+  display: flex;
+  justify-content: center;
+  flex-direction: column;
+}
+#adventureBoard .storyCover::before {
+  content: '';
+  background: linear-gradient(90deg, #113a40fc 0, #113a40da 48%, transparent 88%);
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+#adventureBoard .storyCover svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -2;
+}
+#adventureBoard .storyCover h3 {
+  color: #ffe38a;
+  font-family: KaiTi, STKaiti, serif;
+  font-size: 24px;
+  margin: 0 0 7px;
+}
+#adventureBoard .storyCover p {
+  color: white;
+  width: 62%;
+  text-shadow: 0 1px 4px #16363c;
+}
+#adventureBoard .result h3 {
+  font:
+    700 32px Arial,
+    sans-serif;
+}
+#adventureBoard ol {
+  margin: 14px 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  padding: 0;
+}
+#adventureBoard li {
+  display: grid;
+  place-items: center;
+  gap: 6px;
+  padding: 13px 4px;
+  border-radius: 14px;
+  border: 1px solid #d6ded8;
+  background: var(--paper);
+  font-size: 14px;
+  text-align: center;
+}
+#adventureBoard li[aria-current] {
+  border-color: var(--accent);
+  background: var(--wash);
+}
+#adventureBoard li b {
+  border: 3px double;
+  border-radius: 25% 14% 17% 13%;
+  padding: 7px 5px;
+  font:
+    700 19px KaiTi,
+    STKaiti,
+    serif;
+  color: #91a5a0;
+  transform: rotate(-6deg);
+  margin-bottom: 3px;
+}
+#adventureBoard .collected b {
+  color: #b94731;
+}
+#adventureBoard .guideText {
+  margin-top: 12px;
+}
+#adventureBoard .journalActions,
+#adventureBoard .gameTools,
+#adventureBoard .trial {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 14px;
+}
+#adventureBoard .trial {
+  border-top: 1px solid #cbd7d2;
+  padding-top: 14px;
+}
+#adventureBoard .trial p {
+  font-size: 12px;
+  margin-top: 4px;
+}
+#adventureBoard .journalActions button,
+#adventureBoard .clue,
+#adventureBoard .trial button,
+#adventureBoard .snap {
+  background: var(--wash);
+  color: var(--accent);
+  font-weight: 650;
+  min-height: 42px;
+  padding: 0 16px;
+  border-radius: 12px;
+}
+#adventureBoard .journalActions .primary,
+#adventureBoard .snap {
+  flex: 1;
+  color: #223a3b;
+  background: #ffda58;
+}
+#adventureBoard .clue[aria-pressed='true'] {
+  color: white;
+  background: var(--accent);
+}
+#adventureBoard .clue:disabled {
+  opacity: 0.7;
+  cursor: default;
+}
+#adventureBoard .gameTools {
+  font-size: 14px;
+}
+#adventureBoard .lilyPond {
+  display: block;
+  overflow: hidden;
+  width: 100%;
+  border-radius: 16px;
+  margin-top: 16px;
+}
+#adventureBoard .lilyPond svg {
+  display: block;
+  width: 100%;
+}
+#adventureBoard .dragonfly {
+  filter: drop-shadow(0 5px 3px #13313e99);
+}
+#adventureBoard .snap {
+  margin-top: 10px;
+  width: 100%;
+}
+#adventureBoard .snap kbd {
+  border-color: #ac8a21;
+}
+#adventureBoard .verse {
+  display: flex;
+  justify-content: center;
+  gap: 3px;
+  margin: 14px 0;
+}
+#adventureBoard .verse span {
+  font:
+    700 clamp(19px, 5vw, 26px) KaiTi,
+    STKaiti,
+    serif;
+  width: 1.65em;
+  line-height: 1.65em;
+  text-align: center;
+  border-radius: 7px;
+}
+#adventureBoard .verse .lit {
+  background: #156464;
+  color: white;
+}
+#adventureBoard .verse .current {
+  background: #ffda58;
+}
+#adventureBoard .typeblocks {
+  margin: auto;
+  width: min(95%, 40dvh, 288px);
+  min-width: min(236px, 100%);
+  aspect-ratio: 1;
+  display: grid;
+  gap: 7px;
+  grid-template-columns: repeat(3, 1fr);
+}
+#adventureBoard .typeblocks button {
+  position: relative;
+  border-radius: 10px;
+  font:
+    bold clamp(26px, 5dvh, 36px) KaiTi,
+    STKaiti,
+    serif;
+  border: 1px solid #dcceb2;
+  background: var(--paper);
+  box-shadow: 0 2px 0 #baa784;
+}
+#adventureBoard .typeblocks button:disabled {
+  cursor: default;
+  color: white;
+  background: #156464;
+  border-color: transparent;
+  box-shadow: none;
+}
+#adventureBoard sup {
+  position: absolute;
+  left: 7px;
+  top: 6px;
+  font: 600 11px Arial;
+  opacity: 0.72;
+}
+@media (max-width: 520px), (max-height: 540px) {
+  #adventureBoard .storyCover {
+    padding: 14px;
+    min-height: 114px;
+  }
+  #adventureBoard .storyCover h3 {
+    font-size: 19px;
+  }
+  #adventureBoard .storyCover p {
+    width: 82%;
+    font-size: 12.5px;
+  }
+  #adventureBoard .storyCover::before {
+    background: linear-gradient(90deg, #113a40fc, #113a40b5 75%, transparent);
+  }
+  #adventureBoard li {
+    padding: 10px 2px;
+    font-size: 12px;
+  }
+  #adventureBoard .journalActions button {
+    font-size: 12px;
+    padding: 0 7px;
+  }
+  #adventureBoard ol,
+  #adventureBoard .journalActions {
+    gap: 5px;
+  }
+  #adventureBoard .lilyPond {
+    margin-top: 9px;
+  }
+  #adventureBoard p,
+  #adventureBoard .gameTools {
+    font-size: 13px;
+  }
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  #adventureBoard:has(.gameTools) {
+    width: 94vw;
+    padding: 10px 15px;
+  }
+  #adventureBoard:has(.gameTools) .bar {
+    margin-bottom: 6px;
+  }
+  #adventureBoard section:has(.gameTools) {
+    display: grid;
+    grid-template-columns: 1fr 44%;
+    grid-template-rows: auto auto 1fr;
+    column-gap: 14px;
+    align-items: center;
+  }
+  #adventureBoard section:has(.typeblocks) {
+    grid-template-columns: 1fr max-content;
+  }
+  #adventureBoard .typeblocks,
+  #adventureBoard .lilyPond {
+    grid-column: 2;
+    grid-row: 1 / 4;
+    margin: 0;
+    min-width: 0;
+  }
+  #adventureBoard .typeblocks {
+    width: min(64dvh, 35vw);
+  }
+}
