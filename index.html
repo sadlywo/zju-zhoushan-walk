@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no" />
+    <meta name="theme-color" content="#102d41" />
+    <title>浙江大学舟山校区 · 三维漫游</title>
+    <meta name="description" content="在三维校园里走进实验馆、开车、骑行、投篮，或在湖上参加皮划艇计时挑战。非官方校园漫游，支持电脑与触屏。" />
+    <link rel="icon" href="./tower.svg" />
+    <script type="module" crossorigin src="./assets/index-BnoX-ntV.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-DonSonxW.css">
+  </head>
+  <body>
+    <canvas id="world" aria-label="浙江大学舟山校区三维场景"></canvas>
+    <div id="hud">
+      <header>
+        <div class="brand">
+          <img src="./tower.svg" alt="" />
+          <div>
+            <h1>浙江大学舟山校区</h1>
+            <small>ZJU &nbsp; / &nbsp; ZHOUSHAN CAMPUS</small>
+          </div>
+        </div>
+        <nav class="glass" id="modes" aria-label="视角">
+          <button data-mode="0" aria-pressed="true" title="第三人称（1）">
+            <i data-icon="walk"></i>跟随
+          </button>
+          <button data-mode="1" aria-pressed="false" title="第一人称（2）">
+            <i data-icon="eye"></i>第一人称
+          </button>
+          <button data-mode="2" aria-pressed="false" title="俯瞰校园（3）">
+            <i data-icon="bird"></i>航拍
+          </button>
+        </nav>
+        <div class="tools glass">
+          <button id="personal" title="脸型、造型与出生点（C）" aria-label="脸型、造型与出生点">
+            <i data-icon="profile"></i>
+          </button>
+          <button id="time" title="切换至黄昏（T）" aria-label="切换光照">
+            <i data-icon="sun"></i><span>晴昼</span>
+          </button>
+          <em></em
+          ><button id="shot" title="保存照片（P）" aria-label="保存照片"><i data-icon="camera"></i></button>
+          <button id="full" title="全屏（F）" aria-label="切换全屏"><i data-icon="full"></i></button>
+          <button id="help" title="操作指南（?）" aria-label="操作指南"><i data-icon="help"></i></button>
+        </div>
+      </header>
+      <button class="mini glass" id="map" title="打开校园地图（M）" aria-label="打开校园地图">
+        <canvas id="locator" width="456" height="290"></canvas>
+        <div class="badge"><i data-icon="expand"></i></div>
+        <div class="where"><i data-icon="pin"></i><strong id="place">南门广场</strong><kbd>M</kbd></div>
+      </button>
+      <a id="osm" target="_blank" rel="noopener noreferrer" href="https://www.openstreetmap.org/copyright"
+        >© OpenStreetMap contributors</a
+      >
+      <div class="tip glass">
+        <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动</span>
+        <span><kbd>Shift</kbd> 奔跑</span>
+        <span><i data-icon="mouse"></i>拖动环视</span>
+        <span><kbd>V</kbd> 切换视角</span>
+      </div>
+      <button class="glass go" id="openMap"><i data-icon="map"></i>校园导览</button>
+      <button class="glass go" id="buildings" title="楼宇入口（B）"><i data-icon="door"></i>楼宇入口</button>
+      <div id="indoor" class="glass" hidden>
+        <button id="leftRoom" hidden><kbd>4</kbd><span></span></button>
+        <button id="rightRoom" hidden><kbd>5</kbd><span></span></button>
+        <button id="action"><kbd>E</kbd><span></span></button>
+      </div>
+      <div id="social" class="glass">
+        <button id="wave" title="打招呼（G）"><i data-icon="wave"></i>招呼<kbd>G</kbd></button>
+        <button id="selfie" aria-pressed="false" title="人像近景（6）"><i data-icon="profile"></i>人像<kbd>6</kbd></button>
+        <button id="kick" title="飞踢（L）"><i data-icon="kick"></i>飞踢<kbd>L</kbd></button>
+        <button id="punch" title="挥拳（J）"><i data-icon="fist"></i>挥拳<kbd>J</kbd></button>
+      </div>
+      <div id="rideStatus" class="glass" hidden>
+        <strong>0</strong> km/h <button id="brake"><span>刹车</span> <kbd>空格</kbd></button>
+      </div>
+      <section id="boatCard" class="glass" hidden aria-label="皮划艇">
+        <div class="boatRow">
+          <i data-icon="kayak"></i><strong id="boatTitle"></strong><b id="waterStat"></b>
+        </div>
+        <p id="waterHint"></p>
+        <button id="challenge"><span>计时挑战</span><kbd>Q</kbd></button>
+      </section>
+      <div id="gateGuide" hidden><i data-icon="arrow"></i><span></span></div>
+      <div id="courtHUD" hidden>
+        <div id="scoreboard" class="glass">
+          <i data-icon="basketball"></i>
+          <div><small>篮球练习</small><div id="accuracy"></div></div>
+          <strong><span id="points">0</span> 分</strong>
+        </div>
+        <div id="shotPanel" class="glass">
+          <div id="aimPanel">
+            <span id="courtHint" role="status"></span>
+            <div id="power"><i id="sweet"></i><b></b></div>
+          </div>
+          <button id="shoot"><i data-icon="basketball"></i>投篮<kbd>空格</kbd></button>
+          <button id="putBall">放球<kbd>E</kbd></button>
+        </div>
+      </div>
+      <div id="ballCue" hidden></div>
+      <div id="callout" hidden></div>
+      <div id="vehiclePin" hidden></div>
+      <div id="joystick"><div></div></div>
+      <button id="run" class="glass" aria-pressed="false">跑</button>
+    </div>
+    <dialog id="start" aria-label="角色与出生点">
+      <div class="startGrid">
+        <section id="studio">
+          <div class="studioTitle">
+            <img src="./tower.svg" width="37" alt="" />
+            <div><b>浙江大学舟山校区</b><small>ZHOUSHAN CAMPUS</small></div>
+          </div>
+          <canvas id="preview" tabindex="0" aria-label="角色预览，拖动或按左右键旋转，双击切换全身与近景"></canvas>
+          <button id="inspect" title="切换全身与近景">全身</button>
+          <span class="rotateHint"><i data-icon="rotate"></i>拖动旋转</span>
+          <div class="wardrobe">
+            <span id="faceLabel">脸型</span>
+            <div id="faces" role="group" aria-labelledby="faceLabel"></div>
+            <span id="lookLabel">造型</span>
+            <div id="looks" role="group" aria-labelledby="lookLabel"></div>
+          </div>
+        </section>
+        <section id="choose">
+          <div class="welcome">
+            <div>
+              <small>START POINT</small>
+              <h2>选择出生锚点</h2>
+            </div>
+            <button id="back" aria-label="关闭">×</button>
+          </div>
+          <div class="pointGrid">
+            <div id="chart"><canvas width="864" height="864" id="chartMap"></canvas></div>
+            <div id="choices"></div>
+          </div>
+          <div id="special"></div>
+          <div id="again" hidden>
+            <button id="saveHere"><i data-icon="pin"></i>将当前位置设为锚点</button>
+            <button id="outfit" title="应用脸型和造型，保留当前位置">仅应用外观</button>
+          </div>
+          <button id="begin" autofocus><span>从南门广场出发</span><i data-icon="arrow"></i></button>
+          <p>
+            按 C 重新选择，按 R 回到锚点<span> · </span
+            ><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener"
+              >© OpenStreetMap</a
+            >
+          </p>
+        </section>
+      </div>
+    </dialog>
+    <dialog id="atlas" class="panel">
+      <div class="bar">
+        <div class="tabs">
+          <button id="landmarkTab" aria-pressed="true">校园导览</button>
+          <button id="buildingTab" aria-pressed="false">楼宇入口</button>
+          <button id="fleetTab" aria-pressed="false">找车</button>
+        </div>
+        <button class="close" aria-label="关闭"><i data-icon="close"></i></button>
+      </div>
+      <div class="atlasGrid">
+        <div id="paper">
+          <canvas id="overview" width="1080" height="1080"></canvas>
+          <div id="dots"></div>
+          <div id="entryDots" hidden></div>
+          <div id="fleetPins" hidden></div>
+        </div>
+        <div class="side" id="landmarkList">
+          <p>选择地点，直接前往</p>
+          <div id="places"></div>
+        </div>
+        <div id="fleetPanel" hidden>
+          <p>选车前往车旁。行驶车辆会临停 10 秒，按 E 接管。</p>
+          <div id="fleet"></div>
+        </div>
+        <div id="entryPanel" hidden>
+          <input
+            id="findEntry"
+            type="search"
+            aria-label="查找楼宇或房间"
+            placeholder="搜索楼名或房间"
+            autocomplete="off"
+          />
+          <p class="entryHelp">点楼名进楼，或选「门口」步行进入</p>
+          <div id="entryList"></div>
+        </div>
+      </div>
+      <footer>
+        室内按用途模拟，建筑高度与景观为估算。
+        <a target="_blank" rel="noopener noreferrer" href="https://www.openstreetmap.org/copyright"
+          >© OpenStreetMap contributors</a
+        >
+      </footer>
+    </dialog>
+    <dialog id="guide" class="panel">
+      <div class="bar">
+        <h2>操作指南</h2>
+        <button class="close" aria-label="关闭"><i data-icon="close"></i></button>
+      </div>
+      <dl>
+        <dt>行走 / 奔跑</dt>
+        <dd>W A S D 或方向键 / 按住 Shift</dd>
+        <dt>加速包</dt>
+        <dd>室外步行时按 X 或点「加速包」，移动可冲刺 8 秒，停步暂停计时。靠近闪电标志可拾取，每 20 秒自动补充 1 包，最多 3 包。</dd>
+        <dt>调整视角</dt>
+        <dd>拖动画面环视，滚轮拉近或拉远</dd>
+        <dt>视角模式</dt>
+        <dd>1 跟随 · 2 第一人称 · 3 航拍 · 6 人像近景</dd>
+        <dt>校园导览</dt>
+        <dd>M 打开地图，选择地标或「找车」</dd>
+        <dt>楼宇入口</dt>
+        <dd>按 B 选择楼宇，前往门口或直接进楼</dd>
+        <dt>室内导航</dt>
+        <dd>沿门厅指示牌步行，或按 4 / 5 直达两侧房间</dd>
+        <dt>新增区域</dt>
+        <dd>从南门往南是东海实验室，龙泉南楼设有教育超市。海工楼两侧门通向庭院。地下停车场在行政楼停车场旁，可步行或驾车顺坡道出入。</dd>
+        <dt>进出与登塔</dt>
+        <dd>走过门洞即可进出。按 E 快捷进出、登塔或下塔</dd>
+        <dt>光照 / 拍照</dt>
+        <dd>T 切换晴昼与黄昏，P 保存照片</dd>
+        <dt>界面 / 全屏</dt>
+        <dd>H 隐藏或显示界面，F 全屏</dd>
+        <dt>角色与出生点</dt>
+        <dd>C 换脸、换装或选起点 · K 存锚点 · R 返回</dd>
+        <dt>与行人互动</dt>
+        <dd>面向行人按 G 打招呼，近身按 J 挥拳或按 L 飞踢。被击倒的行人会在地上停留片刻，再起身走回原路线。</dd>
+        <dt>皮划艇</dt>
+        <dd>C 或 M 选「皮划艇码头」，走到想选的艇后方按 E 上艇。W 前划，S 倒划，A / D 转向，空格停艇。按 Q 回起点开启六道浮标计时挑战，再按 Q 恢复自由划行。按 E 返回码头下艇。</dd>
+        <dt>篮球练习</dt>
+        <dd>前往篮球场，按 E 捡球或放球。近距离轻按空格投篮，远投按住蓄力，在绿色区松开。</dd>
+        <dt>主车与车流</dt>
+        <dd>按 C 选「郭少的 M4」，按 E 上车，按 2 看驾驶舱。路上靠近车流按 E 接管，也可以按 M 找车。</dd>
+        <dt>驾驶 / 骑车</dt>
+        <dd>E 上下车，W 加速，S 倒车，A / D 转向，空格刹车。玩家开车达到约 12 km/h 后，撞到行人可将其击飞。</dd>
+      </dl>
+      <p>手机上用左侧摇杆移动，右侧滑动环视，双指缩放。航拍时可自由移动，切回步行后回到人物所在位置。</p>
+      <footer>非官方校园漫游，首层室内和观景台为模拟空间。</footer>
+    </dialog>
+    <div id="toast" role="status"></div>
+    <div id="loading">
+      <img src="./tower.svg" alt="" />
+      <h2>浙江大学舟山校区</h2>
+      <div><b></b></div>
+      <p>正在载入三维校园…</p>
+    </div>
+  </body>
+</html>
