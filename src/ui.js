@@ -1,4 +1,5 @@
 import { donghaiFootprints } from './donghai.js'
+import { zhihaiDoor } from './libraryBase.js'
 import { programs, roomName } from './rooms.js'
 const icons = {
   kayak:
@@ -133,10 +134,17 @@ export function setupMap(data, jump, entries, visit, vehicles, locateVehicle) {
     g.fillRect(-19, -2.5, 38, 5)
     g.restore()
     if (!isBig) {
+      for (const s of [-1, 1]) {
+        g.fillStyle = '#e3daca'
+        g.fillRect(-10.25, s * 34, 20.5, s * 17.4)
+        g.fillStyle = '#948a7c'
+        for (const z of [39, 41, 43, 47, 49, 51]) g.fillRect(-10.25, s * z, 20.5, 0.7)
+      }
       g.fillStyle = '#39594d'
       g.font = 'bold 8px Microsoft YaHei'
       g.textAlign = 'center'
       for (const b of data.buildings) if (b.w > 39) g.fillText(buildingName(b.name), b.x, b.z + 3)
+      g.fillText('智海楼', zhihaiDoor.x, zhihaiDoor.z - 3)
       g.fillText(STONE.name, STONE.x, STONE.z - 7)
       g.fillStyle = '#73675a'
       g.fillRect(STONE.x - 1, STONE.z - 3, 2, 6)
@@ -256,6 +264,8 @@ export function setupMap(data, jump, entries, visit, vehicles, locateVehicle) {
     if (room) $('#place').textContent = buildingName(room.e.name) + ' · ' + roomName(room.e, room.x, room.z, deck)
     else if (under) $('#place').textContent = 'B1 · 地下停车场'
     else if (route) $('#place').textContent = '湖上训练'
+    else if (Math.abs(x - zhihaiDoor.x) < zhihaiDoor.half && z >= zhihaiDoor.z && z < 51.4)
+      $('#place').textContent = zhihaiDoor.name
     else if (Math.hypot(x - STONE.x, z - STONE.z) < 10)
       $('#place').textContent = innerWidth < 650 ? STONE.name : '竺可桢 · ' + STONE.name
     else if (Math.abs(x + 4) < 32 && z > 110 && z < 263) $('#place').textContent = '校园中轴'
@@ -357,7 +367,7 @@ export function setupMap(data, jump, entries, visit, vehicles, locateVehicle) {
       '门口">门口</button>'
     dot.textContent = i + 1
     dot.title = name
-    if (e.kind === 'medical' || e.kind === 'dorm4') dot.dataset.building = e.kind
+    dot.dataset.building = e.id === zhihaiDoor.id ? e.id : e.kind
     dot.style.left = 50 + (e.x - 72) / 10.56 + '%'
     dot.style.top = 50 + e.z / 10.56 + '%'
     row.querySelector('.enter').onclick = dot.onclick = () => {

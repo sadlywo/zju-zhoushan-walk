@@ -1,0 +1,172 @@
+#missionHub {
+  position: absolute;
+  left: var(--edge);
+  top: calc(var(--edge) + 72px);
+  min-height: 42px;
+  padding: 9px 13px;
+  gap: 9px;
+  color: #fff;
+  background: #102538e8;
+  border-left: 4px solid #ffdc53;
+  border-radius: 4px 15px 15px 4px;
+  font-size: 14px;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#missionHub:hover {
+  background: #113953;
+}
+#missionHub i,
+#missionHub em {
+  color: #ffdc53;
+}
+#missionHub em:not(:empty) {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  font-style: normal;
+}
+#missionHub.tracking kbd {
+  display: none;
+}
+#boatCard:not([hidden]) ~ #missionHub {
+  top: calc(var(--edge) + 224px);
+}
+#missionBoard {
+  width: min(800px, 94vw);
+  color: #163346;
+  background: #edf4f5;
+}
+#missionBoard .bar {
+  gap: 10px;
+}
+#missionBoard small {
+  color: #146a72;
+  font-size: 10px;
+}
+#missionBoard strong {
+  color: #146a72;
+  margin-left: auto;
+  font-size: 14px;
+}
+#missionBoard h2,
+#missionBoard h3 {
+  margin: 0;
+}
+#missionBoard h3 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 18px;
+}
+#missionBoard h3 i {
+  background: #dff1ec;
+  color: #146a72;
+  border-radius: 12px;
+  padding: 9px;
+}
+.mission-list {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+.mission-list article {
+  padding: 17px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: white;
+  border-radius: 16px;
+  border: 1px solid #cfdee1;
+}
+.mission-list article.current {
+  border-color: #178c84;
+}
+.mission-reward {
+  color: #166966;
+  font-size: 13px;
+  margin-top: auto;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.mission-actions {
+  display: flex;
+  gap: 6px;
+}
+.mission-list button {
+  height: 40px;
+  font-weight: 700;
+  flex: auto;
+  max-height: 40px;
+  padding: 0 8px;
+  border-radius: 11px;
+  background: #ffda48;
+}
+.mission-list button:enabled:hover {
+  background: #ffe576;
+}
+.mission-list button:disabled {
+  color: #5d7077;
+  background: #e7edee;
+  cursor: default;
+}
+#missionAbort {
+  color: #8f3d20;
+  background: #ffede4;
+}
+@media (max-width: 1030px), (pointer: coarse) {
+  #missionHub, #boatCard:not([hidden]) ~ #missionHub {
+    top: calc(var(--edge) + 72px);
+    min-height: 39px;
+    font-size: 12px;
+    padding: 8px 10px;
+    gap: 6px;
+  }
+  #missionHub kbd {
+    display: none;
+  }
+}
+@media (max-width: 840px), (pointer: coarse) {
+  #missionHub, #boatCard:not([hidden]) ~ #missionHub {
+    top: 216px;
+  }
+}
+@media (max-height: 520px) and (orientation: landscape) and (max-width: 1030px) {
+  #missionHub, #boatCard:not([hidden]) ~ #missionHub {
+    left: min(50%, 100% - 336px);
+    transform: translateX(-50%);
+    top: 64px;
+    font-size: 12px;
+    min-height: 36px;
+  }
+  #boatCard:not([hidden]) ~ #missionHub {
+    left: 50%;
+  }
+  #hud:has(#missionHub) ~ #toast {
+    top: 12px;
+  }
+}
+@media (max-width: 730px) {
+  #missionBoard h2 {
+    font-size: 17px;
+    letter-spacing: 0;
+  }
+  #missionBoard strong {
+    font-size: 12px;
+  }
+  .mission-list {
+    grid-template-columns: 1fr;
+    gap: 9px;
+  }
+  .mission-list article {
+    padding: 12px;
+    gap: 6px;
+  }
+  #missionBoard h3 {
+    font-size: 16px;
+  }
+  #missionBoard h3 i {
+    padding: 6px;
+  }
+}

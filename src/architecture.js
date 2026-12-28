@@ -1,4 +1,8 @@
 import { buildDonghai } from './donghai.js'
+import { LIBRARY_RISE } from './librarySteps.js'
+import { libraryBase, pavilionRadii, zhihaiDoor } from './libraryBase.js'
+import { southGate, memorial } from './centralAxis.js'
+import { eaves, lakeScreen, libraryFace } from './facades.js'
 import * as T from 'three'
 import { local, PI, random } from './kit.js'
 import { northGate } from './northGate.js'
@@ -21,9 +25,11 @@ export function architecture(kit, data, ground) {
       lib = mode === 'library',
       floor = lib ? 4.85 : dorm ? 3.34 : 4.05
     const h = floors * floor + 0.48
+    const level = lib ? LIBRARY_RISE : 0
+    const detailed = hip && floors > 1 && mode === 'academic' && (x > -150 && x < 270 && z > 28)
     function part(u, y, v, W, H, D, m, tint) {
       const [X, Z] = local(x, z, rot, u, v)
-      box(X, y, Z, W, H, D, m, rot, tint)
+      box(X, y + level, Z, W, H, D, m, rot, tint)
     }
     const passage = (lib && w > 50) || ['海工楼', '港工楼', '教学楼', '海科楼'].includes(name)
     const color = lib ? 0xe9b0a6 : 0xfff7f2
@@ -78,7 +84,7 @@ export function architecture(kit, data, ground) {
                 县工委旧址: 'history',
               }[name] || 'lab'
       const half = link ? 4.8 : 10.6
-      register(name, x, z, rot, d, kind, passage || link, half)
+      register(name, x, z, rot, d, kind, passage || link, half, level + 0.064)
       const fill = (lo, hi, near, far) => {
         const W = hi - lo,
           D = far - near,
@@ -86,7 +92,9 @@ export function architecture(kit, data, ground) {
           v = d / 2 - (near + far) / 2
         if (W < 0.001 || D < 0.001) return
         const [cx, cz] = local(x, z, rot, u, v)
-        obstacle(cx, cz, W + 0.08, D + 0.08, rot, h + 3)
+        // The ground floor under the west wing has its own walls and entrance.
+        if (!(kind === 'library' && hi === -half))
+          obstacle(cx, cz, W + 0.08, D + 0.08, rot, h + level + 3)
         part(u, 2, v, W, 4, D, lib ? brick : stone, lib ? color : undefined)
         if (!lib) part(u, 0.23, v, W + 0.045, 0.46, D + 0.13, 0x958e84)
       }
@@ -107,7 +115,7 @@ export function architecture(kit, data, ground) {
       }
       part(0, (h + 4) / 2, 0, w, h - 4, d, brick, color)
     } else {
-      obstacle(x, z, w + 0.4, d + 0.4, rot, h + 4)
+      obstacle(x, z, w + 0.4, d + 0.4, rot, h + level + 4)
       part(0, h / 2, 0, w, h, d, brick, color)
       if (!lib) {
         part(0, 2, 0, w + 0.22, 4, d + 0.22, stone)
@@ -131,7 +139,7 @@ export function architecture(kit, data, ground) {
       const [x0, z0] = local(x, z, a, 0, depth / 2)
       function front(u, y, v, W, H, D, m, tint, cast = true) {
         const [xx, zz] = local(x0, z0, a, u, v)
-        box(xx, y, zz, W, H, D, m, a, tint, cast)
+        box(xx, y + level, zz, W, H, D, m, a, tint, cast)
       }
       const n = lib
         ? Math.max(2, Math.round((width - 9) / 4.67))
@@ -170,6 +178,8 @@ export function architecture(kit, data, ground) {
         }
       }
       if (lib) {
+        if (side === 0 && name)
+          libraryFace(front, width, h, n, bay, floor, floors, passage)
         for (let i = 0; i <= n; i++) {
           const lift = name && side % 2 === 0 && Math.abs((i - n / 2) * bay) < 11.7 ? 4 : 0
           front(
@@ -189,6 +199,7 @@ export function architecture(kit, data, ground) {
           front(s * (width / 2 - 1.54), h * 0.5, 0.58, 3.08, h + 0.3, 1.18, brick, 0xe1aaa6)
       }
       if (hip) {
+        if (detailed) eaves(front, width, h, n, bay, brick)
         for (let i = 0; i <= n; i++) front((i - n / 2) * bay, h + 1.02, 0.42, 0.34, 2.02, 1.43, trim)
       }
       // Extruded mullions, floor bands and lintels give depth at eye level.
@@ -217,7 +228,7 @@ export function architecture(kit, data, ground) {
         for (const s of [-1, 1]) {
           front(s * (canopy / 2 - 0.48), 2.08, 3, 0.54, 4.16, 0.54, stone)
           const [cx, cz] = local(x0, z0, a, s * (canopy / 2 - 0.48), 3)
-          obstacle(cx, cz, 0.54, 0.54, a, 4.2)
+          obstacle(cx, cz, 0.54, 0.54, a, level + 4.2)
         }
         const clinic = name === '医务楼'
         const [sx, sz] = local(x0, z0, a, 0, clinic ? 3.766 : 3.745)
@@ -230,7 +241,7 @@ export function architecture(kit, data, ground) {
             front(s * 4.71, 4.6, 3.762, 0.21, 0.64, 0.036, 0xfafffa)
           }
         }
-        sign(title, sx, 4.62, sz, textWidth, 0.92, a, 'white')
+        sign(title, sx, level + 4.62, sz, textWidth, 0.92, a, 'white')
         front(0, 0.026, 2.3, canopy + 0.4, 0.052, 4.6, trim)
         front(0, 4.06, 1.82, canopy + 0.03, 0.11, 3.84, 0x92765b)
         for (let j = -3; j <= 3; j++) front((j * canopy) / 8, 3.99, 2.08, 0.31, 0.06, 0.31, 0xffefc8)
@@ -269,7 +280,7 @@ export function architecture(kit, data, ground) {
       part(0, h + 0.94, 0, w - 0.05, 1.93, d - 0.05, glass)
       part(0, h + 0.2, 0, w + 1.3, 0.22, d + 1.3, white)
       part(0, h + 1.8, 0, w + 2, 0.3, d + 2, 0x655e59)
-      roof(x, h + 2.22, z, w + 4, d + 4, Math.min(6.1, Math.min(w, d) * 0.24), rot)
+      roof(x, h + 2.22, z, w + 4, d + 4, Math.min(6.1, Math.min(w, d) * 0.24), rot, detailed)
     } else {
       part(0, h + 0.12, 0, w + 0.43, 0.32, d + 0.43, lib ? 0x783e38 : 0x797575)
       part(0, h + 0.31, 0, w - 1.08, 0.16, d - 1.08, 0xaaa6a1)
@@ -282,21 +293,22 @@ export function architecture(kit, data, ground) {
     switch (b.id % 100000) {
       case 84013:
         // Four wings form the open central court of the library.
+        libraryBase(kit)
         block(0, 24, 65, 20, 7, 0, false, '图书馆', 'library')
         for (let s of [-1, 1]) block(s * 24, -1, 16, 29.9, 7, 0, false, '', 'library')
         block(0, -25, 65, 18, 7, PI, false, '学生活动中心', 'library')
-        cylinder(4, 0.18, -5, 5.3, 5.45, 0.36, trim, 8)
+        pavilionRadii.forEach((r, i) => cylinder(4, LIBRARY_RISE + 0.06 + i * 0.12, -5, r, r, 0.12, trim, 8))
         for (let i = 0; i < 8; i++)
           cylinder(
             4 + 3.6 * Math.sin((i * PI) / 4),
-            2,
+            LIBRARY_RISE + 2,
             -5 + 3.6 * Math.cos((i * PI) / 4),
             0.15,
             0.2,
             4,
             0x693d28,
           )
-        cylinder(4, 5, -5, 0.05, 5.3, 2.6, 0x373b41, 8)
+        cylinder(4, LIBRARY_RISE + 5, -5, 0.05, 5.3, 2.6, 0x373b41, 8)
         break
       case 96215:
         block(51.4, 237.7, 21, 63, 4, 0, true)
@@ -327,11 +339,7 @@ export function architecture(kit, data, ground) {
             )
           } else block(cx, z, width, d - 2 * width - 0.1, 4, 0, true)
         }
-        if (b.id % 100000 === 96210) {
-          box(x, 10.3, z + d / 2 + 1, 23, 9.2, 2.6, stone)
-          for (let i = -2; i < 3; i++) box(x, 10 + i * 1.7, z + d / 2 + 2.36, 23, 0.052, 0.12, 0x999690)
-          for (let i of [-1, 1]) box(x + 7 * i, 10, z + d / 2 + 2.45, 0.36, 10, 0.35, frame)
-        }
+        if (b.id % 100000 === 96210) lakeScreen(kit, x, z + d / 2)
         break
       }
       case 96212:
@@ -372,55 +380,7 @@ export function architecture(kit, data, ground) {
   }
   footprint = null
   northGate(kit)
-  // South gate and the inscribed limestone wall.
-  for (let side of [-1, 1]) {
-    let x = -3 + side * 14
-    box(x, 3.25, 288, 2.25, 6.5, 2.25, brick)
-    obstacle(x, 288, 2.6, 2.6, 0, 7)
-    for (const [y, W, H] of [
-      [0.48, 2.88, 0.96],
-      [1.11, 2.63, 0.23],
-      [6.25, 2.48, 0.26],
-      [6.57, 2.75, 0.38],
-      [6.89, 2.46, 0.25],
-    ])
-      box(x, y, 288, W, H, W, stone)
-    x = -3 + side * 24.6
-    register(side < 0 ? '南门西门房' : '南门东门房', x, 288, 0, 5.5, 'gate', false, 3.3)
-    box(x, 3.76, 288, 7.4, 0.22, 6.1, white)
-    box(x, 3.94, 288, 6.8, 0.25, 5.5, brick)
-    roof(x, 4.26, 288, 8.45, 7.5, 1.7)
-    for (let i of [-1, 1]) box(x + i * 2.61, 1.93, 290.88, 0.36, 3.82, 0.54, white)
-    for (let i = 0; i < 14; i++) {
-      box(x - side * (3.53 + 0.105 * i), 1, 288, 0.052, 1.88, 0.29, 0x7c858c)
-    }
-    box(x - side * 4.2, 1.86, 288, 1.7, 0.08, 0.37, trim)
-  }
-  box(-3, 0.13, 289.35, 27, 0.26, 6.5, trim)
-  box(-3, 0.25, 291, 26, 0.23, 2.35, 0x5a743d)
-  box(-3, 0.97, 288, 26, 1.93, 1.02, stone)
-  box(-3, 1.32, 288.59, 20.4, 2.06, 0.76, stone)
-  for (let i of [-1, 1]) box(-3 + 10.49 * i, 1.25, 288.34, 0.52, 2.21, 1.11, trim)
-  for (let i = -3; i <= 3; i++) box(-3 + i * 2.92, 1.32, 288.993, 2.9, 2.04, 0.095, stone, 0, 0xfffdf9)
-  box(-3, 2.39, 288.64, 20.6, 0.13, 0.94, white)
-  sign('浙江大学', -3, 1.36, 289.06, 15.4, 1.7)
-  obstacle(-3, 289.78, 26.6, 4.94, 0, 2.45)
-  // Retractable gate, bollards and information signs along the main axis.
-  for (let s of [-1, 1]) {
-    for (const i of [0, 3]) {
-      const x = -3 + s * (15.5 + i * 1.55)
-      cylinder(x, 0.43, 292.8, 0.094, 0.107, 0.84, 0x545f63, 12)
-      cylinder(x, 0.75, 292.8, 0.105, 0.106, 0.09, 0xf1d476, 12)
-      obstacle(x, 292.8, 0.21, 0.21, 0, 0.84)
-    }
-    for (let i = 0; i < 6; i++) {
-      const x = -3 + s * (13.4 - i * 0.42)
-      box(x, 0.48, 292.62, 0.065, 0.91, 0.07, 0x6a7779)
-    }
-    for (const z of [290.98, 292.62]) box(-3 + s * 12.35, 0.91, z, 2.24, 0.057, 0.077, 0x939798)
-
-    for (let i of [-1, 1]) box(-3 + s * 24.64 + 1.47 * i, 1.94, 290.955, 0.075, 2.03, 0.09, frame)
-  }
+  southGate(kit, register)
   for (const [x, z, here, there, rot = 0] of [
     [-28, 265, '图书馆 ↑', '海工楼 ←'],
     [21, 178, '图书馆 ↑', '启真塔 →'],
@@ -438,17 +398,7 @@ export function architecture(kit, data, ground) {
     }
     obstacle(x, z, 0.16, 0.16, 0, 2.72)
   }
-  // Axial memorial, flagstaff and pedestrian paving.
-  for (let s of [-1, 1]) {
-    for (let z of [214, 216]) {
-      box(-4 + s * 5.65, 4.2, z, 0.81, 8.4, 0.87, white)
-      obstacle(-4 + s * 5.65, z, 0.81, 0.87, 0, 8.4)
-    }
-    box(-4 + s * 5.65, 8.09, 215, 1, 0.86, 4, white)
-  }
-  box(-4, 8.36, 215, 15, 0.65, 3.9, white)
-  box(-4, 7.55, 216.1, 11.2, 1.02, 0.72, 0xada49a)
-  sign('求是创新', -4, 7.56, 216.48, 5.75, 0.92)
+  memorial(kit)
   box(-4, 0.13, 126, 13, 0.26, 9, stone)
   box(-4, 0.28, 126, 10, 0.15, 7, white)
   cylinder(-4, 9.6, 126, 0.087, 0.15, 19, 0xbcbfc3)
@@ -499,5 +449,6 @@ export function architecture(kit, data, ground) {
     kit.mesh(rail, iron)
   }
   buildDonghai(kit, entries, ground)
+  entries.push({ ...zhihaiDoor })
   return entries
 }

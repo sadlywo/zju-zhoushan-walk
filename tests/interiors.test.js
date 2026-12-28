@@ -65,9 +65,9 @@ function visitor(e, u = 0, v = 4.8) {
   return { attempt, walk }
 }
 
-test('33 个实际入口可从室外步行进入门厅再原路离开', () => {
-  assert.equal(entries.length, 33)
-  assert.equal(new Set(entries.map((e) => e.name)).size, 33)
+test('34 个实际入口可从室外步行进入门厅再原路离开', () => {
+  assert.equal(entries.length, 34)
+  assert.equal(new Set(entries.map((e) => e.name)).size, 34)
   for (const e of entries) {
     const { walk } = visitor(e)
     const point = walk(0, e.kind === 'tower' ? -4 : -2.35)
@@ -76,8 +76,8 @@ test('33 个实际入口可从室外步行进入门厅再原路离开', () => {
   }
 })
 
-test('22 个双侧门厅的 44 间房均可穿过房门和家具中间的通道往返', () => {
-  assert.equal(rooms.length, 22)
+test('23 个双侧门厅的 46 间房均可穿过房门和家具中间的通道往返', () => {
+  assert.equal(rooms.length, 23)
   for (const e of rooms) {
     const { walk } = visitor(e)
     walk(0, -2.35)

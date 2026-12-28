@@ -1,0 +1,118 @@
+import { gates } from './kayak.js'
+
+export const missionKey = 'zhoushan.missions.1'
+export const missions = [
+  {
+    id: 'survey',
+    title: '东海观测',
+    icon: 'walk',
+    reward: 60,
+    detail: '步行到东海实验室的三处观测点。进入黄色圆圈，停稳 1.2 秒采集数据。',
+    route: [
+      { label: '观测广场', x: -3, z: 387, radius: 3, hold: 1.2 },
+      { label: '中央楼前', x: -3, z: 399, radius: 3, hold: 1.2 },
+      { label: '装备楼前', x: 66, z: 400, radius: 3, hold: 1.2 },
+    ],
+  },
+  {
+    id: 'courier',
+    title: '骑行送件',
+    icon: 'bike',
+    reward: 80,
+    detail: '按 E 或点「骑单车」上车。走南门东侧通道，穿过两道标记，在图书馆东侧圈内刹停，交付图纸。',
+    route: [
+      { label: '南门东侧', x: 14.7, z: 300, radius: 3, hold: 0 },
+      { label: '中轴路口', x: 13.8, z: 194, radius: 5, hold: 0 },
+      { label: '图书馆东侧', x: 14.2, z: 104, radius: 5, hold: 0.8 },
+    ],
+  },
+  {
+    id: 'regatta',
+    title: '六门挑战',
+    icon: 'kayak',
+    reward: 100,
+    detail: '在码头按 E 或点「上艇」，按 Q 或点「计时挑战」。按顺序划过六对浮标，漏过的门可以折返补过。',
+    route: gates,
+  },
+]
+
+// Derive first-clear points from best times, so retries cannot farm rewards.
+// The active trip is transient: only the player who finishes earns a record.
+export function createJournal(read, write) {
+  const best = {}
+  function load() {
+    const saved = JSON.parse(read() || '{}')
+    for (const { id } of missions) {
+      const n = saved?.[id]
+      if (Number.isFinite(n) && n > 0) best[id] = Math.min(best[id] ?? Infinity, n)
+    }
+  }
+  try { load() } catch {}
+  let run = null
+  function abandon() {
+    run = null
+  }
+  function finish() {
+    const { job, elapsed } = run
+    abandon()
+    try { load() } catch {}
+    const previous = best[job.id]
+    const reward = previous ? 0 : job.reward
+    const record = !previous || elapsed < previous
+    if (record) best[job.id] = elapsed
+    let saved = true
+    try { write(JSON.stringify(best)) } catch { saved = false }
+    return { kind: 'finish', job, elapsed, reward, record, saved }
+  }
+  function cancel() {
+    abandon()
+    return { kind: 'cancel' }
+  }
+  function step(dt, { pos, vehicle, race, active, mode, room, airborne }) {
+    if (!run || !active || mode === 2) return
+    const { job } = run
+    if (job.id === 'regatta') {
+      // Use the actual sweep through each gate and the race's sub-frame clock.
+      if (!vehicle?.kayak || race.next < 0) {
+        run.next = 0
+        run.elapsed = 0
+        return
+      }
+      run.next = race.next
+      run.elapsed = race.elapsed
+      if (race.started && race.next === gates.length && race.elapsed > 0) return finish()
+      return
+    }
+    if (job.id === 'courier' && !vehicle?.bike) {
+      if (run.last || vehicle) return cancel()
+      return
+    }
+    if (job.id === 'survey' && vehicle) return cancel()
+    const moved = run.last ? Math.hypot(pos.x - run.last.x, pos.z - run.last.z) : 0
+    // A map jump or respawn must not count as riding or walking a leg.
+    if (moved > 1 + dt * 18) return cancel()
+    run.last = { x: pos.x, z: pos.z }
+    run.elapsed += dt
+    const goal = job.route[run.next]
+    const inside = !room && !airborne && Math.hypot(pos.x - goal.x, pos.z - goal.z) <= goal.radius
+    const stopped = vehicle ? Math.abs(vehicle.speed) < 0.25 : moved < dt * 0.25
+    run.hold = inside && stopped ? run.hold + dt : 0
+    if (!inside || run.hold + 1e-8 < goal.hold) return
+    run.hold = 0
+    if (++run.next === job.route.length) return finish()
+    return { kind: 'checkpoint', label: goal.label, next: run.next }
+  }
+  return {
+    get run() { return run },
+    get score() { return missions.reduce((total, m) => total + (best[m.id] ? m.reward : 0), 0) },
+    best,
+    start(id) {
+      const job = missions.find((m) => m.id === id)
+      if (!job || run) return false
+      run = { job, next: 0, hold: 0, elapsed: 0, last: null }
+      return true
+    },
+    abandon,
+    step,
+  }
+}

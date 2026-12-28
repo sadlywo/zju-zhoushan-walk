@@ -61,7 +61,7 @@ test('十八个目的地在可走区域且未落入湖中', () => {
     assert(p.distanceTo(new Vector3(x, 0, z)) < 0.001, name)
   }
 })
-test('精神石题字面朝向锚点，四条直达链接都对应唯一的出生点', () => {
+test('精神石题字面朝向锚点，每个直达链接都对应唯一的出生点', () => {
   for (const name of Object.values(starts))
     assert.equal(stops.filter(([s]) => s === name).length, 1)
   const [, x, z, yaw] = stops.find(([s]) => s === starts.stone)

@@ -2,9 +2,16 @@
 
 **[在线游玩](https://sadlywo.github.io/zju-zhoushan-walk/)　·　[直接上艇](https://sadlywo.github.io/zju-zhoushan-walk/?start=kayak)**
 
-**v3.4.0** 修复宿舍区北段的通行问题，新增大学精神石和自行车倒地动作。场景中共有 131 位虚构行人、18 辆停放的汽车、22 辆可接管的行驶车辆、5 辆可骑的单车和 3 艘皮划艇。
+**v3.5.0** 图书馆搬上高台，楼下增设智海楼侧门。网页版和离线版均支持跳跃与三项舟山委托。场景中共有 132 位虚构行人、18 辆停放的汽车、22 辆可接管的行驶车辆、5 辆可骑的单车和 3 艘皮划艇。
 
-[下载离线版 ZJU-Zhoushan.html](https://github.com/sadlywo/zju-zhoushan-walk/releases/download/v3.4.0/ZJU-Zhoushan.html) · [查看版本](https://github.com/sadlywo/zju-zhoushan-walk/releases)
+[下载离线版 ZJU-Zhoushan.html](https://github.com/sadlywo/zju-zhoushan-walk/releases/download/v3.5.0/ZJU-Zhoushan.html) · [查看版本](https://github.com/sadlywo/zju-zhoushan-walk/releases)
+
+## 图书馆大台阶与智海楼
+
+- 从[图书馆前广场](https://sadlywo.github.io/zju-zhoushan-walk/?start=library)出发，向前走上两段宽台阶，穿过图书馆门厅和中庭，可从学生活动中心另一侧下楼。游戏中的高台约 4.2 米，两段台阶共 28 级，尺寸按场景比例估算。
+- 背对图书馆正门走到台阶底部，向右转，沿路牌走到[智海楼侧门](https://sadlywo.github.io/zju-zhoushan-walk/?start=zhihai)。也可以按 **B** 搜索「智海楼」，选择「智海楼·图书馆侧门」。进门后按 **4** 或 **5** 参观水下机器人展室和无人艇工坊。原来的智海楼入口仍可使用。
+
+![图书馆大台阶和地面层的智海楼侧门](docs/library-steps.jpg)
 
 ## 宿舍区与大学精神石
 
@@ -12,6 +19,13 @@
 - [大学精神石](https://sadlywo.github.io/zju-zhoushan-walk/?start=stone) 在 18 号锚点。模型根据[舟山校区揭幕照片](https://www.sohu.com/a/214544890_683769)绘制石形、花带与竺可桢题字。具体位置为估算，放在启真塔西侧山脚。到达后以第一人称看题字，按 **1** 切回跟随视角。
 
 ![启真塔山脚的大学精神石](docs/spirit-stone.jpg)
+
+## 跳跃与舟山委托
+
+- 步行和奔跑时按空格跳跃，触屏点「跳」。落地后可以再次起跳。持球、骑车、驾驶与划艇保留原有的空格操作。
+- 按 N 或点「舟山委托」接取任务。东海观测要走进三个黄圈，各停稳 1.2 秒。骑行送件从南门东侧入校，在图书馆东侧刹停交付。六门挑战从码头上艇，按 Q 开赛。
+- 打开委托册可以暂停、继续或放弃。三项委托首次完成分别获得 60、80、100 分。浏览器保存最佳用时，重玩不会重复加分，未完成的委托不跨页保留。
+- 从南门沿中轴前往图书馆，沿途可看到细化的石墙分缝、红砖门柱、牌坊和窗格。划艇时可以从湖面回看教学楼石屏与岸边台阶。这些细节参照实景照片估算。
 
 ## 直接运行
 
@@ -117,6 +131,8 @@
 | 操作 | 键鼠 |
 | --- | --- |
 | 行走 / 奔跑 | WASD 或方向键，按住 Shift 加速 |
+| 步行跳跃 | 空格，触屏点「跳」 |
+| 舟山委托 | N，触屏点「舟山委托」 |
 | 使用加速包 | 室外步行时按 X |
 | 上艇 / 返岸 | 码头按 E 上艇，水上按 E 返岸下艇 |
 | 划桨 / 转向 / 停艇 | W 前划，S 倒划，A / D 转向，空格停艇 |
@@ -175,7 +191,7 @@ npm run dev
 
 北门位置依据[校区手绘图](https://images.chinasinew.com/mob/map/map-zs-1.jpg)及两侧的 [OSM 道路一](https://www.openstreetmap.org/way/543898185)、[道路二](https://www.openstreetmap.org/way/543898186)估算。门楼、外街立面和体育场约 3.24 米的下沉深度均为模拟值。北门外建筑仅展示外观。篮球是单人投篮练习。蓝色 M4 参考 [BMW M4 Competition 的公开资料](https://www.press.bmwgroup.com/ireland/article/detail/T0327432EN/the-new-bmw-m3-competition-saloon-and-bmw-m4-competition-coup%C3%A9?language=en)编程建模，车外看到的驾驶员是简化模型，不随所选脸型改变。
 
-场景共有 33 处室内入口，包括 22 栋双侧房间楼宇的 44 间房、3 座通高实验大厅、2 处宿舍连廊、2 处门房、启真塔、教育超市和海工楼两侧门。四栋学生宿舍配有不同的寝室、自习、休闲或洗衣空间。
+场景共有 34 处室内入口，包括 23 个双侧门厅及其 46 间房、3 座通高实验大厅、2 处宿舍连廊、2 处门房、启真塔、教育超市和海工楼两侧门。四栋学生宿舍配有不同的寝室、自习、休闲或洗衣空间。
 
 东海实验室的相对位置与造型参考[舟山日报的园区报道](https://epaper.wifizs.cn/zsrb/2022-05/18/content_9970926.html)，展室主题参考[海洋研究方向介绍](https://www.thepaper.cn/newsDetail_forward_25852292)。园区距离和建筑群规模按漫游需要压缩。教育超市具体铺位、地下车库、侧门通道、皮划艇设施及水上活动均为场景模拟，未做现场测绘。
 

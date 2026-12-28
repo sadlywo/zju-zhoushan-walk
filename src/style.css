@@ -424,20 +424,36 @@ dt {
   opacity: 1;
 }
 #loading {
-  background: radial-gradient(at 40% 5%, #376881, #0c2638);
+  background: radial-gradient(ellipse at 58% 31%, #244855, #0d1d28 72%);
   display: grid;
   justify-items: center;
   align-content: center;
   gap: 19px;
   z-index: 10;
-  transition: opacity 0.55s;
+  transition: opacity 0.22s;
+}
+#loading small {
+  color: #f8d951;
+  letter-spacing: 4px;
+  font-size: 12px;
+}
+#loading h2 {
+  font-size: min(36px, 8vw);
+  margin: 0;
+  letter-spacing: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  #loading,
+  #loading div b {
+    transition: none;
+  }
 }
 #loading img {
   width: 69px;
 }
 #loading div {
-  width: 220px;
-  height: 3px;
+  width: min(320px, 72vw);
+  height: 4px;
   background: #fff4;
   border-radius: 2px;
   overflow: hidden;
@@ -446,7 +462,7 @@ dt {
   height: 100%;
   width: 8%;
   display: block;
-  background: #b4ebff;
+  background: #fadb4a;
   transition: width 0.3s;
 }
 #loading p {
@@ -678,6 +694,9 @@ dt {
   opacity: 0;
   pointer-events: none;
 }
+#loading.done a {
+  visibility: hidden;
+}
 @media (max-width: 1030px) {
   .tip {
     display: none;
@@ -855,8 +874,8 @@ dt {
   }
 }
 @media (max-height: 520px) and (max-width: 1030px) {
-  #joystick,
-  #run {
+  #hud #joystick,
+  #hud #run {
     bottom: 25px;
   }
   .mini {

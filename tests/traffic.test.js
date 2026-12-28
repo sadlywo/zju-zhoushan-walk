@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { Box3, Matrix4, Scene, Vector3 } from 'three'
 import { createTraffic, driving } from '../src/traffic.js'
 import { createBikes } from '../src/bikes.js'
-import { addCampusDetails } from '../src/campusDetails.js'
+import { addCampusDetails, cycleShelters } from '../src/campusDetails.js'
 import { fieldPoint } from '../src/stadium.js'
 import { northPoint } from '../src/northGate.js'
 import { moveWithCollisions } from '../src/walker.js'
@@ -217,7 +217,8 @@ test('车棚的单车分别受力，未撞到的实例保持原位，仍有五�
     }),
   )
   assert.ok(slots.length >= 16 && slots.every((slot) => slot.body?.carImpact))
-  Object.assign(car.body, { x: -27.6, z: 51, rot: Math.PI })
+  const [shelterX, shelterZ] = cycleShelters[0]
+  Object.assign(car.body, { x: shelterX + 1.55, z: shelterZ + 8, rot: Math.PI })
   assert.ok(cars.enter(car))
   for (let i = 0; i < 96; i++) {
     cars.drive(car, dt, 1, 0, false)

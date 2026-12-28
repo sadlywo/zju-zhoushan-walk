@@ -38,7 +38,7 @@
 @media (max-width: 1030px), (pointer: coarse) {
   #boost {
     top: auto;
-    bottom: calc(136px + env(safe-area-inset-bottom));
+    bottom: calc(156px + env(safe-area-inset-bottom));
     right: 102px;
     font-size: 12px;
     padding: 12px;
@@ -48,10 +48,16 @@
     display: none;
   }
 }
+@media (max-width: 570px) {
+  #boost {
+    bottom: calc(192px + env(safe-area-inset-bottom));
+  }
+}
 @media (max-height: 520px) and (orientation: landscape) {
   #boost {
-    bottom: calc(33px + env(safe-area-inset-bottom));
-    right: 104px;
+    top: 74px;
+    bottom: auto;
+    right: 135px;
   }
 }
 @media (max-width: 350px) and (orientation: portrait) {

@@ -6,6 +6,9 @@ import { createLandscape } from './landscape.js'
 import { buildGarage, rampHole, garageHeight } from './garage.js'
 import { donghaiGround } from './donghai.js'
 import { buildPier } from './kayakPier.js'
+import { terrace } from './facades.js'
+import { buildLibrarySteps, libraryHeight, LIBRARY_RISE } from './librarySteps.js'
+import { pavilionHeight, underLibrary } from './libraryBase.js'
 import { inNorthPlaza, northSquare } from './northGate.js'
 import { buildStadium, insideStadium, stadiumApron, stadiumHeight, stadiumTerrain } from './stadium.js'
 
@@ -150,6 +153,7 @@ export function grounds(scene, kit, data) {
   worldUV(apron)
   grouped(apron, paving, false)
   buildStadium(kit)
+  buildLibrarySteps(kit)
   buildGarage(kit)
   donghaiGround(kit, surfaces)
   const hill = new T.PlaneGeometry(156, 138, 156, 138).rotateX(-PI / 2).translate(128.27, 0, 144.76)
@@ -228,6 +232,7 @@ export function grounds(scene, kit, data) {
             ground(lx, lz) === 0 &&
             !blocked(lx, lz, 1) &&
             !insideStadium(lx, lz, 5.5) &&
+            !(Math.abs(lx) < 12 && Math.abs(Math.abs(lz) - 51.4) < 2.5) &&
             Math.hypot(lx - 52, lz + 280) > 10 &&
             !(lx > -32 && lx < 28 && lz > 60)
           )
@@ -241,6 +246,8 @@ export function grounds(scene, kit, data) {
   plane(-3, 279, 57, 8, 0.038, asphalt)
   plane(-4, 245, 32, 7, 0.039, asphalt)
   plane(-3, 47, 79, 26, 0.023, paving)
+  plane(0, -45, 30, 22, 0.023, paving)
+  plane(0, -1, 32, 30, LIBRARY_RISE + 0.002, paving)
   plane(79, 5, 96, 42, 0.009, paving)
   plane(127, 5, 8, 35, 0.04, asphalt)
   plane(-4, 215, 16, 19, 0.05, paving)
@@ -248,6 +255,7 @@ export function grounds(scene, kit, data) {
   plane(225, 115, 29, 25, 0.02, paving)
   plane(226, 122, 28, 8, 0.067, paving)
   for (let i = 0; i < 6; i++) box(226, 0.05 + i * 0.06, 126 - 0.54 * i, 26, 0.1 + i * 0.12, 0.61, 0xbab6ae)
+  terrace(kit)
   for (let side of [-1, 1]) {
     const x = side * 16.3 - 3.9
     for (const z of [270, 251, 202, 69])
@@ -297,7 +305,7 @@ export function grounds(scene, kit, data) {
         const px = b.x + (b.w / 2 - 24) * s,
           pz = b.z + Math.min(9, b.d / 2 - 23) * j
         if (b.x !== 0) tree(px, pz, 5.4 + rand() * 2, 'camphor')
-        flora.shrub(px + 0.79, pz + 1.18, 1.3)
+        flora.shrub(px + 0.79, pz + 1.18, 1.3, b.x === 0 ? LIBRARY_RISE : 0)
       }
   }
   // Waterside walk.
@@ -346,7 +354,8 @@ export function grounds(scene, kit, data) {
     for (let j = 0; j < 19; j++) {
       const z = 64 + 11.6 * j
       if (Math.abs(z - 194) < 6 || Math.abs(z - 246) < 5) continue
-      tree(-4 + s * 9.35, z, 6.1 + rand() * 2.7, j % 6 === 2 ? 'autumn' : 'camphor')
+      const treeX = j === 0 && s === 1 ? 7.05 : -4 + s * 9.35
+      tree(treeX, z, 6.1 + rand() * 2.7, j % 6 === 2 ? 'autumn' : 'camphor')
       if (j % 3 === 0) bench(-4 + s * 7.4, z + 4, (-s * PI) / 2)
       if (j % 2 === 0) lamp(-4 + s * 10.6, z + 4, (s * PI) / 2)
       if (Math.abs(z - 96) > 5 && z < 270) tree(-4 + s * 24.45, z, 7 + rand() * 3.5, 'camphor')
@@ -494,7 +503,14 @@ export function grounds(scene, kit, data) {
       .translate(site.x, 0.06, site.z)
     surfaces.add(g)
   }
-  return { waterUpdate: water, surfaceHeight: surfaces.height }
+  function surfaceHeight(x, z, altitude) {
+    if (Math.abs(x) <= 32.5 && Math.abs(z) <= 51.5 && !underLibrary(x, z)) {
+      const deck = libraryHeight(x, z)
+      if (deck !== undefined) return deck + pavilionHeight(x, z)
+    }
+    return surfaces.height(x, z, altitude)
+  }
+  return { waterUpdate: water, surfaceHeight }
 }
 
 // A ridge triangle can extend a full grid diagonal beyond its nearest
@@ -651,10 +667,13 @@ function flowers(scene, lake) {
     if (!gate && inside(x, z, lake)) z = 261 + rand() * 2
     dummy.position.set(x, gate ? 0.31 : 0, z)
     dummy.rotation.y = rand() * PI
-    dummy.scale.setScalar(0.34 + rand() * 0.35)
+    const scale = 0.34 + rand() * 0.35
+    dummy.scale.setScalar(gate ? scale * (0.92 - (z - 290.29) * 0.16) : scale)
     dummy.updateMatrix()
     flowers.setMatrixAt(i, dummy.matrix)
-    flowers.setColorAt(i, new T.Color(gate ? 0xff2938 : 0xffc025))
+    const band = z + 0.14 * Math.cos(x * 0.9)
+    const color = band < 290.97 ? 0xff3e23 : band < 291.61 ? 0xfff9ef : 0xffd443
+    flowers.setColorAt(i, new T.Color(gate ? color : 0xffc025))
   }
   flowers.receiveShadow = true
   scene.add(flowers)

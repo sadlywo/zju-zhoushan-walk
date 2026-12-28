@@ -131,14 +131,14 @@ function population(entries) {
   chat(-68, 287.7)
 
   // Students arriving, chatting, reading the map and walking around the courtyard.
-  stroll(-22, 47.6, 12, 47.6)
-  stroll(-8, 50.2, 23, 50.2)
-  chat(-11, 42)
+  stroll(-22, 52.6, 12, 52.6)
+  stroll(13.4, 49.2, 28, 49.2)
+  chat(-16.3, 42)
   stand(20.8, 48.6, PI)
   stroll(17.8, 40, 28.4, 40)
   stroll(-11.5, 6, -11.5, -9.5)
   chat(10.6, -6)
-  stroll(-15.2, -44.9, 15.2, -44.9)
+  stroll(-15.2, -53.3, 15.2, -53.3)
   stroll(48, 5, 83, 5)
   stroll(88, 4.2, 118, 4.2)
   chat(85, 11)

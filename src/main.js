@@ -1,7 +1,12 @@
 import { below, sameLevel, grade } from './garage.js'
 import { inDonghai } from './donghai.js'
+import { zhihaiDoor } from './libraryBase.js'
 import { createBoost } from './boost.js'
+import { createMissions } from './missions.js'
+import { createDisplay, loadCampus } from './display.js'
 import './boost.css'
+import { createJump } from './jump.js'
+import './jump.css'
 import * as T from 'three'
 import { dress } from './appearance.js'
 import { loadPortraits } from './faces.js'
@@ -32,36 +37,25 @@ import { setupMap, $, icon, notify } from './ui.js'
 const data = northCampusRoutes(osm)
 const clamp = T.MathUtils.clamp
 const canvas = $('#world')
+const hud = $('#hud')
 const loading = $('#loading')
 function failed(message) {
+  canvas.inert = hud.inert = true
+  document.querySelector('dialog[open]')?.close()
   loading.classList.remove('done')
   loading.querySelector('p').textContent = message
 }
 async function start() {
-  const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
-  renderer.outputColorSpace = T.SRGBColorSpace
-  renderer.toneMapping = T.ACESFilmicToneMapping
-  renderer.toneMappingExposure = 1.05
-  renderer.shadowMap.enabled = true
-  renderer.shadowMap.type = T.PCFSoftShadowMap
-  const scene = new T.Scene()
-  const camera = new T.PerspectiveCamera(56, 1, 0.19, 2700)
-  const mobile = matchMedia('(pointer:coarse)').matches
-  function resize() {
-    const ratio = Math.min(Math.max(1.2, devicePixelRatio), mobile ? 1.34 : 1.65, 2060 / innerWidth)
-    renderer.setPixelRatio(ratio)
-    renderer.setSize(innerWidth, innerHeight, false)
-    camera.aspect = innerWidth / innerHeight
-    camera.updateProjectionMatrix()
-  }
-  window.addEventListener('resize', resize)
-  resize()
-  const resources = new Promise((resolve, reject) => {
-    T.DefaultLoadingManager.onLoad = resolve
-    T.DefaultLoadingManager.onProgress = (_, done, total) =>
-      (loading.querySelector('b').style.width = 15 + (done / total) * 78 + '%')
-    T.DefaultLoadingManager.onError = (url) => reject(new Error('资源加载失败 ' + url))
+  const { scene, camera, mobile, sample, render } = createDisplay(canvas)
+  let stopped = false
+  canvas.addEventListener('webglcontextlost', (event) => {
+    event.preventDefault()
+    stopped = true
+    failed('图形设备已断开，恢复后将重新载入。也可以刷新页面重试。')
   })
+  canvas.addEventListener('webglcontextrestored', () => location.reload())
+  const walker = createWalker(scene)
+  const loader = loadCampus(loading, [walker.ready, loadPortraits()])
   const sky = new T.TextureLoader().load(asset('textures/sky.jpg'))
   sky.colorSpace = T.SRGBColorSpace
   sky.mapping = T.EquirectangularReflectionMapping
@@ -101,14 +95,17 @@ async function start() {
     light()
   }
   light()
-  const walker = createWalker(scene)
+  await loader.phase('正在搭建南门和图书馆…')
   const entries = architecture(kit, data, ground)
   createSports(scene, data.sports, kit.colliders)
+  await loader.phase('正在铺设道路与湖岸…')
   const { waterUpdate, surfaceHeight } = grounds(scene, kit, data)
   addCampusDetails(scene, kit, data, ground)
   buildSpiritStone(kit)
+  await loader.phase('正在准备校园交通…')
   const traffic = createTraffic(scene, kit, data, surfaceHeight)
   const basketball = createBasketball(scene, data.sports, walker.root.position)
+  const leap = createJump()
   const driverEye = new T.Vector3(),
     vertical = new T.Vector3(0, 1, 0)
   const cycles = createBikes(scene, kit, data, surfaceHeight)
@@ -155,6 +152,7 @@ async function start() {
     $('#selfie').setAttribute('aria-pressed', 'false')
   }
   $('#selfie').onclick = () => {
+    if (leap.airborne) return
     if (selfie) return endPortrait()
     if (basketball.playing) return notify('请先按 E 放球')
     if (rides.vehicle || mode === 2) return notify('请先回到步行状态')
@@ -207,6 +205,7 @@ async function start() {
     camera.updateProjectionMatrix()
   }
   function clearTraveller() {
+    leap.reset()
     basketball.drop()
     social?.cancel()
     rides.leave(true)
@@ -217,7 +216,7 @@ async function start() {
     speed = 0
     lastDrag = 0
   }
-  function jump(i) {
+  function travelTo(i) {
     clearTraveller()
     const [name, x, z, a, height] = stops[i]
     keys.clear()
@@ -300,7 +299,7 @@ async function start() {
     map(x, Z, yaw, true, room, deck)
     if (jumpUp) notify('启真塔 · 观景台')
   }
-  const map = setupMap(data, jump, entries, visit, rides.vehicles, (vehicle) => {
+  const map = setupMap(data, travelTo, entries, visit, rides.vehicles, (vehicle) => {
     const point = rides.getPoint(vehicle.bike, vehicle)
     if (point) setPosition(point)
     else notify('车旁空间不足，请选择其他车辆')
@@ -319,6 +318,7 @@ async function start() {
     notify(p.name)
   }
   function perform(kind) {
+    if (leap.airborne) return
     if (basketball.playing) return notify('请先按 E 放球')
     if (mode !== 2 && !rides.vehicle && active()) {
       social.begin(kind, yaw)
@@ -329,7 +329,7 @@ async function start() {
   $('#kick').onclick = () => perform('kick')
   $('#punch').onclick = () => perform('punch')
   function interact() {
-    if (mode === 2 || !active()) return
+    if (mode === 2 || leap.airborne || !active()) return
     if (!rides.vehicle && (basketball.playing || basketball.label) && basketball.interact()) {
       social.cancel()
       endPortrait()
@@ -367,12 +367,13 @@ async function start() {
   action.onclick = interact
   const rooms = [$('#leftRoom'), $('#rightRoom')]
   function visitSide(i) {
+    if (leap.airborne) return
     if (mode !== 2 && room?.e.half > 10) visit(room.e, i ? 'right' : 'left')
   }
   rooms.forEach((btn, i) => (btn.onclick = () => visitSide(i)))
   function refreshAction() {
     const label =
-      mode === 2 || basketball.playing
+      mode === 2 || basketball.playing || leap.airborne
         ? ''
         : basketball.label
           ? basketball.label
@@ -407,7 +408,7 @@ async function start() {
       }
     })
   }
-  jump(0)
+  travelTo(0)
   document.querySelectorAll('[data-mode]').forEach((el) => (el.onclick = () => setMode(+el.dataset.mode)))
   $('#full').onclick = async () => {
     try {
@@ -423,7 +424,24 @@ async function start() {
   $('#run').onclick = () => {
     $('#run').setAttribute('aria-pressed', (run = !run))
   }
-  const active = () => !document.querySelector('dialog[open]')
+  // Window shortcuts bypass inert elements. Keep them locked with the HUD.
+  const active = () => !hud.inert && !document.querySelector('dialog[open]')
+  const jumpButton = document.createElement('button')
+  jumpButton.id = 'jump'
+  jumpButton.className = 'glass'
+  jumpButton.textContent = '跳'
+  jumpButton.setAttribute('aria-label', '跳跃')
+  jumpButton.title = '跳跃（空格）'
+  jumpButton.hidden = true
+  hud.append(jumpButton)
+  const canJump = () => mode !== 2 && !rides.vehicle && !basketball.playing
+  function takeOff() {
+    if (!active() || !canJump() || (social.action && social.action.kind !== 'wave')) return
+    if (!leap.launch(pos.y, room || near)) return
+    social.cancel()
+    endPortrait()
+  }
+  jumpButton.onclick = takeOff
   $('#challenge').onclick = () => {
     if (!rides.vehicle?.kayak || !active() || mode === 2) return
     kayaking.challenge()
@@ -446,7 +464,8 @@ async function start() {
     keys.add(e.code)
     switch (e.code) {
       case 'Space':
-        basketball.press()
+        if (basketball.playing) basketball.press()
+        else takeOff()
         e.preventDefault()
         break
       case 'KeyC':
@@ -504,7 +523,7 @@ async function start() {
         $('#full').click()
         break
       case 'KeyH':
-        $('#hud').classList.toggle('off')
+        hud.classList.toggle('off')
         break
       case 'KeyR':
         spawn.respawn()
@@ -514,11 +533,12 @@ async function start() {
         break
       case 'Escape':
         endPortrait()
-        $('#hud').classList.remove('off')
+        hud.classList.remove('off')
         break
     }
   })
   window.addEventListener('keyup', (e) => {
+    if (hud.inert) return
     keys.delete(e.code)
     if (e.code === 'Space') active() ? basketball.release() : basketball.cancel()
   })
@@ -639,10 +659,10 @@ async function start() {
     )
   }
   const has = (a, b) => Number(keys.has(a) || keys.has(b))
-  function update(dt, time) {
+  function update(dt, time, playing) {
     let u = has('KeyD', 'ArrowRight') - has('KeyA', 'ArrowLeft') + joy.x
     let v = has('KeyW', 'ArrowUp') - has('KeyS', 'ArrowDown') - joy.y
-    if (!active()) {
+    if (!playing) {
       basketball.cancel()
       velocity.set(0, 0)
       keys.clear()
@@ -656,7 +676,7 @@ async function start() {
       u = v = 0
     }
     if (vehicle && mode !== 2) {
-      rides.drive(dt, v, u, keys.has('Space') || !active(), pedestrians.people)
+      rides.drive(dt, v, u, keys.has('Space') || !playing, pedestrians.people)
       pos.copy(vehicle.position)
       bodyAngle = vehicle.yaw
       if (performance.now() - lastDrag > 1200 && !touches.size) {
@@ -672,7 +692,7 @@ async function start() {
     const boosted = boost.update(
       dt,
       pos,
-      active() && !vehicle && mode !== 2 && !room && !selfie && !basketball.playing,
+      playing && !vehicle && mode !== 2 && !room && !selfie && !basketball.playing,
       n > 0.04,
     )
     const fast = keys.has('ShiftLeft') || keys.has('ShiftRight') || run || boosted
@@ -680,14 +700,14 @@ async function start() {
     const t = maxSpeed / Math.max(1, n)
     desired.set((u * c + v * s) * t, (u * s - v * c) * t)
     // Short acceleration and braking phases avoid instantaneous changes in stride.
-    const gain = mode === 2 ? 25 : n < 0.04 ? 18 : fast ? 8.4 : 13
+    const gain = mode === 2 ? 25 : leap.airborne ? 3.8 : n < 0.04 ? 18 : fast ? 8.4 : 13
     velocity.lerp(desired, 1 - Math.exp(-gain * dt))
     if (velocity.lengthSq() < 0.0016) velocity.set(0, 0)
     if (kick || basketball.aiming) velocity.set(0, 0)
     if (room && !deck) velocity.clampLength(0, 5.25)
     const dx = velocity.x * dt + (kick ? Math.sin(kick.angle) * kick.advance : 0),
       dz = velocity.y * dt - (kick ? Math.cos(kick.angle) * kick.advance : 0)
-    if ((dx || dz) && active()) {
+    if ((dx || dz) && playing) {
       lastMove = time
       if (mode === 2) {
         fly.x = clamp(fly.x + dx, -280, 452)
@@ -731,13 +751,12 @@ async function start() {
     if (near && near.kind !== 'tower') {
       const [u, z] = relative(near, pos.x, pos.z)
       if (z < 4.6 && Math.abs(u) < (near.kind === 'link' ? 3.6 : 6.35) && near.kind !== 'gate')
-        pos.y = Math.max(0.057, pos.y)
+        pos.y = Math.max(near.base - 0.007, pos.y)
     }
     if (room)
       pos.y = deck
         ? tower.base + 24.54
         : room.e.base + (!room.e.hall && room.z < -5 && Math.abs(room.x) > 2.3 ? 0.019 : 0.007)
-    if (!room && Math.hypot(pos.x - 4, pos.z + 5) < 5.47) pos.y = 0.37
     const cramped = !vehicle && Boolean(room || near)
     tight = T.MathUtils.damp(tight, cramped ? 1 : 0, 8, dt)
     runBlend = T.MathUtils.damp(runBlend, mode !== 2 ? T.MathUtils.smoothstep(speed, 2.05, 5.25) : 0, 7, dt)
@@ -757,8 +776,12 @@ async function start() {
     kayaking.update(dt, time, mode)
     if (vehicle) pos.copy(vehicle.position)
     const basement = below(pos.x, pos.z, pos.y)
+    if (playing) leap.step(dt, pos.y, room || near)
+    const hideJump = !canJump()
+    if (jumpButton.hidden !== hideJump) jumpButton.hidden = hideJump
+    if (jumpButton.disabled !== leap.airborne) jumpButton.disabled = leap.airborne
     social.resolve()
-    basketball.track(pos, !room && !vehicle && mode !== 2)
+    basketball.track(pos, !room && !vehicle && mode !== 2 && !leap.airborne)
     if (basketball.playing) {
       $('#social').hidden = true
       if (basketball.aiming) {
@@ -797,7 +820,7 @@ async function start() {
               ? vehicle.bike
                 ? 1.61
                 : Math.max(2.04, vehicle.body.h + 0.35)
-              : 1.62 + (kick?.lift ?? 0)),
+              : 1.62 + (kick?.lift ?? leap.lift)),
           pos.z,
         )
       if (vehicle?.bike) {
@@ -872,6 +895,8 @@ async function start() {
         const eyeLimit = len * Math.tan(T.MathUtils.degToRad(camera.fov / 2)) * 0.76
         focus.y = Math.min(focus.y, pos.y + Math.max(0.94, eyeLimit))
       }
+      // Follow part of the rise so the jump remains visible against the ground.
+      focus.y += leap.lift * (len < 0.94 ? 1 : cramped ? 0.24 : 0.46)
       camera.position.set(
         pos.x - s * len * Math.cos(pitch),
         focus.y - len * Math.sin(pitch + slope),
@@ -900,6 +925,7 @@ async function start() {
       vehicle?.bike && (mode !== 1 || Math.cos(bodyAngle - yaw) > 0.78) ? vehicle : null,
       basketball.pose,
       vehicle?.kayak ? vehicle : null,
+      leap,
     )
     if (selfie) {
       head.getWorldPosition(focus)
@@ -923,18 +949,10 @@ async function start() {
     social.draw(camera, yaw, mode !== 2 && !vehicle && !basketball.playing, rides.nearby)
     basketball.draw(camera)
     kayaking.draw(camera, yaw)
+    missions.update(dt, { pos, yaw, mode, room, active: playing, airborne: leap.airborne })
     scene.fog.density = (evening ? 0.00185 : 0.00146) * (mode === 2 ? clamp(300 / drone, 0.36, 1) : 1)
     waterUpdate(time, camera)
-    map(
-      target.x,
-      target.z,
-      yaw,
-      false,
-      mode === 2 ? null : room,
-      deck,
-      kayaking.route,
-      mode !== 2 && basement,
-    )
+    drawMap()
     $('.tip').classList.toggle(
       'fade',
       (time - lastMove < 3.3 && lastMove > 0) ||
@@ -946,16 +964,21 @@ async function start() {
         basketball.playing,
     )
   }
-  await Promise.all([walker.ready, resources, loadPortraits()])
+  function drawMap() {
+    const { x, y, z } = mode === 2 ? fly : pos
+    map(x, z, yaw, false, mode === 2 ? null : room, deck, kayaking.route, mode !== 2 && below(x, z, y))
+  }
+  await loader.finish()
+  if (stopped) return
   const head = walker.root.getObjectByName('head')
   dress(walker.root, 0)
   const pedestrians = createPedestrians(scene, walker, kit.colliders, surfaceHeight, entries)
   social = encounters(pedestrians, pos, kit.colliders, notify)
   spawn = createSpawn(walker, map, {
-    jump,
+    jump: travelTo,
     restore: setPosition,
     capture: () =>
-      mode === 2 || rides.vehicle
+      mode === 2 || rides.vehicle || leap.airborne
         ? null
         : { x: pos.x, y: pos.y, z: pos.z, yaw, deck, name: $('#place').textContent },
     valid: (p) =>
@@ -974,28 +997,48 @@ async function start() {
       const point = rides.getPoint(key === 'bike')
       if (point) setPosition(point)
       else {
-        jump(0)
+        travelTo(0)
         notify('车辆附近没有空位，已返回南门')
       }
     },
   })
+  const missions = createMissions({ hud, travelTo, setPosition, rides, kayaking, notify, scene, surfaceHeight })
+  // A restored WebGL scene can still contain an unconfirmed outfit or a
+  // partially completed route. Reopen the picker from the committed choices.
+  window.addEventListener('pageshow', (event) => {
+    if (!event.persisted || !$('#start').open) return
+    clearTraveller()
+    missions.reset()
+    hud.classList.remove('off')
+    spawn.reopen()
+  })
   let previous = performance.now(),
     tick = 0,
     elapsed = 0
+  document.addEventListener('visibilitychange', () => {
+    previous = performance.now()
+    keys.clear()
+    velocity.set(0, 0)
+    basketball.cancel()
+  })
   function frame(now) {
-    const dt = clamp((now - previous) / 1000, 0.001, 0.1)
+    if (stopped) return
+    const delta = (now - previous) / 1000
+    const dt = clamp(delta, 0.001, 0.1)
     previous = now
-    if ($('#start').open) {
+    if (document.hidden || document.querySelector('dialog[open]')) {
       basketball.cancel()
       keys.clear()
       velocity.set(0, 0)
-      spawn.draw(dt)
+      if (!document.hidden && $('#start').open) spawn.draw(dt)
+      if (!document.hidden && $('#atlas').open) drawMap()
       requestAnimationFrame(frame)
       return
     }
+    if (!hud.inert) sample(now, delta)
     elapsed += dt
-    update(dt, elapsed)
-    renderer.render(scene, camera)
+    update(dt, elapsed, !hud.inert)
+    render()
     if (photo) {
       photo = false
       const a = document.createElement('a')
@@ -1005,11 +1048,17 @@ async function start() {
       notify('已保存校园照片')
     }
     if (++tick === 2) {
+      loading.querySelector('b').style.width = '100%'
       loading.classList.add('done')
+      canvas.inert = hud.inert = false
       const start = new URLSearchParams(location.search).get('start')
-      const index = stops.findIndex(([name]) => name === starts[start])
+      const index = stops.findIndex(([name]) => name === starts[start === 'zhihai' ? 'library' : start])
       if (index !== -1) {
         spawn.startAt(index)
+        if (start === 'zhihai') {
+          const { x, z, name } = zhihaiDoor
+          setPosition({ x, z: z + 12, yaw: 0, name })
+        }
         if (start === 'kayak') {
           rides.refresh(pos, 0, false)
           interact()

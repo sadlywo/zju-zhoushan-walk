@@ -3,17 +3,17 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no" />
-    <meta name="theme-color" content="#102d41" />
+    <meta name="theme-color" content="#142a34" />
     <title>浙江大学舟山校区 · 三维漫游</title>
-    <meta name="description" content="在三维校园里走进实验馆、开车、骑行、投篮，或在湖上参加皮划艇计时挑战。非官方校园漫游，支持电脑与触屏。" />
+    <meta name="description" content="沿中轴漫游舟山校区，去东海实验室采样、骑车送图纸，或在湖上参加皮划艇计时挑战。非官方校园漫游，支持电脑与触屏。" />
     <link rel="icon" href="./tower.svg" />
     <link rel="stylesheet" href="./src/style.css" />
     <link rel="stylesheet" href="./src/explore.css" />
     <link rel="stylesheet" href="./src/playing.css" />
   </head>
   <body>
-    <canvas id="world" aria-label="浙江大学舟山校区三维场景"></canvas>
-    <div id="hud">
+    <canvas id="world" inert aria-label="浙江大学舟山校区三维场景"></canvas>
+    <div id="hud" inert>
       <header>
         <div class="brand">
           <img src="./tower.svg" alt="" />
@@ -57,6 +57,7 @@
       <div class="tip glass">
         <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动</span>
         <span><kbd>Shift</kbd> 奔跑</span>
+        <span><kbd>空格</kbd> 跳跃</span>
         <span><i data-icon="mouse"></i>拖动环视</span>
         <span><kbd>V</kbd> 切换视角</span>
       </div>
@@ -200,6 +201,10 @@
       <dl>
         <dt>行走 / 奔跑</dt>
         <dd>W A S D 或方向键 / 按住 Shift</dd>
+        <dt>跳跃</dt>
+        <dd>步行或奔跑时按空格，触屏点「跳」。持球时空格投篮，驾驶或划艇时空格制动。</dd>
+        <dt>舟山委托</dt>
+        <dd>按 N 或点「舟山委托」，接取东海观测、骑行送件或六门挑战。跟随箭头前往目标，完成后保存积分与最佳用时。</dd>
         <dt>加速包</dt>
         <dd>室外步行时按 X 或点「加速包」，移动可冲刺 8 秒，停步暂停计时。靠近闪电标志可拾取，每 20 秒自动补充 1 包，最多 3 包。</dd>
         <dt>调整视角</dt>
@@ -240,8 +245,9 @@
     <div id="loading">
       <img src="./tower.svg" alt="" />
       <h2>浙江大学舟山校区</h2>
+      <small>ZJU · ZHOUSHAN CAMPUS</small>
       <div><b></b></div>
-      <p>正在载入三维校园…</p>
+      <p role="status">正在载入三维校园…</p>
     </div>
     <script type="module" src="./src/main.js"></script>
   </body>

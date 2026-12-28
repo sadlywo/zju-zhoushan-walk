@@ -7,7 +7,7 @@ const steel = 0x354955,
   charcoal = 0x1d252c
 const vertexPaint = () => new T.MeshLambertMaterial({ vertexColors: true })
 export const cycleShelters = [
-  [-26, 43, 0, '图书馆'],
+  [-30.6, 43, 0, '图书馆'],
   [81, 16, PI, '智海楼'],
   [105, -67, 0, '知味馆'],
   [244, 121.45, PI, '教学楼'],

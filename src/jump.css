@@ -1,0 +1,32 @@
+#jump {
+  display: none;
+}
+@media (max-width: 840px), (pointer: coarse), (max-height: 520px) and (max-width: 1030px) {
+  #jump {
+    display: grid;
+    place-items: center;
+    position: absolute;
+    right: 100px;
+    bottom: calc(80px + env(safe-area-inset-bottom));
+    width: 58px;
+    height: 58px;
+    border-radius: 50%;
+    border-color: #fffc;
+    touch-action: manipulation;
+    font-size: 18px;
+  }
+  #jump:disabled {
+    color: #183243;
+    background: #f9fafc;
+  }
+}
+@media (max-width: 570px) {
+  #hud #jump {
+    bottom: calc(118px + env(safe-area-inset-bottom));
+  }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  #hud #jump {
+    bottom: 25px;
+  }
+}

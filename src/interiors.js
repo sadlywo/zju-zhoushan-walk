@@ -203,7 +203,7 @@ export function createInteriors(scene, kit, entries) {
         entry = e
         nearest = dist
       }
-      if (dist < nearestDoor && z >= 0 && Math.abs(x) < 5.4) {
+      if (dist < nearestDoor && z >= 0 && Math.abs(x) < 5.4 && Math.abs(pos.y - e.base) < 0.85) {
         near = e
         nearestDoor = dist
       }

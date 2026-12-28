@@ -254,6 +254,8 @@ export function createSpawn(walker, map, handlers) {
     }
   }
   panel.onkeydown = (e) => {
+    // Focus can linger on the start button until the next layout after close.
+    if (!panel.open) return
     if (e.code === 'KeyC' && begun && !e.repeat) {
       e.stopPropagation()
       panel.close()
@@ -269,5 +271,10 @@ export function createSpawn(walker, map, handlers) {
     dress(walker.root, selected, { face })
     respawn()
   }
-  return { open, pin, respawn, startAt, draw: viewer.draw }
+  function reopen() {
+    begun = false
+    panel.close()
+    open()
+  }
+  return { open, reopen, pin, respawn, startAt, draw: viewer.draw }
 }
