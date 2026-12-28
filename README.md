@@ -2,9 +2,9 @@
 
 **[在线游玩](https://sadlywo.github.io/zju-zhoushan-walk/)　·　[直接上艇](https://sadlywo.github.io/zju-zhoushan-walk/?start=kayak)**
 
-**v3.6.0** 南门新来了一位迎新志愿者和两辆超跑。场景中共有 133 位虚构行人、20 辆停放的汽车、22 辆可接管的行驶车辆、5 辆可骑的单车和 3 艘皮划艇。
+**v3.6.1** 南门新来了一位迎新志愿者和两辆超跑。场景中共有 133 位虚构行人、20 辆停放的汽车、22 辆可接管的行驶车辆、5 辆可骑的单车和 3 艘皮划艇。
 
-[下载离线版 ZJU-Zhoushan.html](https://github.com/sadlywo/zju-zhoushan-walk/releases/download/v3.6.0/ZJU-Zhoushan.html) · [查看版本](https://github.com/sadlywo/zju-zhoushan-walk/releases)
+[下载离线版 ZJU-Zhoushan.html](https://github.com/sadlywo/zju-zhoushan-walk/releases/download/v3.6.1/ZJU-Zhoushan.html) · [查看版本](https://github.com/sadlywo/zju-zhoushan-walk/releases)
 
 ## 从南门出发
 

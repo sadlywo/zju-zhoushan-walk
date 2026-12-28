@@ -165,6 +165,22 @@ test('各车型分档加速，高速转向保持方向，制动后可倒车', ()
   }
 })
 
+test('两台超跑开局立即加速都能穿过南门，接驳车顺利驶出弯道', () => {
+  for (const type of ['veloce', 'fulmine']) {
+    const { cars } = setup(true)
+    const car = cars.cars.find((v) => v.type === type)
+    const bus = cars.cars.find((v) => v.body.autonomous)
+    const start = bus.position.clone()
+    assert(cars.enter(car))
+    for (let i = 0; i < 90; i++) {
+      cars.drive(car, dt, 1, 0, false)
+      cars.update(dt, null, null)
+    }
+    assert(car.body.z < 270 && car.speed * 3.6 > 110, type)
+    assert(bus.position.distanceTo(start) > 4, '校巴未驶离')
+  }
+})
+
 test('216 km/h 低帧率行驶仍不能穿过薄护栏', () => {
   const { cars } = setup()
   const car = cars.cars.find((c) => c.type === 'fulmine')

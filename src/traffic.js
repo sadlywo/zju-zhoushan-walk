@@ -42,7 +42,8 @@ const lines = [
       [18, 326.55],
     ],
     fleet: [
-      [0.343, ...shuttle],
+      // Start past the bend so a direct launch cannot box in the shuttle.
+      [0.425, ...shuttle],
       [0.615, ...sedan(navy)],
     ],
   },
