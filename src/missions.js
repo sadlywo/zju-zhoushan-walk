@@ -1,5 +1,6 @@
 import { Group, Mesh, MeshBasicMaterial, OctahedronGeometry, RingGeometry } from 'three'
 import { createJournal, missions, missionKey } from './missionJournal.js'
+import { trailStart } from './towerTrail.js'
 import { icon } from './ui.js'
 import { faces } from './faces.js'
 import './missions.css'
@@ -9,12 +10,11 @@ function clock(seconds) {
   return Math.floor(tenths / 600) + ':' + ((tenths % 600) / 10).toFixed(1).padStart(4, '0')
 }
 
-function beacon(scene, surfaceHeight) {
+function createMarker(scene, surfaceHeight) {
   const group = new Group()
   const yellow = new MeshBasicMaterial({ color: 0xffdb43, toneMapped: false })
-  const ring = new Mesh(new RingGeometry(0.92, 1, 64), yellow)
+  const ring = new Mesh(new RingGeometry(0.92, 1, 64).rotateX(-Math.PI / 2), yellow)
   const diamond = new Mesh(new OctahedronGeometry(0.48), yellow)
-  ring.rotation.x = -Math.PI / 2
   diamond.scale.y = 1.6
   group.add(ring, diamond)
   group.visible = false
@@ -27,18 +27,29 @@ function beacon(scene, surfaceHeight) {
       last = goal
       group.position.set(goal.x, surfaceHeight(goal.x, goal.z) + 0.12, goal.z)
       ring.scale.setScalar(goal.radius)
+      // Follow the hillside so the uphill half of the ring stays visible.
+      const vertices = ring.geometry.attributes.position
+      for (let i = 0; i < vertices.count; i++) {
+        const x = goal.x + vertices.getX(i) * goal.radius
+        const z = goal.z + vertices.getZ(i) * goal.radius
+        vertices.setY(i, (surfaceHeight(x, z) + 0.12 - group.position.y) / goal.radius)
+      }
+      vertices.needsUpdate = true
+      ring.geometry.computeBoundingSphere()
     }
     diamond.position.y = 3.2 + 0.2 * Math.sin(t * 3)
     diamond.rotation.y = t * 1.6
   }
 }
 
-export function createMissions({ hud, travelTo, setPosition, rides, kayaking, notify, scene, surfaceHeight }) {
+export function createMissions({ hud, travelTo, setPosition, rides, kayaking, notify, scene, surfaceHeight, setNight, setBeacon }) {
   const journal = createJournal(
     () => localStorage.getItem(missionKey),
     (value) => localStorage.setItem(missionKey, value),
   )
-  const mark = beacon(scene, surfaceHeight)
+  const mark = createMarker(scene, surfaceHeight)
+  let previousBeacon
+  setBeacon(!!journal.best.beacon)
   const hub = document.createElement('button')
   hub.id = 'missionHub'
   hub.className = 'glass'
@@ -80,12 +91,12 @@ export function createMissions({ hud, travelTo, setPosition, rides, kayaking, no
         <div><h3>同学，欢迎来浙大舟山校区！</h3>
         <p>我是小潮。这里是浙江大学海洋学院，红砖墙和大屋顶延续了玉泉校区的风格。想看船模实验用的大水池，可以去圆池馆。</p>
         <p>从南门沿中轴一直走就是图书馆。从正门下台阶，右边能进智海楼。想逛湖边的话，码头还有皮划艇。</p>
-        <p>${run ? '你正在做「' + run.job.title + '」，完成后再来找我吧！' : '我这儿有三项委托，挑一项试试吧！以后按 N 也能接。'}</p></div>
+        <p>${run ? '你正在做「' + run.job.title + '」，完成后再来找我吧！' : '今晚要去启真塔点灯，一起上山吗？这里有四项委托，按 N 或点「舟山委托」也能接。'}</p></div>
       </section>` : ''}
       <div class="mission-list">${missions.map((job) => {
         const current = run?.job === job
         const best = journal.best[job.id]
-        return `<article class="${current ? 'current' : ''}">
+        return `<article class="${current ? 'current' : ''}" data-job="${job.id}">
           <h3><i>${icon(job.icon)}</i>${job.title}</h3>
           <p>${job.detail}</p>
           <div class="mission-reward">${best ? '已获 ' + job.reward + ' 分 · 最快 ' + clock(best) : '首次完成 +' + job.reward + ' 积分'}</div>
@@ -111,13 +122,13 @@ export function createMissions({ hud, travelTo, setPosition, rides, kayaking, no
       if (journal.run?.job.id === 'regatta' && rides.vehicle?.kayak &&
           kayaking.race.next >= 0 && kayaking.race.next < journal.run.job.route.length)
         kayaking.challenge()
-      journal.abandon()
-      showHub()
+      reset()
       notify('已放弃委托')
       return
     }
     const id = btn.dataset.mission
     if (!id || journal.run) return
+    if (id === 'beacon') return startBeacon()
     if (id === 'courier') {
       if (!rides.vehicle?.bike) {
         const bike = rides.getPoint(true)
@@ -130,41 +141,75 @@ export function createMissions({ hud, travelTo, setPosition, rides, kayaking, no
     notify('已接取 · ' + journal.run.job.title)
   }
 
+  function startBeacon() {
+    if (!journal.start('beacon')) return false
+    previousBeacon = setBeacon(false) ?? !!journal.best.beacon
+    setNight()
+    setPosition(trailStart)
+    showHub()
+    notify('点亮灯塔 · 沿小径穿过黄圈，前往启真塔')
+    return true
+  }
+  function finish(result) {
+    showHub()
+    if (result.job.id === 'beacon') setBeacon(true)
+    const prize = result.reward ? ' +' + result.reward + ' 分' : result.record ? ' 新纪录' : ' 完成'
+    notify(result.job.title + prize + ' · ' + clock(result.elapsed) + (result.saved ? '' : ' · 本次未存档'))
+  }
+  function ignite() {
+    if (hud.inert) return false
+    const result = journal.ignite()
+    if (!result) return false
+    finish(result)
+    return true
+  }
   function update(dt, frame) {
     if (!journal.run || hud.inert) return
     const vehicle = rides.vehicle
     const race = kayaking.race
+    const beacon = journal.run.job.id === 'beacon'
     const result = journal.step(dt, { ...frame, vehicle, race })
-    if (!journal.run) {
+    if (result?.kind === 'finish') return finish(result)
+    if (result?.kind === 'cancel') {
+      if (beacon) setBeacon(previousBeacon)
       showHub()
-      if (result.kind === 'cancel') return notify('已离开路线，按 N 重新接取')
-      const prize = result.reward ? ' +' + result.reward + ' 分' : result.record ? ' 新纪录' : ' 完成'
-      notify(result.job.title + prize + ' · ' + clock(result.elapsed) + (result.saved ? '' : ' · 本次未存档'))
-      return
+      return notify('已离开路线，按 N 或点「舟山委托」重新接取')
     }
     const { job, next, elapsed, hold } = journal.run
     const goal = job.route[next]
     if (result) notify(result.label + ' · ' + next + ' / ' + job.route.length)
-    mark(job.id === 'regatta' ? null : goal, elapsed)
+    const inTower = journal.beaconReady && frame.room?.e.kind === 'tower'
+    mark(job.id === 'regatta' || inTower ? null : goal, elapsed)
     const dx = goal.x - frame.pos.x
     const dz = goal.z - frame.pos.z
     const distance = Math.hypot(dx, dz)
     const angle = Math.atan2(dx, -dz) - frame.yaw - Math.PI / 2
     let text = (goal.label ?? '浮标 ' + (next + 1)) + ' · ' + Math.round(distance) + ' m'
     if (frame.mode === 2) text = '切回跟随视角继续'
+    else if (inTower && frame.deck && !frame.isNight) text = '按 T 或点「切换夜间」'
+    else if (inTower && frame.deck) text = '按 E 或点「点亮灯塔」'
+    else if (inTower) text = '按 E 或点「登上观景台」'
+    else if (beacon && next >= job.route.length - 2 && frame.near?.kind === 'tower')
+      text = '按 E 或点「进入启真塔」'
+    else if (beacon && !frame.isNight) text = '按 T 或点时段切至夜间'
     else if (job.id === 'courier' && !vehicle) text = '按 E 或点「骑单车」'
     else if (job.id === 'regatta' && !vehicle?.kayak) text = '按 E 或点「上艇」'
     else if (job.id === 'regatta' && race.next < 0) text = '按 Q 或点「计时挑战」'
     else if (goal.hold && distance <= goal.radius)
       text = (job.id === 'survey' ? '停稳采样 ' : '刹停交付 ') + Math.ceil((goal.hold - hold) * 10) / 10 + ' 秒'
-    arrow.style.transform = 'rotate(' + angle + 'rad)'
+    arrow.style.transform = inTower ? 'rotate(-90deg)' : 'rotate(' + angle + 'rad)'
     const line = job.title + ' ' + next + '/' + job.route.length + ' · ' + clock(elapsed)
     if (title.textContent !== line) title.textContent = line
     if (hint.textContent !== text) hint.textContent = text
   }
   function reset() {
+    if (journal.run?.job.id === 'beacon') setBeacon(previousBeacon)
     journal.abandon()
     showHub()
   }
-  return { update, reset, welcome: () => open(true) }
+  return {
+    update, reset, welcome: () => open(true), startBeacon, ignite,
+    get beaconActive() { return journal.run?.job.id === 'beacon' },
+    get beaconReady() { return journal.beaconReady },
+  }
 }

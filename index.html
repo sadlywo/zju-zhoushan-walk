@@ -68,6 +68,8 @@
         <button id="leftRoom" hidden><kbd>4</kbd><span></span></button>
         <button id="rightRoom" hidden><kbd>5</kbd><span></span></button>
         <button id="action"><kbd>E</kbd><span></span></button>
+        <button id="descend" hidden>返回塔内</button>
+        <button id="towerView" hidden>远眺灯塔</button>
       </div>
       <div id="social" class="glass">
         <button id="wave" title="打招呼（G）"><i data-icon="wave"></i>招呼<kbd>G</kbd></button>
@@ -210,9 +212,9 @@
         <dt>跳跃</dt>
         <dd>步行或奔跑时按空格，触屏点「跳」。持球时空格投篮，驾驶或划艇时空格制动。</dd>
         <dt>迎新向导</dt>
-        <dd>在南门广场靠近红衣志愿者小潮，按 E 了解校区和三项委托。</dd>
+        <dd>在南门广场靠近红衣志愿者小潮，按 E 了解校区和四项委托。</dd>
         <dt>舟山委托</dt>
-        <dd>按 N 或点「舟山委托」，接取东海观测、骑行送件或六门挑战。跟随箭头前往目标，完成后保存积分与最佳用时。</dd>
+        <dd>按 N 接取东海观测、骑行送件、六门挑战或点亮灯塔。跟随箭头前往目标，完成后保存积分与最佳用时。</dd>
         <dt>加速包</dt>
         <dd>室外步行时按 X 或点「加速包」，移动可冲刺 8 秒，停步暂停计时。靠近闪电标志可拾取，每 20 秒自动补充 1 包，最多 3 包。</dd>
         <dt>调整视角</dt>
@@ -228,9 +230,9 @@
         <dt>新增区域</dt>
         <dd>从南门往南是东海实验室，龙泉南楼设有教育超市。海工楼两侧门通向庭院。地下停车场在行政楼停车场旁，可步行或驾车顺坡道出入。</dd>
         <dt>进出与登塔</dt>
-        <dd>走过门洞即可进出。按 E 快捷进出、登塔或下塔</dd>
+        <dd>从大学精神石沿灯塔小径登山。按 E 入塔、登上观景台，在夜间再按 E 点灯。</dd>
         <dt>光照 / 拍照</dt>
-        <dd>T 切换晴昼与黄昏，P 保存照片</dd>
+        <dd>T 依次切换晴昼、黄昏和夜间，P 保存照片</dd>
         <dt>界面 / 全屏</dt>
         <dd>H 隐藏或显示界面，F 全屏</dd>
         <dt>角色与出生点</dt>
@@ -249,6 +251,7 @@
       <p>手机上用左侧摇杆移动，右侧滑动环视，双指缩放。航拍时可自由移动，切回步行后回到人物所在位置。</p>
       <footer>非官方校园漫游，首层室内和观景台为模拟空间。</footer>
     </dialog>
+    <button id="skipVista" class="glass" hidden>返回观景台</button>
     <div id="toast" role="status"></div>
     <div id="loading">
       <img src="./tower.svg" alt="" />

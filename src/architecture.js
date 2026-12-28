@@ -6,8 +6,9 @@ import { eaves, lakeScreen, libraryFace } from './facades.js'
 import * as T from 'three'
 import { local, PI, random } from './kit.js'
 import { northGate } from './northGate.js'
+import { towerSite } from './lighthouse.js'
 
-export function architecture(kit, data, ground) {
+export function architecture(kit, data, ground, towerModel = null) {
   const { box, obstacle, sign, cylinder, roof, brick, stone, glass } = kit
   const rand = random(102)
   const entries = []
@@ -404,11 +405,18 @@ export function architecture(kit, data, ground) {
   cylinder(-4, 9.6, 126, 0.087, 0.15, 19, 0xbcbfc3)
   obstacle(-4, 126, 0.27, 0.27, 0, 19)
   // Qizhen Tower, tapered brick shaft, iron gallery and lantern.
-  const tx = 128.27,
-    tz = 144.76,
-    y = ground(tx, tz)
-  const tube = (h, t, b, len, c, n) => cylinder(tx, y + h, tz, t, b, len, c, n)
+  const { x: tx, z: tz } = towerSite
+  const y = ground(tx, tz)
   register('启真塔', tx, tz, 0, 8, 'tower', false, 4, y + 0.1)
+  if (!towerModel) simpleTower(kit, tx, tz, y, white, frame)
+  buildDonghai(kit, entries, ground)
+  entries.push({ ...zhihaiDoor })
+  return entries
+}
+
+function simpleTower(kit, tx, tz, y, white, frame) {
+  const { cylinder, brick, box } = kit
+  const tube = (h, t, b, len, c, n) => cylinder(tx, y + h, tz, t, b, len, c, n)
   tube(3.66, 4.02, 4.11, 0.45, white, 48)
   const shaft = new T.CylinderGeometry(3.19, 4.05, 19.48, 48, 1, true)
   const uv = shaft.attributes.uv
@@ -448,7 +456,4 @@ export function architecture(kit, data, ground) {
     const rail = new T.TorusGeometry(radius, thickness, 8, 72).rotateX(PI / 2).translate(tx, y + height, tz)
     kit.mesh(rail, iron)
   }
-  buildDonghai(kit, entries, ground)
-  entries.push({ ...zhihaiDoor })
-  return entries
 }

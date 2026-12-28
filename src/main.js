@@ -24,6 +24,9 @@ import osm from './osm.json' with { type: 'json' }
 import { buildSpiritStone } from './spiritStone.js'
 import { makeKit } from './kit.js'
 import { architecture } from './architecture.js'
+import { loadLighthouse, createLighthouse } from './lighthouse.js'
+import { createNight } from './night.js'
+import { trailStart } from './towerTrail.js'
 import { addCampusDetails } from './campusDetails.js'
 import { createInteriors } from './interiors.js'
 import { pointAt, programs, relative, roomName } from './rooms.js'
@@ -70,6 +73,7 @@ async function start() {
   })
   canvas.addEventListener('webglcontextrestored', () => location.reload())
   const walker = createWalker(scene)
+  const model = !campus && loadLighthouse()
   const loader = loadCampus(loading, [walker.ready, loadPortraits()])
   const sky = new T.TextureLoader().load(asset('textures/sky.jpg'))
   sky.colorSpace = T.SRGBColorSpace
@@ -87,7 +91,10 @@ async function start() {
   sun.shadow.bias = -0.000075
   const fill = new T.PointLight(0xfff4e9, 0, 2.8)
   scene.add(ambient, sun, sun.target, fill)
+  const night = createNight(scene, kit, sun, ambient)
+  let lighthouse
   let evening = false,
+    isNight = false,
     mode = 0
   function light() {
     sun.color.set(evening ? 0xffad6a : 0xfff0da)
@@ -101,17 +108,30 @@ async function start() {
     kit.glass.emissive.set(evening ? 0x623411 : 0x000000)
     scene.backgroundRotation.y = evening ? 1.75 : 2.78
     scene.backgroundIntensity = evening ? 1.12 : 1.13
-    $('#time').innerHTML =
-      '<i>' + icon(evening ? 'sunset' : 'sun') + '</i><span>' + (evening ? '黄昏' : '晴昼') + '</span>'
-    $('#time').title = (evening ? '切换至晴昼' : '切换至黄昏') + '（T）'
+    night.set(isNight)
+    lighthouse?.setNight(isNight)
+    const current = isNight ? '夜间' : evening ? '黄昏' : '晴昼'
+    const next = isNight ? '晴昼' : evening ? '夜间' : '黄昏'
+    $('#time').innerHTML = '<i>' + icon(isNight ? 'moon' : evening ? 'sunset' : 'sun') + '</i><span>' + current + '</span>'
+    $('#time').title = '切换至' + next + '（T）'
+    $('#time').setAttribute('aria-label', current + '，' + $('#time').title)
+  }
+  function setNight() {
+    evening = false
+    isNight = true
+    light()
   }
   $('#time').onclick = () => {
-    evening = !evening
+    if (evening) return setNight()
+    evening = !isNight
+    isNight = false
     light()
   }
   light()
   await loader.phase(campus ? '正在搭建' + campus.name + '…' : '正在搭建南门和图书馆…')
-  const entries = campus ? buildDistrict(kit, scene, campus) : architecture(kit, data, ground)
+  const towerModel = await model
+  const entries = campus ? buildDistrict(kit, scene, campus) : architecture(kit, data, ground, towerModel)
+  if (!campus) lighthouse = createLighthouse(scene, towerModel, ground)
   createSports(scene, data.sports, kit.colliders, campus ? 0.06 : undefined)
   await loader.phase('正在铺设道路与湖岸…')
   const routes = campus && branchTraffic(campus)
@@ -257,7 +277,7 @@ async function start() {
     speed = 0
     distance = i === 0 ? 6.55 : 6.15
     pitch = campus ? stops[i][5] ?? -0.08 : [
-      -0.064, 0.068, -0.32, -0.255, 0.027, -0.267, 0, 0.04, 0.02, -0.048, -0.112, 0.025, 0.09, -0.09, -0.126,
+      -0.064, 0.068, -0.025, -0.255, 0.027, -0.267, 0, 0.04, 0.02, -0.048, -0.112, 0.025, 0.09, -0.09, -0.126,
       0.023, 0.023, -0.09,
     ][i]
     if (!campus && i === 3 && camera.aspect < 0.85) {
@@ -331,6 +351,12 @@ async function start() {
     setMode(deck ? 1 : 0)
     yaw = bodyAngle = p.yaw
     pitch = deck ? -0.21 : !campus && p.name === stops[3][0] ? -0.29 : -0.1
+    if (!campus && p === trailStart) {
+      pitch = 0.16
+      // Fit the summit and the first wayfinding lamp in the same shot.
+      camera.fov = normalFov = 64
+      camera.updateProjectionMatrix()
+    }
     tight = 0
     distance = 5.5
     pos.set(p.x, deck ? tower.base + 24.54 : surfaceHeight(p.x, p.z, p.y) + 0.005, p.z)
@@ -348,6 +374,39 @@ async function start() {
   $('#wave').onclick = () => perform('wave')
   $('#kick').onclick = () => perform('kick')
   $('#punch').onclick = () => perform('punch')
+  let vista = null
+  const skipVista = $('#skipVista')
+  function endVista() {
+    vista = null
+    hud.classList.remove('vista')
+    skipVista.hidden = true
+  }
+  function showTower() {
+    endPortrait()
+    keys.clear()
+    vista = { time: 0, still: matchMedia('(prefers-reduced-motion: reduce)').matches }
+    hud.classList.add('vista')
+    skipVista.hidden = false
+  }
+  skipVista.onclick = endVista
+  $('#towerView').onclick = showTower
+  $('#descend').onclick = () => visit(tower, 'inside')
+  function deckAction() {
+    if (lighthouse.lit || (missions.beaconActive && !missions.beaconReady)) return '返回塔内'
+    return isNight ? '点亮灯塔' : '切换夜间'
+  }
+  function useDeck() {
+    const label = deckAction()
+    if (label === '返回塔内') return visit(tower, 'inside')
+    if (label === '切换夜间') return setNight()
+    if (missions.beaconActive) {
+      if (!missions.ignite()) return
+    } else {
+      lighthouse.setBeacon(true)
+      notify('启真塔已点亮')
+    }
+    showTower()
+  }
   function interact() {
     if (mode === 2 || leap.airborne || !active()) return
     if (!rides.vehicle && (basketball.playing || basketball.label) && basketball.interact()) {
@@ -388,7 +447,7 @@ async function start() {
       missions.welcome()
       return
     }
-    if (deck) visit(tower, 'inside')
+    if (deck) useDeck()
     else if (room?.e.kind === 'tower') visit(tower, 'deck')
     else if (room) visit(room.e, 'outside')
     else if (near) visit(near, 'inside')
@@ -409,7 +468,7 @@ async function start() {
     if (mode !== 2 && !basketball.playing && !leap.airborne) {
       if (basketball.label || rides.label) label = basketball.label || rides.label
       else if (pedestrians.canTalk(pos)) label = '和小潮聊聊'
-      else if (deck) label = '返回塔内'
+      else if (deck) label = deckAction()
       else if (room?.e.kind === 'tower') label = '登上观景台'
       else if (room) label = '回到楼外'
       else if (near) label = '进入' + (near.kind === 'medical' ? '校医院' : near.name)
@@ -425,6 +484,9 @@ async function start() {
     if (key === actionKey) return
     actionKey = key
     action.classList.toggle('hostAction', label === '和小潮聊聊')
+    action.classList.toggle('lightAction', label === '点亮灯塔')
+    $('#descend').hidden = !deck || label === '返回塔内'
+    $('#towerView').hidden = !deck || label !== '返回塔内'
     $('#indoor').hidden = !label
     action.querySelector('span').textContent = label
     rooms.forEach((btn, i) => {
@@ -476,6 +538,10 @@ async function start() {
   }
   window.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return
+    if (vista && e.code !== 'KeyP') {
+      endVista()
+      if (e.code === 'Escape' || e.code === 'KeyE') return
+    }
     if (!active()) {
       if (
         (e.code === 'KeyM' || e.code === 'KeyB') &&
@@ -978,9 +1044,17 @@ async function start() {
     social.draw(camera, yaw, mode !== 2 && !vehicle && !basketball.playing, rides.nearby)
     basketball.draw(camera)
     kayaking.draw(camera, yaw)
-    missions.update(dt, { pos, yaw, mode, room, active: playing, airborne: leap.airborne })
+    missions.update(dt, { pos, yaw, mode, room, near, deck, isNight, active: playing, airborne: leap.airborne })
+    if (vista) {
+      vista.time += dt
+      const t = vista.still ? .65 : T.MathUtils.smoothstep(vista.time, 0, 6)
+      lighthouse.view(camera, t)
+      if (vista.time > 6) endVista()
+    }
+    lighthouse?.update(dt, camera)
     scene.fog.density = (evening ? 0.00185 : 0.00146) * (mode === 2 ? clamp(300 / drone, 0.36, 1) : 1)
     waterUpdate(time, camera)
+    night.update(camera)
     if (campus) map.mark(missions.goal)
     drawMap()
     $('.tip').classList.toggle(
@@ -1008,6 +1082,7 @@ async function start() {
   social = encounters(pedestrians, pos, kit.colliders, notify)
   spawn = createSpawn(walker, map, {
     jump: travelTo,
+    time: () => isNight ? 'night' : evening ? 'dusk' : 'day',
     restore: setPosition,
     capture: () =>
       mode === 2 || rides.vehicle || leap.airborne
@@ -1035,7 +1110,16 @@ async function start() {
     },
   }, campus)
   const missionFactory = campus ? createAdventures : createMissions
-  const missions = missionFactory({ hud, travelTo, setPosition, rides, kayaking, notify, scene, surfaceHeight, campus })
+  const missions = missionFactory({
+    hud, travelTo, setPosition, rides, kayaking, notify, scene, surfaceHeight, campus,
+    setNight, setBeacon: lighthouse?.setBeacon,
+  })
+  const params = new URLSearchParams(location.search)
+  if (params.get('time') === 'night') setNight()
+  if (params.get('time') === 'dusk') {
+    evening = true
+    light()
+  }
   // History can restore an old campus picker with a stale journal and outfit.
   // Rehydrate both from the latest saved choices before allowing another write.
   window.addEventListener('pageshow', (event) => {
@@ -1066,7 +1150,7 @@ async function start() {
     }
     if (!hud.inert) sample(now, delta)
     elapsed += dt
-    update(dt, elapsed, !hud.inert)
+    update(dt, elapsed, !hud.inert && !vista)
     render()
     if (photo) {
       photo = false
@@ -1080,14 +1164,16 @@ async function start() {
       loading.querySelector('b').style.width = '100%'
       loading.classList.add('done')
       canvas.inert = hud.inert = false
-      const start = new URLSearchParams(location.search).get('start')
+      const start = params.get('start')
       const car = traffic.cars.find((v) => v.type === start && grandTourers[v.type])
       const bike = campus && start === 'bike' && cycles.bikes[0]
-      const index = car || bike || start === 'south' || start === 'gate' || start === campus?.id ? 0 :
+      const beacon = !campus && start === 'beacon'
+      const index = beacon || car || bike || start === 'south' || start === 'gate' || start === campus?.id ? 0 :
         campus ? stops.findIndex(pt => start && pt[6] === start) :
           stops.findIndex(([name]) => name === starts[start === 'zhihai' ? 'library' : start])
       if (index !== -1) {
         spawn.startAt(index)
+        if (beacon) missions.startBeacon()
         if (car || bike) {
           const point = rides.getPoint(!!bike, car || bike)
           if (point) {

@@ -1,7 +1,10 @@
 import { donghaiFootprints } from './donghai.js'
 import { zhihaiDoor } from './libraryBase.js'
 import { programs, roomName } from './rooms.js'
+import { trailPath } from './towerTrail.js'
 const icons = {
+  moon: '<path d="M20 15a9 9 0 0 1-11-11A9 9 0 1 0 20 15Zm-2-13v6m-3-3h6"/>',
+  beacon: '<path d="M5 21h14M8 21l1-10h6l1 10M7 11h10M9 10V6h6v4M8 6l4-4 4 4M2 6l4 2-4 2m20-4-4 2 4 2M9 16l6-2"/>',
   kayak:
     '<path d="M2 15q10 4 20-1l-3 5H5Zm7-3 2-4h3l3 3M6 7l13 9M3 3l4 1 1 3-3-1Z"/><circle cx="14" cy="4" r="2"/>',
   kick: '<circle cx="15" cy="4.5" r="2"/><path d="m19 10-4-3-6 5-6 1m8-3 2 4 9-6m-9 6-5 6-6 0M8 4h-6m3 4H2"/>',
@@ -92,6 +95,8 @@ export function setupMap(data, jump, entries, visit, vehicles, locateVehicle, ca
     for (const a of data.sports) path(a.points, a.kind === 'basketball' ? '#e59159' : '#d9aa8f')
     for (const a of data.roads) path(a.points, '#fafaf7', a.width + 2)
     if (!campus) {
+      path(trailPath, '#ae7442', 4)
+      path(trailPath, '#ffdf96', 2.2)
       path(
         [
           [-70, 352],

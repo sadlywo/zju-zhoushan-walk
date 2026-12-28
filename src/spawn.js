@@ -254,6 +254,9 @@ export function createSpawn(walker, map, handlers, campus) {
       } catch {}
       const url = new URL(location.href)
       url.searchParams.delete('start')
+      const time = handlers.time()
+      if (time === 'day') url.searchParams.delete('time')
+      else url.searchParams.set('time', time)
       url.searchParams.set('campus', id)
       location.assign(url.href)
     }

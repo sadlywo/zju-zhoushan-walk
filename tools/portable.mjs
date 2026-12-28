@@ -7,7 +7,7 @@ const js = raw.match(/<script [^>]*src="(\.\/assets\/[^"]+\.js)"><\/script>/)
 const css = raw.match(/<link [^>]*href="(\.\/assets\/[^"]+\.css)">/)
 if (!js || !css) throw Error('Expected a Vite build with a single JS and CSS entry.')
 const embedded = {}
-for (const folder of ['textures', 'character']) {
+for (const folder of ['textures', 'character', 'models']) {
   for (const name of await readdir(join('dist', folder))) {
     if (!/\.(jpg|png|glb)$/.test(name)) continue
     const key = folder + '/' + name
