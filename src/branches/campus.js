@@ -50,9 +50,11 @@ export function prepareCampus(source) {
   // Include the approaches to gates on the public side of each boundary.
   const [, gateX, gateZ] = stops[0]
   const permitted = (x, z) =>
-    (inside(x, z, data.boundary) || (x - gateX) ** 2 + (z - gateZ) ** 2 < forecourtRadius ** 2) && !wet(x, z)
+    (inside(x, z, data.boundary) || (x - gateX) ** 2 + (z - gateZ) ** 2 < forecourtRadius ** 2) &&
+    (!wet(x, z) || !!source.onBridge?.(x, z))
   const stadiums = data.sports.filter((s) => s.kind === 'soccer')
-  const drivable = (x, z) => permitted(x, z) && !stadiums.some((s) => inside(x, z, s.points))
+  const drivable = (x, z) => permitted(x, z) && !source.pedestrianOnly?.(x, z) &&
+    !stadiums.some((s) => inside(x, z, s.points))
   return { ...source, stops, frame, data: { ...data, drivable }, wet, permitted }
 }
 

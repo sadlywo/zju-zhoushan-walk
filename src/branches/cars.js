@@ -201,11 +201,12 @@ function mount(scene, kit, car, root, campus) {
   const updateDash = displays(root, car, campus)
   scene.add(root)
   let sky
-  return (time, camera, far = false) => {
+  return (time, camera, far = false, rotation) => {
     root.visible = !far
     if (far) return
     root.position.copy(car.position)
-    root.rotation.y = car.body.rot
+    if (rotation) root.rotation.copy(rotation)
+    else root.rotation.y = car.body.rot
     const d2 = camera?.position?.distanceToSquared(car.position) ?? 0
     const cockpit = car.body.driven && d2 < 3.1
     const moving = car.body.driven || car.body.autonomous

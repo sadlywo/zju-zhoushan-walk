@@ -183,6 +183,6 @@ export function buildDistrict(kit, scene, campus, detailed = false) {
       }
     }
   }
-  campus.build(kit, scene, detailed)
+  campus.build?.(kit, scene, detailed)
   return entries
 }

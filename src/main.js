@@ -50,13 +50,16 @@ import { chooseCampus } from './branches/campus.js'
 import { labelCampus } from './branches/selection.js'
 import { xixi } from './branches/xixi.js'
 import { huajiachi } from './branches/huajiachi.js'
+import { zhijiang } from './branches/zhijiang.js'
+import { buildZhijiang, mountainGrounds } from './branches/zhijiangScene.js'
 import { loadLandmark, lightLandmark } from './branches/landmarks.js'
 import { buildDistrict } from './branches/district.js'
 import { branchGrounds } from './branches/gardens.js'
 import { branchTraffic, campusWalks } from './branches/routes.js'
 import { createAdventures } from './branches/adventures.js'
 
-const campus = chooseCampus(location.search, [xixi, huajiachi])
+const search = location.search || document.documentElement.dataset.launch || ''
+const campus = chooseCampus(search, [xixi, huajiachi, zhijiang])
 const data = campus?.data ?? northCampusRoutes(osm)
 const stops = campus?.stops ?? homeStops
 const frameBounds = campus?.frame ?? { left: -280, right: 452, top: -500, bottom: 503, x: 64, z: 0 }
@@ -84,7 +87,7 @@ async function start() {
   const walker = createWalker(scene)
   const model = !campus && loadLighthouse()
   const lakeModel = !campus && loadLake()
-  const landmarkReady = campus && loadLandmark(campus.id)
+  const landmarkReady = campus && loadLandmark(campus.id, campus.landmarks)
   const carsReady = campus && loadCampusCars(campus)
   let landmark
   const loader = loadCampus(loading, [walker.ready, loadPortraits()])
@@ -114,7 +117,7 @@ async function start() {
     sun.intensity = evening ? 2.5 : 2.84
     ambient.color.set(evening ? 0xffdfd5 : 0xe1efff)
     ambient.groundColor.set(evening ? 0x967970 : 0xaca199)
-    ambient.intensity = evening ? 1.28 : 1.49
+    ambient.intensity = evening ? 1.28 : data.hillside ? 1.82 : 1.49
     scene.fog = new T.FogExp2(evening ? 0xe9b594 : 0xc3d8e5, evening ? 0.00185 : 0.00146)
     scene.background = evening ? dusk : sky
     kit.glass.envMap = scene.background
@@ -150,19 +153,20 @@ async function start() {
     lightLandmark(landmark, isNight, evening, scene.background)
   }
   const entries = campus ? buildDistrict(kit, scene, campus, !!landmark) : architecture(kit, data, ground, towerModel)
+  if (data.hillside) buildZhijiang(kit, campus, landmark)
   if (!campus) lighthouse = createLighthouse(scene, towerModel, ground)
   const gym = entries.find(e => e.gym)
   const sports = gym ? [...data.sports, gymCourt(gym)] : data.sports
   createSports(scene, sports, kit.colliders, campus ? 0.06 : undefined)
   await loader.phase('正在铺设道路与湖岸…')
   const routes = campus && branchTraffic(campus, await carsReady)
-  const terrain = campus
+  const terrain = data.hillside ? mountainGrounds(scene, kit, campus, routes) : campus
     ? branchGrounds(scene, kit, campus, entries, routes)
     : grounds(scene, kit, data, await lakeModel)
   const { waterUpdate, surfaceHeight } = terrain
   const boundary = campus ? branchPerimeter(campus) : terrain.perimeter
   const nearEdge = campus
-    ? buildPerimeter(kit, boundary.paths, boundary.gates, boundary.rails)
+    ? buildPerimeter(kit, boundary.paths, boundary.gates, boundary.rails, terrain.fenceHeight)
     : terrain.nearEdge
   const edgeNotice = $('#campusEdge')
   if (!campus) {
@@ -1235,7 +1239,7 @@ async function start() {
     startFishing: () => fishing.start(), startPaddling,
     setNight, setBeacon: lighthouse?.setBeacon,
   })
-  const params = new URLSearchParams(location.search)
+  const params = new URLSearchParams(search)
   if (params.get('time') === 'night') setNight()
   if (params.get('time') === 'dusk') {
     evening = true

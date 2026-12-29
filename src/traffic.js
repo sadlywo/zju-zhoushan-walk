@@ -306,7 +306,7 @@ export function driving(kit, data, surfaceHeight, available, roadside) {
       for (const sz of [-1, 1]) {
         const x = probe.x + (sx * probe.w * c + sz * probe.d * s) / 2
         const z = probe.z + (-sx * probe.w * s + sz * probe.d * c) / 2
-        if (!land(x, z) || (!onRamp(x, z) && Math.abs(surfaceHeight(x, z)) > 0.35)) return true
+        if (!land(x, z) || (!data.hillside && !onRamp(x, z) && Math.abs(surfaceHeight(x, z)) > 0.35)) return true
       }
     for (const b of kit.colliders) {
       if (b === own || b === ignore || !sameLevel(b, lower) || !hit(probe, b, 0.056)) continue
@@ -581,11 +581,12 @@ export function createTraffic(scene, kit, data, surfaceHeight, routes) {
   const moving = cars.filter((car) => car.body.autonomous)
   available.push(...moving)
   for (const car of available) {
+    if (data.hillside) car.body.y = chassisHeight(surfaceHeight, car.body)
     const p = controls.exit(car)
     if (p) car.spawn = { x: p.x, y: p.y, z: p.z }
   }
   if (available[0]?.body.x === -9.2) available[0].spawn = { x: -7.15, z: 316.1 }
-  const draw = vehicleMeshes(scene, kit, cars, surfaceHeight, routes ? () => 0 : grade)
+  const draw = vehicleMeshes(scene, kit, cars, surfaceHeight, routes ? () => 0 : grade, data.hillside)
   let time = 0
   let count = 0,
     blockers = []
@@ -1337,7 +1338,7 @@ function contactShade() {
   return new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false })
 }
 
-function vehicleMeshes(scene, kit, cars, surfaceHeight, slope) {
+function vehicleMeshes(scene, kit, cars, surfaceHeight, slope, hillside) {
   for (const car of cars) {
     if (car.model.create) car.drawModel = car.model.create(scene, kit, car)
   }
@@ -1448,6 +1449,7 @@ function vehicleMeshes(scene, kit, cars, surfaceHeight, slope) {
     for (const car of cars) {
       const { body: b, model: m } = car
       car.position.set(b.x, chassisHeight(surfaceHeight, b) + (car.lift || 0), b.z)
+      if (hillside) b.y = car.position.y
       car.yaw = Math.atan2(Math.sin(b.rot), -Math.cos(b.rot))
       transform.position.copy(car.position)
       transform.rotation.set(
@@ -1456,6 +1458,12 @@ function vehicleMeshes(scene, kit, cars, surfaceHeight, slope) {
         slope(b.x, b.z) * Math.sin(b.rot),
         'YXZ',
       )
+      if (hillside) {
+        const c = Math.cos(b.rot), s = Math.sin(b.rot)
+        const tilt = (dx, dz) => Math.atan((surfaceHeight(b.x+dx, b.z+dz) - surfaceHeight(b.x-dx, b.z-dz)) / 2)
+        transform.rotation.x = -tilt(s, c)
+        transform.rotation.z = tilt(c, -s)
+      }
       transform.updateMatrix()
       part(shade, si++, 0, 0.021, 0, 0, 0, m.w * 1.45, 1, m.d * 1.225)
       if (car === featured || car.drawExotic) {
@@ -1465,7 +1473,7 @@ function vehicleMeshes(scene, kit, cars, surfaceHeight, slope) {
       }
       const far = camera?.position && camera.position.distanceToSquared(car.position) > 95 ** 2
       if (car.drawModel) {
-        car.drawModel(time, camera, far)
+        car.drawModel(time, camera, far, transform.rotation)
         if (!far) continue
       }
       if (far) {

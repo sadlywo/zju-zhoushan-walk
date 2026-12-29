@@ -1,4 +1,5 @@
 import { $ } from '../ui.js'
+import { stories } from './gameRules.js'
 import './selection.css'
 
 export function labelCampus(campus) {
@@ -12,7 +13,7 @@ export function labelCampus(campus) {
   $('.studioTitle small').textContent = english
   $('#loading small').textContent = 'ZJU · ' + english
   $('#fleetPanel p').textContent = '选车后按 E 上车，按 2 看驾驶舱。行驶车辆会临停 10 秒。'
-  const activity = campus.id === 'xixi' ? '连字成诗' : '蜻蜓点水'
+  const activity = stories[campus.id].game
   for (const dt of document.querySelectorAll('#guide dt')) {
     const dd = dt.nextElementSibling
     if (['新增区域', '皮划艇', '启真湖垂钓', '进出与登塔'].includes(dt.textContent)) {

@@ -669,7 +669,7 @@ export function createWater(scene, kit, outline, options = {}) {
     const a = Math.atan2(x - u, z - v),
       length = Math.hypot(u - x, v - z)
     if (!options.surface) kit.box((x + u) / 2, elevation - 0.01, (z + v) / 2, 0.26, 0.21, length + 0.13, 0x837865, a)
-    kit.obstacle((x + u) / 2, (z + v) / 2, 0.21, length + 0.17, a, 0.2)
+    if (!options.openBank) kit.obstacle((x + u) / 2, (z + v) / 2, 0.21, length + 0.17, a, 0.2)
   }
   return (time, camera) => {
     lake.visible = close ? close(camera.position) : Math.hypot(camera.position.x - 218, camera.position.z - 193, camera.position.y) < 156

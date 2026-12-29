@@ -1,4 +1,4 @@
-import { DataTexture, InstancedMesh, LoadingManager } from 'three'
+import { DataTexture, Group, InstancedMesh, LoadingManager } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { asset } from '../assets.js'
 
@@ -36,10 +36,27 @@ export function batchLandmark(source) {
   return source
 }
 
-export async function loadLandmark(id) {
-  if (!Object.hasOwn(paths, id)) return null
+export async function loadLandmark(id, placements) {
+  if (placements) {
+    const campus = new Group()
+    await Promise.all(
+      Object.entries(placements).map(async ([name, { x, z, angle, base }]) => {
+        const model = await loadModel(id + '-' + name)
+        if (!model) return
+        model.name = name
+        model.rotation.y = angle
+        model.position.set(x, base ?? 0, z)
+        campus.add(model)
+      }),
+    )
+    return campus
+  }
+  return Object.hasOwn(paths, id) ? loadModel(paths[id]) : null
+}
+
+async function loadModel(name) {
   try {
-    const response = await fetch(asset('models/' + paths[id] + '.glb'), { signal: AbortSignal.timeout(15000) })
+    const response = await fetch(asset('models/' + name + '.glb'), { signal: AbortSignal.timeout(15000) })
     if (!response.ok) throw Error(response.statusText)
     const loader = new GLTFLoader(new LoadingManager())
     const { scene } = await loader.parseAsync(await response.arrayBuffer(), '')
@@ -55,6 +72,19 @@ export async function loadLandmark(id) {
 // shader assumes boxes, so only vary the glazing's emission and reflections.
 export function lightLandmark(model, night, evening, sky) {
   if (!model) return
+  const clock = model.getObjectByName('clock')
+  if (clock) {
+    const minutes = night ? 20 * 60 + 35 : evening ? 17 * 60 + 45 : 10 * 60 + 10
+    for (const face of ['South', 'East', 'North', 'West']) {
+      for (const [hand, period] of [
+        ['Hour', 720],
+        ['Minute', 60],
+      ]) {
+        const node = clock.getObjectByName('Clock' + hand + face)
+        if (node) node.rotation.z = (-2 * Math.PI * minutes) / period
+      }
+    }
+  }
   const seen = new Set()
   model.traverse(({ material: m }) => {
     if (!m || seen.has(m)) return
@@ -70,10 +100,11 @@ export function lightLandmark(model, night, evening, sky) {
     // One texel per window variant in the library's 2×2 glazing atlas.
     // The unlit bays stay dark, including the recessed stairwell glazing.
     if (m.name === 'XixiGlass' && !m.emissiveMap) {
-      m.emissiveMap = new DataTexture(new Uint8Array([
-        5, 8, 19, 255, 255, 238, 201, 255,
-        108, 98, 77, 255, 204, 231, 255, 255,
-      ]), 2, 2)
+      m.emissiveMap = new DataTexture(
+        new Uint8Array([5, 8, 19, 255, 255, 238, 201, 255, 108, 98, 77, 255, 204, 231, 255, 255]),
+        2,
+        2,
+      )
       m.emissiveMap.needsUpdate = true
     }
     const power = m.name === 'XixiGlass' ? 0.62 : 0.68

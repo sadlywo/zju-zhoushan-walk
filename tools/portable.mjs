@@ -44,3 +44,8 @@ const html = raw
 const out = 'dist/ZJU-Zhoushan.html'
 await writeFile(out, html)
 console.log('Offline edition:', out, (Buffer.byteLength(html) / 1024 / 1024).toFixed(1) + ' MiB')
+if (process.argv.includes('--zhijiang')) {
+  const campus = '浙江大学四校区漫游.html'
+  await writeFile(campus, html.replace('<html ', '<html data-launch="?campus=zhijiang&amp;start=steps" '))
+  console.log('之江校区直达版', campus)
+}

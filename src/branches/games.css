@@ -312,3 +312,144 @@
     width: min(64dvh, 35vw);
   }
 }
+
+/* The four brass buttons line up with the cardinal marks on the dial. */
+#adventureBoard.clocktower {
+  background: #fcf8ed;
+  --accent: #844421;
+  --wash: #f0e4cc;
+  --paper: #fffcf5;
+}
+#adventureBoard.clocktower .storyCover::before {
+  background: linear-gradient(90deg, #123933fa, #153c35c7 48%, transparent 79%);
+}
+#adventureBoard.clocktower .storyCover p {
+  width: 63%;
+}
+#adventureBoard.clocktower .gameTools {
+  padding-top: 12px;
+  border-top: 1px solid #dac9a5;
+}
+#adventureBoard.clocktower .gameTools small {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+#adventureBoard .echoBell {
+  flex: 0 0 42px;
+  height: 42px;
+  margin-left: auto;
+  color: var(--accent);
+  background: var(--wash);
+  border-radius: 12px;
+}
+#adventureBoard .echoBell[aria-pressed="true"] .muted {
+  display: none;
+}
+#adventureBoard .echoBell:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+#adventureBoard.clocktower .clue {
+  background: #22544b;
+  color: #fff6da;
+  min-width: 100px;
+}
+#adventureBoard .echoDial {
+  position: relative;
+  container-type: inline-size;
+  width: min(100%, 43dvh, 330px);
+  min-width: min(100%, 234px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #945c2c, #ffd894 35%, #925831 68%, #efc677);
+  box-shadow: 0 4px 0 #613b24, 0 8px 17px #5a37153d;
+  margin: 12px auto 21px;
+}
+#adventureBoard .echoDial svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+#adventureBoard .echoDial button {
+  position: absolute;
+  width: 20%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #fff6d9;
+  color: #563719;
+  border: 2px solid #99652e;
+  box-shadow: 0 2px 0 #815327, inset 0 0 0 2px #ffe9b6;
+  font: bold 7.6cqw Georgia, 'Times New Roman', serif;
+  transition: none;
+  transform: translate(-50%, -50%);
+}
+#adventureBoard .echoDial button:disabled {
+  cursor: default;
+  opacity: 1;
+  -webkit-text-fill-color: currentColor;
+}
+#adventureBoard .echoDial button i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%) rotate(var(--angle)) translateY(-13.8cqw) rotate(45deg);
+  width: 2.4cqw;
+  height: 2.4cqw;
+  border-left: 2px solid;
+  border-top: 2px solid;
+  pointer-events: none;
+}
+#adventureBoard [data-direction="0"] { --angle: 0deg; left: 50%; top: 21%; }
+#adventureBoard [data-direction="1"] { --angle: 90deg; left: 79%; top: 50%; }
+#adventureBoard [data-direction="2"] { --angle: 180deg; left: 50%; top: 79%; }
+#adventureBoard [data-direction="3"] { --angle: 270deg; left: 21%; top: 50%; }
+#adventureBoard .echoDial button.lit {
+  background: #ffc23d;
+  border-color: #803f11;
+  color: #3f2708;
+  z-index: 1;
+  transform: translate(-50%, -50%) scale(1.12);
+  box-shadow: 0 0 0 3px #f6ab32, 0 0 25px 7px #ffa126;
+}
+#adventureBoard .echoDial button.correct {
+  background: #1c6453;
+  color: white;
+}
+#adventureBoard .echoDial button.wrong {
+  background: #b64427;
+  color: white;
+}
+#adventureBoard .echoTrail {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+#adventureBoard .echoTrail span {
+  display: grid;
+  place-items: center;
+  width: 35px;
+  height: 28px;
+  background: #f1e6ce;
+  color: #694d29;
+  border-radius: 6px;
+  border: 1px solid #dac9a5;
+  font: bold 15px Georgia, 'Times New Roman', serif;
+}
+#adventureBoard .echoTrail .filled {
+  background: #22544b;
+  color: #fff8d9;
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  #adventureBoard .echoDial {
+    grid-column: 2;
+    grid-row: 1 / 4;
+    width: min(64dvh, 36vw);
+    min-width: 0;
+    margin-block: 6px;
+  }
+  #adventureBoard .echoTrail {
+    margin-top: 9px;
+  }
+}

@@ -2,6 +2,7 @@ import { Group, Mesh, MeshBasicMaterial, RingGeometry, SphereGeometry } from 'th
 import { icon } from '../ui.js'
 import { createPassport } from './gameRules.js'
 import { cover, playPoem, playPond, saveCard } from './games.js'
+import { playClock } from './clockGame.js'
 import '../missions.css'
 import './games.css'
 
@@ -42,7 +43,7 @@ export function createAdventures({ hud, travelTo, rides, notify, scene, surfaceH
     (v) => localStorage.setItem(key, v),
   )
   const { story, state, route } = passport
-  const poem = campus.id === 'xixi'
+  const game = { xixi: playPoem, huajiachi: playPond, zhijiang: playClock }[campus.id]
   const mark = flowerMarker(scene, surfaceHeight)
   const hub = document.createElement('button')
   hub.id = 'missionHub'
@@ -54,7 +55,7 @@ export function createAdventures({ hud, travelTo, rides, notify, scene, surfaceH
   const arrow = hub.querySelector('i')
   const hint = hub.querySelector('em')
   const board = document.createElement('dialog')
-  board.className = 'panel ' + (poem ? 'poetry' : 'lakeside')
+  board.className = 'panel ' + { xixi: 'poetry', huajiachi: 'lakeside', zhijiang: 'clocktower' }[campus.id]
   board.id = 'adventureBoard'
   board.setAttribute('aria-labelledby', 'adventureTitle')
   board.innerHTML = `
@@ -115,7 +116,7 @@ export function createAdventures({ hud, travelTo, rides, notify, scene, surfaceH
     show(story.name, welcome ? '迎新志愿者 · 小潮' : `校园支线   /   已收藏 ${count()} 枚印章`)
     page.innerHTML = `
       <div class="storyCover">
-        ${cover(poem)}
+        ${cover(campus.id)}
         <h3>${story.title}</h3>
         <p>${welcome ? '欢迎来' + campus.name + '！' : ''}${story.intro}</p>
       </div>
@@ -151,7 +152,6 @@ export function createAdventures({ hud, travelTo, rides, notify, scene, surfaceH
     const level = practice ? 2 : state.next
     const label = practice ? '自由练习' : `第 ${level + 1} 站 · ${route[level].label}`
     show(story.game, story.name + '   /   ' + label)
-    const game = poem ? playPoem : playPond
     stopGame = game(page, level, story, (points) => {
       const saved = passport.win(points, practice)
       if (!practice) refresh()
@@ -159,7 +159,7 @@ export function createAdventures({ hud, travelTo, rides, notify, scene, surfaceH
       show(practice ? '练习完成' : done ? '手记集齐' : '收录 · ' + story.pieces[level], label)
       page.innerHTML = `
         <div class="storyCover result">
-          ${cover(poem)}
+          ${cover(campus.id)}
           <h3>${points} 分</h3><p>${practice ? '练习最佳 ' + state.practice + ' 分' : story.notes[level]}</p>
         </div>
         ${practice ? '' : stamps()}
@@ -191,7 +191,7 @@ export function createAdventures({ hud, travelTo, rides, notify, scene, surfaceH
       case 'close':
         return board.close()
       case 'card':
-        return saveCard(poem, passport).catch(() => {
+        return saveCard(campus.id, passport).catch(() => {
           button.textContent = '保存失败，重试'
         })
       case 'journal':

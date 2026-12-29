@@ -124,7 +124,8 @@ function streetLights(scene, kit) {
   }
   posts.forEach((post, i) => {
     const [x, z] = local(post.x, post.z, post.rot, 0, 0.908)
-    add(i, x, 4.94, z, 0.109, 4.5, 12)
+    const base = post.roadside.base ?? 0
+    add(i, x, base + 4.94, z, base + 0.109, 4.5, 12)
   })
   trail.forEach(({ x, y, z }, i) => add(posts.length + i, x, y, z, y - 0.88, 2, 1.35))
   group.add(glow, pools)

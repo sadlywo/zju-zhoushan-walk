@@ -95,6 +95,7 @@ export function setupMap(data, jump, entries, visit, vehicles, locateVehicle, ca
     g.lineCap = 'round'
     for (const border of data.boundaries ?? [data.boundary]) path(border, '#e8ebdb')
     for (const a of data.green) path(a.points, '#b7d9b0')
+    if (data.river) path(data.river, '#a1cfdb')
     for (const a of data.water) path(a.points, '#86c6d9')
     for (const a of data.sports)
       path(a.points, a.kind === 'basketball' ? '#e59159' : a.kind === 'tennis' ? '#4b96ad' : '#d9aa8f')

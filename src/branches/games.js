@@ -72,8 +72,65 @@ const ink = `
     )
     .join('')}`
 
-function illustration(isPoem) {
-  return isPoem
+// The clock tower is kept to the right, clear of the journal's title.
+function pine(x, y, scale, tint) {
+  return `<g transform="translate(${x} ${y}) scale(${scale})" fill="${tint}">
+    <path d="M-2 6L-1 -59H1L2 6ZM0 -95L-14 -60L-8 -62L-22 -39L-12 -41L-30 -15Q0 -23 30 -15L12 -41L22 -39L8 -62L14 -60Z"/>
+    <path d="M0 -87L-12 -62L-6 -64L-18 -42L-1 -52Z" fill="#f6ddb0" opacity=".19"/>
+  </g>`
+}
+const tower = `
+  <defs>
+    <linearGradient id="riverSky" x2="0" y2="1">
+      <stop stop-color="#80bbb4"/><stop offset=".58" stop-color="#fbe0af"/><stop offset="1" stop-color="#ee9b68"/>
+    </linearGradient>
+    <pattern id="redBrick" width="9" height="6" patternUnits="userSpaceOnUse">
+      <path d="M0 0H9M0 3H9M2 0V3M7 3V6" fill="none" stroke="#fcb179" stroke-width=".6" opacity=".45"/>
+    </pattern>
+  </defs>
+  <rect width="560" height="250" fill="url(#riverSky)"/>
+  <circle cx="306" cy="76" r="38" fill="#fff3c8"/>
+  <path d="M30 66H198Q213 56 232 66H265M274 95H351Q371 80 389 95H410M426 39H473Q498 21 522 39H560"
+    stroke="#fff9d6" stroke-width="3" fill="#fff6d0" opacity=".68"/>
+  <path d="M0 107L75 55L119 82L154 65L228 104L263 96L318 119L379 86L441 110L501 57L560 90V250H0" fill="#86aaa0"/>
+  <path d="M0 123Q137 61 221 122T405 133Q487 76 560 114V250H0" fill="#5e9183"/>
+  <path d="M0 129Q184 111 276 148T560 109V250H0" fill="#2f6759"/>
+  <path d="M0 171Q62 155 160 188T560 158V250H0" fill="#9db6a0"/>
+  <path d="M52 177H186M145 182H216M211 194H310M189 201H258M10 168H99" stroke="#fce5b5" opacity=".78" stroke-width="2"/>
+  <g stroke="#315a56" fill="none" stroke-width="1.7" stroke-linecap="round">
+    <path d="M196 44q9 -3 14 4q1 -8 10 -9M233 36q7 -2 10 3q1 -6 7 -7M240 54q6 -2 9 3q1 -6 7 -7"/>
+  </g>
+  ${pine(326,195,.68,'#2d6055')}${pine(295,193,.95,'#336e5e')}${pine(509,178,1.03,'#22544c')}
+  <g transform="translate(414 193)">
+    <path d="M-89 0V-42H-63V-57H-44V-89H-20V-96H-14V-126H-10V-139H10V-126H14V-96H20V-89H44V-57H63V-42H89V0Z" fill="#be5437"/>
+    <path d="M-89 0V-42H-63V-57H-44V-89H-20V-96H-14V-126H-10V-139H10V-126H14V-96H20V-89H44V-57H63V-42H89V0Z" fill="url(#redBrick)"/>
+    <path d="M10 -139L17 -135V-126H14V-96H20V-89H44L53 -82V-57H63V-42H89L98 -37V0H89V-42H63V0H58V-57H44V0H38V-89H16V0H11V-96H8V-126H10" fill="#873b2a"/>
+    <path d="M-10 -139H10M-15 -126H15M-18 -96H18M-44 -89H44M-63 -57H-44M44 -57H63M-89 -42H-63M63 -42H89M-89 -4H89" stroke="#ffca8c" stroke-width="2"/>
+    <path d="M0 -139V-153" stroke="#6c462c" stroke-width="1.5"/>
+    <circle cy="-111" r="10.7" fill="#ffedbc" stroke="#563e31" stroke-width="2.7"/>
+    <path d="M-5 -115L0 -111L6 -116M0 -120V-118M-9 -111H-7M9 -111H7M0 -102V-104" stroke="#384845" stroke-width="1.8" fill="none"/>
+    ${[-78,-52,-28,28,52,78].map((x) => Array.from({length: Math.abs(x) < 40 ? 3 : Math.abs(x) < 60 ? 2 : 1}, (_,i) => `
+      <g transform="translate(${x} ${-12-i*23})">
+        <path d="M-5 0V-17H5V0Z" fill="#293e3a" stroke="#ef9064"/>
+        <path d="M0 0V-17M-5 -11H5" stroke="#d99560"/>
+        <path d="M-6 0H6" stroke="#ffd599" stroke-width="2"/>
+      </g>`).join('')).join('')}
+    <path d="M-7 -80H7V-60H-7V-80M-16 0V-19A16 16 0 0 1 16 -19V0Z" fill="#3b4337"/>
+    <path d="M-16 0V-19A16 16 0 0 1 16 -19V0M-19 -19H-13M13 -19H19" stroke="#eea773" stroke-width="3.6" fill="none"/>
+    <path d="M0 -80V-60M-7 -73H7" stroke="#f5ac76"/>
+    <rect x="-16" y="-53" width="32" height="10" fill="#fdd698"/>
+    <text y="-45" fill="#612f22" text-anchor="middle" font-size="7" font-family="serif">经济学馆</text>
+  </g>
+  <path d="M0 241Q135 210 296 196Q372 189 560 195V250H0" fill="#6d8b54"/>
+  <path d="M398 193H430L484 250H287Z" fill="#e8bc83"/>
+  <path d="M392 197H436M382 202H441M369 209H448M352 218H456M331 229H465M310 240H475" stroke="#c58b57" stroke-width="2"/>
+  ${pine(273,224,1.14,'#194d46')}${pine(230,244,1.53,'#103d39')}${pine(495,211,.91,'#2c6352')}${pine(539,235,1.72,'#183e37')}
+  <path d="M0 239Q75 212 125 236Q191 201 238 220Q270 211 303 239Q313 229 344 250H0M459 250Q476 224 492 230Q531 196 560 218V250Z" fill="#123933"/>
+  <path d="M310 234l-9 -15 13 9 -1 -16 7 21 10 -8 -8 16M483 229l-2 -16 9 13 5 -15 1 19 12 -4 -11 12" fill="#d99447"/>`
+
+function illustration(campus) {
+  if (campus === 'zhijiang') return tower
+  return campus === 'xixi'
     ? ink
     : pond +
         lotus(340, 180, 1.7) +
@@ -81,16 +138,17 @@ function illustration(isPoem) {
         `<g transform="translate(364 98) rotate(-35) scale(1.5)">${dragonfly}</g>`
 }
 
-export function cover(isPoem) {
-  return `<svg aria-hidden="true" viewBox="0 0 560 250" preserveAspectRatio="xMidYMid slice">${illustration(isPoem)}</svg>`
+export function cover(campus) {
+  return `<svg aria-hidden="true" viewBox="0 0 560 250" preserveAspectRatio="xMidYMid slice">${illustration(campus)}</svg>`
 }
 
 // The card is generated entirely from the journal artwork, even when offline.
-export async function saveCard(poem, { story, route, state }) {
+export async function saveCard(campus, { story, route, state }) {
+  const poem = campus === 'xixi'
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="1140" viewBox="0 0 560 570"
     font-family="Microsoft YaHei, PingFang SC, sans-serif" fill="#183f41">
     <rect width="560" height="570" fill="#fcf7e9"/>
-    <svg width="560" height="250">${illustration(poem)}</svg>
+    <svg width="560" height="250">${illustration(campus)}</svg>
     <text x="28" y="293" font-size="26" font-weight="bold" letter-spacing="3">${story.name}</text>
     <text x="532" y="291" font-size="13" text-anchor="end" letter-spacing="2">浙江大学 · 校园漫游</text>
     ${route
