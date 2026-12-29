@@ -34,8 +34,11 @@ const iron = 0x31404a, limestone = 0xe2d9c8
 // Each path is an open polyline. Ground-level geometry, collisions and
 // proximity warnings all come from the same segments. The existing kit
 // instances the masonry and ironwork in batches culled by neighbourhood.
-export function buildPerimeter(kit, paths, gates = [], rails = []) {
-  const { box, obstacle, brick, stone } = kit
+export function buildPerimeter(kit, paths, gates = [], rails = [], heightAt) {
+  const { brick, stone } = kit
+  const box = heightAt
+    ? (x, y, z, ...args) => kit.box(x, y + heightAt(x,z), z, ...args)
+    : kit.box
   const spans = []
   const pillars = new Set()
   function post(x, z, angle, low) {
@@ -58,12 +61,21 @@ export function buildPerimeter(kit, paths, gates = [], rails = []) {
   function span([x, z], [X, Z], low, opening) {
     const length = Math.hypot(X - x, Z - z)
     if (length < 0.001) return
+    // Follow the contours instead of drawing a single level beam through a hill.
+    if (heightAt && !opening && length > 2.5) {
+      const mid = [(x+X)/2, (z+Z)/2]
+      if (length > 12 || Math.abs(heightAt(x,z)-heightAt(X,Z)) > .25) {
+        span([x,z],mid,low,false)
+        span(mid,[X,Z],low,false)
+        return
+      }
+    }
     const dx = (X - x) / length, dz = (Z - z) / length
     const cx = (x + X) / 2, cz = (z + Z) / 2
     spans.push({ x, z, dx, dz, length, cx, cz, w: Math.abs(X - x) / 2, d: Math.abs(Z - z) / 2 })
     if (opening) return
     const angle = Math.atan2(-dz, dx)
-    obstacle(cx, cz, length + 0.075, low ? 0.21 : 0.56, angle, low ? 1.18 : 2.27)
+    kit.obstacle(cx, cz, length + 0.075, low ? 0.21 : 0.56, angle, (low ? 1.18 : 2.27) + (heightAt?.(cx,cz) ?? 0))
     const count = Math.ceil(length / (low ? 2.9 : 4.65))
     const width = length / count
     for (let i = 0; i <= count; i++) post(x + i * width * dx, z + i * width * dz, angle, low)

@@ -2,6 +2,7 @@ import * as T from 'three'
 import { makeKit, masonry, canvasMap, random, PI } from './kit.js'
 import { fitRoom, furnishedRoom, pointAt, relative, insideEntry } from './rooms.js'
 import { gym } from './gym.js'
+import { fitFoyer } from './foyerDetails.js'
 
 function surfaces() {
   const rnd = random(1910)
@@ -124,7 +125,44 @@ function transformed(e, b, shiftX = 0, shiftZ = 0) {
   const [x, z] = pointAt(e, b.x + shiftX, b.z + shiftZ)
   return { ...b, x, z, rot: e.rot + (b.rot || 0), h: e.base + b.h }
 }
-export function createInteriors(scene, kit, entries) {
+// The shell has a physical opening for the whole lobby. Keep a glazed front
+// in that opening beyond the distance at which the furnished room is culled.
+function distantFronts() {
+  const map = canvasMap(512, 96, (g, w, h) => {
+    const glass = g.createLinearGradient(0, 0, 0, h)
+    glass.addColorStop(0, '#22313c')
+    glass.addColorStop(.48, '#607480')
+    glass.addColorStop(1, '#303b3e')
+    g.fillStyle = glass
+    g.fillRect(0, 0, w, h)
+    g.fillStyle = '#bab5ac'
+    for (const x of [0, 302]) g.fillRect(x, 84, 210, 12)
+    g.fillStyle = '#9fb0b1'
+    g.fillRect(0, 65, w, 2)
+    g.fillStyle = '#1f2b31'
+    for (const x of [0, 42, 84, 126, 168, 210, 256, 302, 344, 386, 428, 470, 512])
+      g.fillRect(x - 1.5, 0, 3, h)
+    for (const y of [7, 23, 69]) g.fillRect(0, y, w, 2)
+    g.fillRect(208, 0, 96, 24)
+    g.fillStyle = '#cdb792'
+    g.fillRect(210, 22, 92, 1)
+  })
+  const material = new T.MeshLambertMaterial({ map, side: T.DoubleSide })
+  const plane = new T.PlaneGeometry()
+  return (e) => {
+    const front = new T.Mesh(plane, material)
+    const h = e.kind === 'gate' ? 3.58 : 3.86
+    front.position.set(e.x, e.base + h / 2, e.z)
+    front.rotation.y = e.rot
+    front.scale.set(e.hall ? 21.2 : e.half * 2, h, 1)
+    front.receiveShadow = true
+    front.visible = false
+    return front
+  }
+}
+
+export function createInteriors(scene, kit, entries, zhoushan = false) {
+  const distantFront = zhoushan && distantFronts()
   const m = surfaces(),
     templates = new Map(),
     doorLeaf = slidingGlass(m, 1.91),
@@ -156,6 +194,7 @@ export function createInteriors(scene, kit, entries) {
     scene.add(group)
     const k = makeKit(group, null, kit)
     const hall = fitRoom(k, e, m)
+    if (zhoushan) fitFoyer(k, e, m)
     const animate = hall?.(group)
     k.finish()
     for (const b of k.colliders) kit.colliders.push(transformed(e, b))
@@ -179,7 +218,9 @@ export function createInteriors(scene, kit, entries) {
         doors.push(leaf)
       }
     }
-    sets.push({ group, detail, doors, e, open: 0, animate })
+    const front = distantFront && e.kind !== 'tower' && distantFront(e)
+    if (front) scene.add(front)
+    sets.push({ group, front, detail, doors, e, open: 0, animate })
   }
   function update(pos, dt, flying) {
     let nearest = Infinity,
@@ -192,6 +233,7 @@ export function createInteriors(scene, kit, entries) {
       const dist = Math.hypot(pos.x - e.x, pos.z - e.z)
       detail.visible = !flying && dist < 56
       group.visible = flying || dist < 173
+      if (set.front) set.front.visible = !group.visible
       const [x, z] = relative(e, pos.x, pos.z)
       const inside = insideEntry(e, x, z)
       // Only the current hall renders an extra planar reflection pass.

@@ -19,7 +19,8 @@ import { loadLake } from './qizhenLake.js'
 import { createFishing } from './fishing.js'
 import sites from './lakeSites.json' with { type: 'json' }
 import { transport } from './ride.js'
-import { grandTourers } from './drivetrain.js'
+import { driverSeat } from './drivetrain.js'
+import { branchStart, loadCampusCars } from './branches/cars.js'
 import { hallViews } from './halls.js'
 import { asset } from './assets.js'
 import { createPedestrians } from './pedestrians.js'
@@ -49,12 +50,17 @@ import { chooseCampus } from './branches/campus.js'
 import { labelCampus } from './branches/selection.js'
 import { xixi } from './branches/xixi.js'
 import { huajiachi } from './branches/huajiachi.js'
+import { zhijiang } from './branches/zhijiang.js'
+import { buildZhijiang, mountainGrounds } from './branches/zhijiangScene.js'
+import { loadLandmark, lightLandmark } from './branches/landmarks.js'
+import { loadZhoushan, lightZhoushan, coastalMaterials, shadePorticos } from './zhoushan.js'
 import { buildDistrict } from './branches/district.js'
 import { branchGrounds } from './branches/gardens.js'
 import { branchTraffic, campusWalks } from './branches/routes.js'
 import { createAdventures } from './branches/adventures.js'
 
-const campus = chooseCampus(location.search, [xixi, huajiachi])
+const search = location.search || document.documentElement.dataset.launch || ''
+const campus = chooseCampus(search, [xixi, huajiachi, zhijiang])
 const data = campus?.data ?? northCampusRoutes(osm)
 const stops = campus?.stops ?? homeStops
 const frameBounds = campus?.frame ?? { left: -280, right: 452, top: -500, bottom: 503, x: 64, z: 0 }
@@ -82,6 +88,10 @@ async function start() {
   const walker = createWalker(scene)
   const model = !campus && loadLighthouse()
   const lakeModel = !campus && loadLake()
+  const landmarkReady = campus ? loadLandmark(campus.id, campus.landmarks) : loadZhoushan()
+  const lightBuildings = campus ? lightLandmark : lightZhoushan
+  const carsReady = campus && loadCampusCars(campus)
+  let landmark
   const loader = loadCampus(loading, [walker.ready, loadPortraits()])
   const sky = new T.TextureLoader().load(asset('textures/sky.jpg'))
   sky.colorSpace = T.SRGBColorSpace
@@ -90,6 +100,7 @@ async function start() {
   dusk.colorSpace = T.SRGBColorSpace
   dusk.mapping = T.EquirectangularReflectionMapping
   const kit = makeKit(scene, sky)
+  if (!campus) coastalMaterials(kit)
   const sun = new T.DirectionalLight(),
     ambient = new T.HemisphereLight()
   sun.castShadow = true
@@ -109,7 +120,7 @@ async function start() {
     sun.intensity = evening ? 2.5 : 2.84
     ambient.color.set(evening ? 0xffdfd5 : 0xe1efff)
     ambient.groundColor.set(evening ? 0x967970 : 0xaca199)
-    ambient.intensity = evening ? 1.28 : 1.49
+    ambient.intensity = evening ? 1.28 : data.hillside ? 1.82 : 1.49
     scene.fog = new T.FogExp2(evening ? 0xe9b594 : 0xc3d8e5, evening ? 0.00185 : 0.00146)
     scene.background = evening ? dusk : sky
     kit.glass.envMap = scene.background
@@ -118,6 +129,7 @@ async function start() {
     scene.backgroundIntensity = evening ? 1.12 : 1.13
     night.set(isNight)
     lighthouse?.setNight(isNight)
+    lightBuildings(landmark, isNight, evening, scene.background)
     const current = isNight ? '夜间' : evening ? '黄昏' : '晴昼'
     const next = isNight ? '晴昼' : evening ? '夜间' : '黄昏'
     $('#time').innerHTML = '<i>' + icon(isNight ? 'moon' : evening ? 'sunset' : 'sun') + '</i><span>' + current + '</span>'
@@ -138,20 +150,28 @@ async function start() {
   light()
   await loader.phase(campus ? '正在搭建' + campus.name + '…' : '正在搭建南门和图书馆…')
   const towerModel = await model
-  const entries = campus ? buildDistrict(kit, scene, campus) : architecture(kit, data, ground, towerModel)
+  landmark = await landmarkReady
+  if (landmark) {
+    scene.add(landmark)
+    lightBuildings(landmark, isNight, evening, scene.background)
+  }
+  const entries = campus ? buildDistrict(kit, scene, campus, !!landmark) :
+    architecture(kit, data, ground, towerModel, landmark)
+  if (data.hillside) buildZhijiang(kit, campus, landmark)
   if (!campus) lighthouse = createLighthouse(scene, towerModel, ground)
+  if (!campus) shadePorticos(scene, kit.entryLights)
   const gym = entries.find(e => e.gym)
   const sports = gym ? [...data.sports, gymCourt(gym)] : data.sports
   createSports(scene, sports, kit.colliders, campus ? 0.06 : undefined)
   await loader.phase('正在铺设道路与湖岸…')
-  const routes = campus && branchTraffic(campus)
-  const terrain = campus
+  const routes = campus && branchTraffic(campus, await carsReady)
+  const terrain = data.hillside ? mountainGrounds(scene, kit, campus, routes) : campus
     ? branchGrounds(scene, kit, campus, entries, routes)
     : grounds(scene, kit, data, await lakeModel)
   const { waterUpdate, surfaceHeight } = terrain
   const boundary = campus ? branchPerimeter(campus) : terrain.perimeter
   const nearEdge = campus
-    ? buildPerimeter(kit, boundary.paths, boundary.gates, boundary.rails)
+    ? buildPerimeter(kit, boundary.paths, boundary.gates, boundary.rails, terrain.fenceHeight)
     : terrain.nearEdge
   const edgeNotice = $('#campusEdge')
   if (!campus) {
@@ -172,7 +192,7 @@ async function start() {
     spawn,
     lastDrag = 0
   kit.finish()
-  const interiors = createInteriors(scene, kit, entries)
+  const interiors = createInteriors(scene, kit, entries, !campus)
   const tower = entries.find((e) => e.kind === 'tower')
   const velocity = new T.Vector2(),
     desired = new T.Vector2()
@@ -232,10 +252,10 @@ async function start() {
       if (rides.vehicle) {
         lastDrag = 0
         yaw = rides.vehicle.yaw
-        const { bike, type, kayak } = rides.vehicle
+        const { bike, kayak } = rides.vehicle
         if (kayak) pitch = to === 1 ? -0.28 : -0.285
         else if (bike) pitch = to === 1 ? -0.23 : -0.145
-        else pitch = to === 0 ? -0.288 : grandTourers[type] ? -0.17 : -0.13
+        else pitch = to === 0 ? -0.288 : driverSeat(rides.vehicle) ? -0.17 : -0.13
       }
     }
     mode = to
@@ -252,7 +272,7 @@ async function start() {
     document
       .querySelectorAll('[data-mode]')
       .forEach((el) => el.setAttribute('aria-pressed', Number(el.dataset.mode) === mode))
-    const cockpit = mode === 1 && !!grandTourers[rides.vehicle?.type]
+    const cockpit = mode === 1 && !!driverSeat(rides.vehicle)
     const paddling = mode === 1 && rides.vehicle?.kayak
     camera.near = mode === 2 ? 1.4 : cockpit || paddling ? 0.042 : 0.19
     normalFov = paddling ? 76 : cockpit ? 73 : mode === 1 ? 69 : mode === 2 ? 56 : 52
@@ -499,7 +519,7 @@ async function start() {
           ? 5.5
           : rides.vehicle.type === 'bus'
             ? 10.6
-            : grandTourers[rides.vehicle.type]
+            : driverSeat(rides.vehicle)
               ? 6.8
               : 8.1
       pos.copy(rides.vehicle.position)
@@ -1009,8 +1029,8 @@ async function start() {
           pos.y + 0.94,
           pos.z - Math.cos(bodyAngle) * 0.11,
         )
-      } else if (grandTourers[vehicle?.type]) {
-        driverEye.fromArray(grandTourers[vehicle.type].eye).applyAxisAngle(vertical, vehicle.body.rot)
+      } else if (driverSeat(vehicle)) {
+        driverEye.fromArray(driverSeat(vehicle)).applyAxisAngle(vertical, vehicle.body.rot)
         camera.position.copy(pos).add(driverEye)
       } else
         camera.position.set(
@@ -1062,7 +1082,7 @@ async function start() {
             ? 1.51
             : vehicle.type === 'bus'
               ? 1.95
-              : grandTourers[vehicle.type]
+              : driverSeat(vehicle)
                 ? vehicle.model.h * 0.82
                 : 1.36
         : room?.e.hall
@@ -1224,7 +1244,7 @@ async function start() {
     startFishing: () => fishing.start(), startPaddling,
     setNight, setBeacon: lighthouse?.setBeacon,
   })
-  const params = new URLSearchParams(location.search)
+  const params = new URLSearchParams(search)
   if (params.get('time') === 'night') setNight()
   if (params.get('time') === 'dusk') {
     evening = true
@@ -1275,7 +1295,8 @@ async function start() {
       loading.classList.add('done')
       canvas.inert = hud.inert = false
       const start = params.get('start')
-      const car = traffic.cars.find((v) => v.type === start && grandTourers[v.type])
+      const carType = campus ? branchStart(start, routes.models) : start
+      const car = traffic.cars.find((v) => v.type === carType && driverSeat(v))
       const bike = campus && start === 'bike' && cycles.bikes[0]
       const beacon = !campus && start === 'beacon'
       const index = beacon || car || bike || start === 'south' || start === 'gate' || start === campus?.id ? 0 :

@@ -6,6 +6,8 @@ import { huajiachi } from '../src/branches/huajiachi.js'
 import { chooseCampus, prepareCampus } from '../src/branches/campus.js'
 import { buildDistrict } from '../src/branches/district.js'
 import { branchGrounds } from '../src/branches/gardens.js'
+import { loadCampusCars, branchStart } from '../src/branches/cars.js'
+import { readFile } from 'node:fs/promises'
 import { branchTraffic, campusWalks } from '../src/branches/routes.js'
 import { createTraffic } from '../src/traffic.js'
 import { createBikes } from '../src/bikes.js'
@@ -19,7 +21,7 @@ const noop = () => {}
 
 // Keep actual landmark meshes, collision hulls and furnished-room coordinates.
 // Only labels and batched rendering need stand-ins when running without WebGL.
-function setup(source) {
+function setup(source, detailed = false, fleet = null) {
   const campus = prepareCampus(source)
   const scene = new Scene()
   const colliders = []
@@ -38,7 +40,7 @@ function setup(source) {
       colliders.push({ x, z, w, d, rot, h })
     },
   }
-  const routes = branchTraffic(campus)
+  const routes = branchTraffic(campus, fleet)
   let entries, terrain
   const previous = globalThis.document
   const ctx = new Proxy({}, { get: () => () => ctx })
@@ -47,7 +49,7 @@ function setup(source) {
     createElementNS: () => ({ addEventListener: noop, removeEventListener: noop }),
   }
   try {
-    entries = buildDistrict(kit, scene, campus)
+    entries = buildDistrict(kit, scene, campus, detailed)
     terrain = branchGrounds(scene, kit, campus, entries, routes)
   } finally {
     if (previous) globalThis.document = previous
@@ -85,6 +87,22 @@ test('校区参数优先，原有舟山直达链接和未知校区都回到主�
 for (const source of branches) {
   const { campus, entries, colliders, routes, cars, cycles, height } = setup(source)
   const { name, frame, data, stops, permitted } = campus
+
+  test(name + '加载精建地标后仍可使用原入口、车辆路线和直达点', () => {
+    const full = setup(source, true)
+    assert.deepEqual(full.entries.map((e) => e.name), entries.map((e) => e.name))
+    const cores = source === xixi ? [[28, 82]] : [[-91.05, -265.8], [44.2, -271.8]]
+    for (const [x, z] of cores) {
+      const hull = full.colliders.find((c) => c.x === x && c.z === z && c.h > 15)
+      assert.ok(hull && hull.w >= 19 && hull.d >= 18)
+    }
+    for (const [label, x, z] of stops) {
+      const pos = new Vector3(x, 0, z)
+      moveWithCollisions(pos, 0, 0, full.colliders)
+      assert.ok(Math.hypot(pos.x - x, pos.z - z) < 0.001, label)
+    }
+    assert.deepEqual(full.routes.bikes, routes.bikes)
+  })
 
   function clear(label, x, z) {
     assert.ok(permitted(x, z), label)
@@ -211,5 +229,47 @@ test('华家池水面禁止通行，紫藤长廊桥面从南到北连续可走',
   const [a, b] = c.data.roads.find((r) => r.id === 338125073).points
   for (let i = 0; i <= 100; i++) {
     assert.ok(c.permitted(a[0] + ((b[0] - a[0]) * i) / 100, a[1] + ((b[1] - a[1]) * i) / 100))
+  }
+})
+
+test('西溪与华家池均装配六款 Blender 汽车，保留旧直达链接和行驶车辆接管', async (t) => {
+  const bytes = await readFile(new URL('../public/models/campus-cars.glb', import.meta.url))
+  const url = URL.createObjectURL(new Blob([bytes], { type: 'model/gltf-binary' }))
+  globalThis.campusAssets = { 'models/campus-cars.glb': url }
+  t.after(() => {
+    delete globalThis.campusAssets
+    URL.revokeObjectURL(url)
+  })
+  const fleet = await loadCampusCars()
+  const types = ['m4', 'carrera', 'g63', 'mx5', 'su7', 'mini']
+  assert.deepEqual(Object.keys(fleet), types)
+  for (const type of types) {
+    const old = branchStart(type, false)
+    assert.equal(branchStart(old, true), type)
+    assert.equal(branchStart(type, true), type)
+  }
+  for (const source of branches) {
+    const { cars: api, campus } = setup(source, true, fleet)
+    assert.deepEqual(api.cars.slice(0, 6).map((v) => v.type), types)
+    assert.equal(api.cars.filter((v) => v.body.autonomous).length, 4)
+    for (const car of api.cars) {
+      const label = campus.name + car.name
+      assert.ok(car.drawModel && car.spawn && car.model.eye.every(Number.isFinite), label)
+      assert.equal(api.nearest(car.spawn), car, label)
+      assert.ok(api.enter(car), label)
+      assert.equal(car.body.autonomous, false)
+      const camera = { position: car.position.clone().add(new Vector3(...car.model.eye)) }
+      const root = car.drawModel(0, camera)
+      const wheel = root.getObjectByName(car.type + '_wheel_detail_LF')
+      assert.equal(root.getObjectByName(car.type + '_driver_detail').visible, false)
+      assert.ok(Math.abs(wheel.position.y - car.model.wheel) < 0.0001, label)
+      for (let i = 0; i < 9; i++) api.drive(car, 1 / 30, 1, 0.6, false, [])
+      car.drawModel(0.2, camera)
+      assert.ok(Math.abs(wheel.rotation.x) > 0.01 && Math.abs(wheel.rotation.y) > 0.01, label)
+      api.drive(car, 1 / 30, 0, 0, true, [])
+      car.drawModel(0.3, camera)
+      assert.ok(root.getObjectByName(car.type + '_shell_brake').material.emissiveIntensity > 1, label)
+      assert.ok(api.exit(car), label)
+    }
   }
 })

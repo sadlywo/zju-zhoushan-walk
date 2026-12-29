@@ -3,7 +3,7 @@ import { inside } from './grounds.js'
 // The playable part of a campus includes a small forecourt outside its gate.
 // Keep the fence along the land boundary except where it meets this forecourt.
 export const forecourtRadius = 24
-export function branchPerimeter({ id, data, stops }) {
+export function branchPerimeter({ id, data, stops, gateway }) {
   const [, x, z] = stops[0]
   const ring = data.boundary
   const paths = [], rails = [], gates = []
@@ -41,6 +41,6 @@ export function branchPerimeter({ id, data, stops }) {
     rails.push(Array.from({length: count + 1}, (_, i) => onCircle(from + turn * i / count)))
   }
   // The named gates are inset from the mapped property line.
-  gates.push(id === 'xixi' ? [[25, 370.2], [65, 367.8]] : [[-412.5, -183], [-409, -153]])
+  gates.push(gateway ?? (id === 'xixi' ? [[25, 370.2], [65, 367.8]] : [[-412.5, -183], [-409, -153]]))
   return { paths, gates, rails }
 }

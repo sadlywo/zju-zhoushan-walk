@@ -199,7 +199,7 @@ export function makeKit(scene, sky, shared = null) {
     p.position.set(x, y, z)
     p.rotation.y = rot
   }
-  function roof(x, y, z, w, d, rise, rot = 0, gabled = false) {
+  function roof(x, y, z, w, d, rise, rot = 0, gabled = false, covering = roofMat) {
     if (d > w) {
       ;[w, d] = [d, w]
       rot += PI / 2
@@ -259,7 +259,7 @@ export function makeKit(scene, sky, shared = null) {
     g.setAttribute('position', new T.Float32BufferAttribute(vs, 3))
     g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
     g.computeVertexNormals()
-    grouped(g, roofMat)
+    grouped(g, covering)
     // The teaching wings have a short hip below a vented triangular gable.
     // Layer the projecting fascia, pale bargeboards and louvres as one mesh.
     if (gabled) {

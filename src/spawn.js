@@ -4,8 +4,8 @@ import { dress, looks, builds } from './appearance.js'
 import { faces, defaultFace, updatePortrait } from './faces.js'
 import { $, icon, notify } from './ui.js'
 import { stops as homeStops } from './locations.js'
+import { readProfile, saveOutfit, saveProfile } from './explorerProfile.js'
 
-const outfitKey = 'zju.explorer.outfit.1'
 function portrait(walker) {
   const canvas = $('#preview')
   const renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: true })
@@ -120,18 +120,11 @@ function portrait(walker) {
 }
 
 export function createSpawn(walker, map, handlers, campus) {
-  const saveKey = (campus?.id ?? 'zhoushan') + '.explorer.3'
+  const campusId = campus?.id ?? 'zhoushan'
   const stops = campus?.stops ?? homeStops
   let pref = {}
   try {
-    pref = JSON.parse(localStorage.getItem(saveKey)) || {}
-    const outfit = JSON.parse(localStorage.getItem(outfitKey) || localStorage.getItem('zhoushan.explorer.3'))
-    if (outfit) {
-      pref.look = outfit.look
-      pref.face = outfit.face
-      pref.build = outfit.build
-      pref.pack = outfit.pack
-    }
+    pref = readProfile(localStorage, campusId, stops)
   } catch {}
   let custom = handlers.valid(pref.custom) ? pref.custom : null
   let selected = Number.isInteger(pref.look) && looks[pref.look] ? pref.look : 0,
@@ -175,7 +168,8 @@ export function createSpawn(walker, map, handlers, campus) {
     add(String(i), pt[0], '#choices', '<b>' + String(i + 1).padStart(2, '0') + '</b>' + pt[0], pt),
   )
   if (!campus) add('pool', '圆池馆', '#special', icon('pin') + '圆池馆')
-  add('car', '郭少的 M4 旁', '#special', icon('car') + '郭少的 M4')
+  const mainCar = campus ? '宝马 M4' : '郭少的 M4'
+  add('car', mainCar + ' 旁', '#special', icon('car') + mainCar)
   add('bike', '单车旁', '#special', icon('bike') + '单车旁')
   const marker = add('saved', '自定锚点', '#special', icon('pin') + '自定锚点')
   if (!targets.has(anchor) || (anchor === 'saved' && !custom)) anchor = '0'
@@ -246,8 +240,7 @@ export function createSpawn(walker, map, handlers, campus) {
   }
   function persist() {
     try {
-      localStorage.setItem(outfitKey, JSON.stringify({ look: selected, face, build, pack }))
-      localStorage.setItem(saveKey, JSON.stringify({ look: selected, face, build, pack, anchor, custom }))
+      saveProfile(localStorage, campusId, stops, { look: selected, face, build, pack }, anchor, custom)
     } catch {
       notify('浏览器未允许保存，本次漫游中仍可使用')
     }
@@ -281,14 +274,14 @@ export function createSpawn(walker, map, handlers, campus) {
   $('#personal').onclick = $('#campusMenu').onclick = open
   for (const button of document.querySelectorAll('#campuses button')) {
     const id = button.dataset.campus
-    const current = id === (campus?.id ?? 'zhoushan')
+    const current = id === campusId
     button.setAttribute('aria-pressed', current)
     button.onclick = () => {
       if (current) return
       // Recreate only the selected world. A full navigation also releases
       // WebGL textures on small devices and works in the single-file edition.
       try {
-        localStorage.setItem(outfitKey, JSON.stringify({ look: choice, face: draftFace, build: draftBuild, pack: draftPack }))
+        saveOutfit(localStorage, { look: choice, face: draftFace, build: draftBuild, pack: draftPack })
       } catch {}
       const url = new URL(location.href)
       url.searchParams.delete('start')

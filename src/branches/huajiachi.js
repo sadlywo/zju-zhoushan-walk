@@ -2,6 +2,7 @@
 // university's photo gallery (sources in meta) with estimated heights and bays.
 import * as T from 'three'
 import { canvasMap, local, random, PI } from '../kit.js'
+import { sculpture } from './steeds.js'
 import { courtFor } from '../court.js'
 import data from './huajiachi.json' with { type: 'json' }
 
@@ -11,12 +12,13 @@ const stops = [
   ['植物园', -375, -198, 0, undefined, -0.02, 'garden'],
   ['紫藤长廊', -333, -179, PI - 0.076, undefined, -0.066, 'wisteria'],
   ['阡陌之舞', -252, -246, -0.41, undefined, -0.121, 'farm'],
-  ['中心大楼', -26, -273, -0.013, undefined, 0.044, 'center'],
+  ['中心大楼', -26, -273, -0.093, undefined, 0.085, 'center'],
   ['和平岛', -31.73, -216, -2.897, undefined, -0.05, 'island'],
   ['图书馆', 68, -259, 2.68, undefined, 0.212, 'library'],
-  ['奋进广场', 197, 2, 0, undefined, 0.018, 'plaza'],
+  ['奋进广场', -26, -288, 0.137, undefined, 0.097, 'plaza'],
   ['篮球场', ...court.start, undefined, -0.054, 'basketball'],
-  ['西大楼', -92, -231, 0.025, undefined, 0.095, 'brick'],
+  ['西大楼', -92, -231, -0.137, undefined, 0.218, 'brick'],
+  ['东大楼', 44, -236, 0.167, undefined, 0.218, 'east'],
 ]
 
 const clearings = [
@@ -30,6 +32,7 @@ const clearings = [
   [-375, -219, 6],
   [-375, -231, 7],
   [-375, -242, 7],
+  [-26, -259, 7],
   [-26, -277, 20],
   [-26, -303, 34],
   [-26, -324, 25],
@@ -39,7 +42,8 @@ const clearings = [
   [-41, -193, 8],
   [-90, -243, 14],
   [44, -248, 14],
-  [197, -27, 41],
+  [44.5, -256, 11],
+  [-91, -250, 11],
   [-254, -276, 54],
   [-254, -307, 42],
   ...stops.map(([, x, z]) => [x, z, 7]),
@@ -71,7 +75,7 @@ function frame(kit, x, z, a = 0) {
 }
 
 // Colour instances share one low-poly mesh per location, including petals,
-// branch tips, vines, clipped shrubs, lily pads and the stone sculpture.
+// branch tips, vines, clipped shrubs and lily pads.
 function garden(name, detail = 0) {
   const parts = []
   function add(x, y, z, rx, ry, rz, tint, rot = 0, lean = 0) {
@@ -255,13 +259,13 @@ export const huajiachi = {
     { center: local(-332.3, -174.1, 0.076, 0, 62.5), w: 5.15, d: 125, y: 0.059, angle: 0.076 },
     { center: [-34.5, -205], w: 3.95, d: 10, y: 0.074, angle: Math.atan2(-4, 16) },
   ],
-  build(kit, scene) {
+  build(kit, scene, detailed) {
     const rand = random(1934)
     westGate(kit)
     botanicalGarden(kit, scene, rand)
     causeway(kit, scene, rand)
     island(kit, scene, rand)
-    teachingWings(kit)
+    teachingWings(kit, scene, detailed)
     forecourt(kit, scene, rand)
     demonstrationPlots(kit, scene, rand)
     sculpture(kit, scene)
@@ -598,7 +602,8 @@ function island(kit, scene, rand) {
 
 // The mirrored red-brick wings have open courts facing outward and taller
 // four-storey entrance pavilions. Do not close the courtyards with a hull.
-function teachingWings(kit) {
+function teachingWings(kit, scene, detailed) {
+  const shrubs = garden('东西大楼 · 门前黄杨', 1)
   const tile = new T.MeshLambertMaterial({
     color: new T.Color(3.9, 0.89, 0.42),
     map: kit.tiles,
@@ -654,16 +659,59 @@ function teachingWings(kit) {
   }
   function block(x, z, w, d, n, rot, sign = '') {
     const center = !n
-    const height = center ? (sign ? 27 : 23.5) : n * 4.04 + 0.6
-    const floors = center ? (sign ? 7 : 6) : n
+    const height = center ? 23.5 : n * 4.04 + 0.6
+    const floors = center ? 6 : n
     const { box, wall, label } = frame(kit, x, z, rot)
     wall(0, 0, w, d, height)
-    box(0, height / 2, 0, w, height, d, center ? kit.stone : kit.brick, center ? 0xffceb4 : 0xffe3cd)
-    if (center) {
-      for (let j = 1; j < floors; j++) {
-        box(0, (j * height) / floors, 0, w + 0.39, 0.22, d + 0.39, 0xf2e3d4)
-        box(0, (j * height) / floors - 0.19, 0, w + 0.2, 0.13, d + 0.2, 0xccafa2)
+    if (detailed && !center) {
+      if (!sign) return
+      const face = d / 2
+      const { point } = frame(kit, x, z, rot)
+      wall(0, face + 1.63, 10.8, 3.28, 4.8)
+      const [px, pz] = point(0, face + 2.59)
+      kit.poster(px, 5.52, pz, 2.42, 0.69, rot, (g, W, H) => {
+        g.fillStyle = '#d0b89b'
+        g.fillRect(0, 0, W, H)
+        g.font = 'bold ' + H * 0.93 + 'px KaiTi, STKaiti, serif'
+        g.textBaseline = 'middle'
+        g.textAlign = 'center'
+        g.shadowBlur = 4
+        g.shadowOffsetY = H * 0.03
+        g.shadowColor = '#241606aa'
+        for (const [i, c] of [...sign].entries()) {
+          g.fillStyle = '#c7b68f'
+          g.fillText(c, W * (i + 0.5) / 3, H * 0.52)
+          g.fillStyle = '#35413b'
+          g.fillText(c, W * (i + 0.5) / 3, H * 0.48)
+        }
+      })
+      for (const s of sides) {
+        wall(s * 5.75, face + 1.62, 1.78, 2.35, 1.92)
+        const [u, v] = point(s * 5.75, face + 1.62)
+        for (let i = 0; i < 7; i++) {
+          const a = (i * PI) / 3
+          shrubs.add(u + Math.cos(a)*0.43, 1.34 + (i === 6 ? .28 : 0),
+            v + Math.sin(a)*.48, .55, .55, .55, i%2 ? 0x496629 : 0x638039)
+        }
       }
+      return
+    }
+    if (center) {
+      box(0, height / 2, 0, w, height, d, 0xe3b8af)
+      if (sign) {
+        // A set-back row of seven bays breaks the long horizontal roof line.
+        box(0, height + 1.58, -0.35, 32, 3.4, d - 1.4, 0xe9bfba)
+        box(0, height + 3.32, -0.35, 33.2, 0.63, d - 0.54, 0xfffcf1)
+        for (let i = -3; i <= 3; i++) {
+          for (const s of sides) {
+            const v = s * (d / 2 - 0.67) - 0.35
+            box(i * 3.7, height + 1.69, v, 2.14, 1.68, 0.2, kit.glass)
+            box(i * 3.7, height + 1.69, v + s * 0.14, 0.069, 1.7, 0.08, ink)
+          }
+        }
+      }
+    } else {
+      box(0, height / 2, 0, w, height, d, kit.brick, 0xffe3cd)
     }
     box(0, 0.48, 0, w + 0.13, 0.96, d + 0.13, kit.stone, 0xb5aa9e)
     box(0, height - 0.25, 0, w + 1.25, 0.46, d + 1.25, center ? 0xe4ddd2 : pale)
@@ -671,21 +719,41 @@ function teachingWings(kit) {
     if (!center) tiledRoof(x, z, rot, w + 1.68, d + 1.68, height + 0.094)
     else {
       for (const s of sides) box(0, height + 0.31, (s * d) / 2, w + 0.24, 0.63, 0.22, pale)
-      for (let i = -1; i <= 1; i++) box(i * (w * 0.31), height + 0.76, 0, 4.1, 1.52, 3.2, 0x8b8a83)
+      for (const side of sides) {
+        const u = side * w * 0.31
+        box(u, height + 0.76, 0, 4.1, 1.52, 3.2, 0x8b8a83)
+        for (let j = 0; j < 4; j++) box(u, height + 0.57 + j * 0.19, 1.64, 3.92, 0.09, 0.13, 0x586261)
+      }
     }
     for (let side = 0; side < 4; side++) {
       const span = side % 2 ? d : w,
         front = (side % 2 ? w : d) / 2
       const facade = frame(kit, x, z, rot + (side * PI) / 2).box
       const count = Math.max(2, Math.floor(span / (center ? 3.4 : 3.88)))
+      const frontBay = center && side === 0
+      if (frontBay) {
+        for (let k = 0; k <= count; k++) {
+          const u = span * (k / count - 0.5)
+          facade(u, height / 2, front + 0.16, 0.264, height - 0.51, 0.47, 0xfff5ea)
+        }
+      }
       for (let j = 0; j < floors; j++) {
         const y = ((j + 0.55) * height) / floors
         for (let i = 0; i < count; i++) {
           const u = span * ((i + 0.5) / count - 0.5)
-          if (side === 0 && sign && Math.abs(u) < 5.3 && j < 3) continue
+          if (side === 0 && sign && Math.abs(u) < 5.3 && j < (center ? 1 : 3)) continue
           const width = (span / count) * (center ? 0.57 : 0.58)
           facade(u, y, front + 0.02, width + 0.2, 2.39, 0.16, center ? 0xb89080 : 0xe7c9aa)
           facade(u, y, front + 0.115, width, 2.19, 0.09, kit.glass)
+          if (frontBay) {
+            facade(u, y, front + 0.198, 0.064, 2.15, 0.076, 0x425057)
+            facade(u, y + 0.53, front + 0.198, width, 0.067, 0.076, 0x425057)
+            if (j > 0 && i % 2 === 0 && (i + j * 3) % 7 !== 0) {
+              const a = u + width * 0.5 + 0.43
+              facade(a, y - 0.95, front + 0.39, 0.84, 0.63, 0.64, 0xeee5d9)
+              facade(a, y - 0.95, front + 0.73, 0.63, 0.45, 0.055, 0x9b9a8c)
+            }
+          }
           if (!center) {
             facade(u, y, front + 0.17, 0.066, 2.18, 0.058, bronze)
             facade(u, y + 0.56, front + 0.19, width, 0.063, 0.05, bronze)
@@ -699,6 +767,20 @@ function teachingWings(kit) {
     }
     if (!sign) return
     const face = d / 2
+    if (center) {
+      box(0, 2.03, face + 0.075, 31.84, 4, 0.5, 0x494d47)
+      for (let j = -4; j <= 4; j++)
+        box(j * 3.58, 1.94, face + 0.46, 3.09, 3.77, 0.3, kit.glass)
+      for (let j = -4.5; j < 5; j++)
+        box(j * 3.58, 2.07, face + 1.74, 0.6, 4.1, 1.1, 0xe9e4d8)
+      box(0, 4.08, face + 1.4, 33.53, 0.61, 3.17, 0xfff7e7)
+      box(0, 4.05, face + 3.07, 5.58, 0.85, 0.22, 0x414a49)
+      label(sign, 0, 4.05, face + 3.2, 3.6, 0.65)
+      for (let j = 0; j < 4; j++)
+        box(0, 0.1 + j * 0.094, face + 2 - j * 0.17, 32.91, 0.15, 4 - j * 0.34, 0xbfae9e)
+      wall(0, face + 2, 32.91, 4, 4.2)
+      return
+    }
     // Recessed-looking stone lintels, canopy and entrance doors.
     box(0, 6.58, face + 0.11, 10.48, 12.7, 0.39, kit.stone, 0xe6cbb2)
     for (const s of [-1, 0, 1]) {
@@ -728,6 +810,7 @@ function teachingWings(kit) {
   block(78.45, -272.5, 48.8, 19.2, 3, 0.022)
   block(42, -297.1, 16.1, 32.1, 3, 0.022)
   block(59, -322, 51.7, 17.2, 3, 0.022)
+  if (detailed) scene.add(shrubs.finish())
   block(-26.9, -364.6, 93.2, 22.8, 0, 0.02, '中心大楼')
   block(-99.3, -360.9, 50.8, 16.8, 0, 0.02)
   block(44.6, -365, 49.4, 16.8, 0, 0.02)
@@ -770,87 +853,192 @@ function demonstrationPlots(kit, scene, rand) {
   scene.add(crops.finish())
 }
 
-function sculpture(kit, scene) {
-  // The rearing horse at 奋进广场, built in local silhouette facing west.
-  const horse = garden('奋进广场 · 奔马', 2)
-  const { box, label, wall } = frame(kit, 197, -24)
-  const stone = 0xb8876b
-  for (let i = 0; i < 5; i++) box(0, 0.16 + i * 0.31, 0, 11 - i, 0.34, 6 - 0.5 * i, kit.stone, 0xa8937c)
-  wall(0, 0, 11, 6, 6)
-  box(0, 1.26, 3.65, 3.3, 2.52, 0.88, 0x8f463a)
-  wall(0, 3.65, 3.3, 0.88, 2.5)
-  label('求是', 0, 1.28, 4.12, 2.14, 1.09, 'gold')
-  const add = (x, y, z, rx, ry, rz, tilt = 0, tint = stone) =>
-    horse.add(197 + x, 1.53 + y, -24 + z, rx, ry, rz, tint, 0, tilt)
+function forecourt(kit, scene, rand) {
+  // The two existing water polygons meet at the rockery. Keep their shared
+  // edge and trim the paving to the same outline as the water collision.
+  const pool = data.water.find((w) => w.id === 516169260).points
+  const basin = data.water.find((w) => w.id === 516169259).points
+  const edge = [basin[7], ...pool.slice(0, 14)]
+  const cx = -26.06, cz = -303.87
+  const paving = canvasMap(512, 512, (g) => {
+    g.fillStyle = '#868172'
+    g.fillRect(0, 0, 512, 512)
+    for (let j = 0; j < 8; j++) {
+      for (let i = -1; i < 4; i++) {
+        const x = i * 128 + (j % 2) * 64
+        g.fillStyle = ['#c5bfae', '#b7b4aa', '#cbc4b6', '#c6c3ba'][(j * 3 + i * i) % 4]
+        g.fillRect(x, j * 64, 126, 62)
+        g.fillStyle = '#f9f1e75d'
+        g.fillRect(x, j * 64, 126, 1)
+      }
+    }
+    const grain = random(757)
+    for (let i = 0; i < 8800; i++) {
+      g.fillStyle = i % 2 ? '#2e191112' : '#fffcef32'
+      g.fillRect(grain() * 512, grain() * 512, 1 + grain() * 2, 1.4)
+    }
+  })
+  paving.wrapS = paving.wrapT = T.RepeatWrapping
+  const stone = new T.MeshLambertMaterial({ map: paving })
+  const rose = new T.MeshLambertMaterial({ map: paving, color: 0xc67558 })
+  function pave(points, y, material) {
+    const shape = new T.Shape(points.map(([x, z]) => new T.Vector2(x, -z)))
+    const g = new T.ShapeGeometry(shape)
+    const uv = g.attributes.uv
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) + 26) / 3.6, uv.getY(i) / 3.6)
+    kit.grouped(g.rotateX(-PI / 2).translate(0, y, 0), material, false)
+  }
+  pave([
+    [-50, -308.4], [-50, -294], [-36, -294], [-28.2, -290],
+    [-28.2, -255], [-23.8, -255], [-23.8, -290], [-16, -294], [-2, -294],
+    [-2, -310], basin[8], ...edge, basin[1],
+  ], 0, stone)
+  pave([[-27.8, -255], [-24.2, -255], [-24.2, -291.3], [-27.8, -291.3]], 0.005, rose)
+  const arc = new T.RingGeometry(8.67, 9.06, 72, 1, 2.72, 4.14)
+  kit.grouped(arc.rotateX(-PI / 2).translate(cx, 0.009, cz), rose, false)
+  // Jointed coping continues along the two side basins. The central
+  // recess on the north edge is occupied by the horse monument.
+  function rim(points, height, width) {
+    for (let i = 1; i < points.length; i++) {
+      const [a, b] = points[i - 1], [u, v] = points[i]
+      const angle = Math.atan2(u - a, v - b), length = Math.hypot(u - a, v - b)
+      const x = (u + a) / 2, z = (v + b) / 2
+      kit.box(x, height / 2, z, width, height, length + 0.12, kit.stone, angle, 0x938f84)
+      kit.box(x, height + 0.047, z, width + 0.11, 0.094, length + 0.074, kit.stone, angle, 0xd7cfbc)
+    }
+  }
+  rim([[-37.2, -323.2], basin[0], basin[1], edge.at(-1)], 0.29, 0.38)
+  rim([edge[0], basin[8], basin[9], [-14.8, -323.5]], 0.29, 0.38)
+  rim(basin.slice(2, 8), 0.21, 0.87)
+  const arcStart = Math.atan2(cz - edge.at(-1)[1], edge.at(-1)[0] - cx)
+  const arcEnd = 2 * PI + Math.atan2(cz - edge[0][1], edge[0][0] - cx)
+  const delta = (arcEnd - arcStart) / 48
+  for (let i = 0; i < 48; i++) {
+    const a = arcStart + (i + 0.5) * delta
+    const x = cx + Math.cos(a) * 8.12, z = cz - Math.sin(a) * 8.12
+    kit.box(x, 0.14, z, 0.43, 0.29, 8.36 * delta, kit.stone, a, 0x968777)
+    kit.box(x, 0.332, z, 0.58, 0.102, 8.19 * delta, kit.stone, a, i % 3 ? 0xe4daca : 0xd4cabc)
+  }
+  poolRocks(kit, rand, cx, cz)
+  const plants = garden('奋进广场 · 花圃与睡莲')
+  flowerBeds(kit, scene, rand, plants)
   for (const side of sides) {
-    for (let i = 0; i < 20; i++) {
-      const angle = (PI * i) / 20
-      add(
-        Math.cos(angle) * 3.8,
-        0.12,
-        side * Math.sin(angle) * 1.95,
-        0.59,
-        0.25,
-        0.54,
-        0.13,
-        i % 2 ? 0x457837 : 0x5c8c39,
-      )
-    }
-    for (let j = 0; j < 17; j++) {
-      const x = side * (6 + Math.cos(j * 0.36) * 1.5)
-      add(x, -0.72, -2.47 + Math.sin(j * 0.36) * 1.5, 0.9, 1.14, 0.88, j * 0.21, j % 2 ? 0x436e30 : 0x679449)
+    for (let i = 0; i < 58; i++) {
+      const x = cx + side * (11.7 + rand() * 6.9), z = -311.4 - rand() * 9.4
+      const r = 0.23 + rand() * 0.25
+      plants.add(x, 0.046 + rand() * 0.036, z, r, 0.044, r * 0.82, i % 3 ? 0x547838 : 0x729648, i, rand() * 0.17)
+      if (i % 6) continue
+      for (let j = 0; j < 8; j++) {
+        const a = j * PI / 4
+        plants.add(x + Math.cos(a) * 0.093, 0.144, z - Math.sin(a) * 0.093,
+          0.101, 0.12, 0.064, j % 2 ? 0xffbed3 : 0xf17896, a, -0.91)
+      }
+      plants.add(x, 0.197, z, 0.09, 0.064, 0.09, 0xffc651)
     }
   }
-  add(0.3, 0.97, 0, 1.2, 1.5, 0.83)
-  add(-0.24, 2.5, 0, 2.12, 0.92, 0.87, -0.4)
-  add(1.12, 1.97, 0, 0.93, 0.94, 0.89)
-  add(-1.56, 3.6, 0, 0.69, 1.29, 0.71, 0.31)
-  add(-2.22, 4.4, 0, 0.49, 0.95, 0.47, -0.62)
-  for (const s of sides) {
-    add(-1.89, 5.03, s * 0.28, 0.15, 0.35, 0.11, -0.2)
-    add(-2.31, 4.58, s * 0.396, 0.066, 0.068, 0.066, 0, ink)
-    add(-1.68, 2.96, s * 0.59, 0.88, 0.27, 0.31, -0.5)
-    add(-2.44, 2.74, s * 0.59, 0.21, 0.69, 0.24, -0.34)
-    add(1.02, 1.32, s * 0.58, 0.44, 0.72, 0.39, 0.46)
-    add(1.37, 0.61, s * 0.58, 0.24, 0.74, 0.22, 0.37)
-  }
-  for (let i = 0; i < 12; i++) {
-    add(-1.8 + i * 0.131, 4.84 - i * 0.091, 0, 0.34, 0.24, 0.52, -0.24, 0x92654e)
-    add(1.64 + i * 0.189, 2.12 + 0.34 * Math.sin(i * 0.41), 0, 0.54, 0.39, 0.29, 0.11, 0x9c6a54)
-  }
-  scene.add(horse.finish())
+  scene.add(plants.finish())
 }
 
-function forecourt(kit, scene, rand) {
-  // Garden axis between East and West Hall, with a circular stone border.
-  kit.box(-26, 0.017, -294, 4, 0.03, 83, 0xc1afa0, 0.018)
-  kit.box(-26, 0.018, -304, 69, 0.031, 6, 0xc1afa0, 0.018)
-  const flowers = garden('中心大楼 · 花坛', 1)
-  for (const s of sides) {
-    for (let row = 0; row < 3; row++) {
-      const x = -26 + s * (3.68 + row * 0.93)
-      kit.box(x, 0.093, -280, 0.92, 0.18, 24, 0x5c7434)
-      for (let j = 0; j < 120; j++) {
-        const X = x + rand() * 0.78 - 0.39,
-          z = -292 + rand() * 24
-        flowers.add(X, 0.22, z, 0.245, 0.32, 0.22, rand() > 0.5 ? 0x56762d : 0x6f933c)
-        flowers.add(X, 0.46 + rand() * 0.12, z, 0.129, 0.13, 0.125, [0xd54844, 0xffa648, 0xffdf90][row])
+// Rough split grey limestone on the low shelf in front of the plinth.
+// Displace coincident vertices identically so the facets stay watertight.
+function poolRocks(kit, rand, cx, cz) {
+  const mat = new T.MeshLambertMaterial({ vertexColors: true })
+  for (let i = 0; i < 32; i++) {
+    const x = (i / 31 - 0.5) * 12.8
+    const z = cz - Math.sqrt(8.12 ** 2 - x * x) + (i % 2 ? 0.44 : -0.14)
+    const height = (0.31 + rand() * 0.63) * (Math.abs(x) < 2 ? 0.62 : 1)
+    const width = 0.28 + rand() * 0.46
+    const g = new T.IcosahedronGeometry(1, 2)
+    const p = g.attributes.position
+    const colors = []
+    const shade = new T.Color(i % 2 ? 0x857f72 : 0x68665f)
+    for (let j = 0; j < p.count; j++) {
+      const a = p.getX(j), b = p.getY(j), c = p.getZ(j)
+      const crack = Math.cos(12 * b + 5 * a + i) * Math.cos(9 * c - b)
+      const s = 0.88 + 0.18 * crack + 0.23 * Math.sin(a * 5 - b * 4 + c * 3 + i)
+      p.setXYZ(j, (a * s + b * 0.21) * width, b * s * height, c * s * 0.52)
+      colors.push(...shade.clone().multiplyScalar(0.87 + b * 0.3 + crack * 0.27).toArray())
+    }
+    g.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+    g.computeVertexNormals()
+    kit.grouped(g.rotateY(i * 1.7).translate(cx + x, 0.23 + height * 0.43, z), mat)
+  }
+}
+
+// One low, spreading spray with five open blooms. Shape the petals towards
+// the sun so both the walking view and the overhead view show the flowers.
+function flowerBeds(kit, scene, rand, plants) {
+  const vertices = [], colors = []
+  function triangle(a, b, c, tint) {
+    vertices.push(...a, ...b, ...c)
+    const color = new T.Color(tint).toArray()
+    colors.push(...color, ...color, ...color)
+  }
+  for (let i = 0; i < 15; i++) {
+    const a = i * 2.4
+    const spread = 0.17 + 0.086 * Math.sin(i * 7)
+    const y = 0.08 + (i % 5) * 0.026
+    const tip = [Math.cos(a) * spread, y, Math.sin(a) * spread]
+    for (const s of sides) {
+      const flank = [tip[0] * 0.6 + s * Math.sin(a) * 0.061, y * 0.92, tip[2] * 0.6 - s * Math.cos(a) * 0.061]
+      triangle([0, 0, 0], tip, flank, s > 0 ? 0x5f943d : 0x92af4b)
+    }
+  }
+  for (let i = 0; i < 5; i++) {
+    const x = i ? Math.cos(i * 1.57) * 0.134 : 0
+    const z = i ? Math.sin(i * 1.57) * 0.134 : 0
+    const y = i ? 0.142 + (i % 3) * 0.02 : 0.239
+    const middle = [x, y, z]
+    triangle([0, 0, 0], middle, [x - 0.015, y, z + 0.008], 0x528043)
+    for (let j = 0; j < 5; j++) {
+      const a = 2 * PI * j / 5 + i
+      const petal = (da, r, h) => [x + r * Math.cos(a + da), y + h, z + r * Math.sin(a + da)]
+      const left = petal(-0.48, 0.067, 0.039), right = petal(0.48, 0.067, 0.039)
+      triangle(middle, left, right, i % 2 ? 0xffebda : 0xfffbef)
+      triangle(left, right, petal(0, 0.078, 0.03), 0xffcfce)
+      triangle([x, y + 0.026, z], petal(-0.63, 0.023, 0.014), petal(0.63, 0.023, 0.014), 0xffb834)
+    }
+  }
+  const flowers = []
+  function bed(x, z, w, d, rows, count) {
+    kit.box(x, 0.073, z, w, 0.158, d, kit.stone, 0, 0xcbb9a5)
+    kit.box(x, 0.187, z, w - 0.19, 0.096, d - 0.19, 0x426227)
+    for (const s of sides) {
+      for (let i = 0; i < d * 2.5; i++) {
+        plants.add(x + s * (w / 2 - 0.25), 0.27, z - d / 2 + 0.2 + i * 0.4,
+          0.27, 0.19 + rand() * 0.09, 0.32, i % 2 ? 0x4c7c32 : 0x638837, rand())
+      }
+    }
+    for (let i = 0; i < rows; i++) {
+      for (let j = 0; j < count; j++) {
+        const X = x + ((i + 0.5) / rows - 0.5) * (w - 0.81) + rand() * 0.1 - 0.05
+        const Z = z + ((j + 0.5) / count - 0.5) * (d - 0.2) + rand() * 0.1 - 0.05
+        const color = [0xff6873, 0xffba4e, 0xfff7cb, 0xff8594][(Math.floor(j / 5) + Math.min(i, rows - 1 - i)) % 4]
+        flowers.push([X, Z, color])
       }
     }
   }
-  for (const s of sides) {
-    kit.box(-26 + s * 26, 0.21, -304, 6, 0.39, 5, 0x587437)
-    for (let i = 0; i < 145; i++) {
-      const x = -26 + s * (23.5 + rand() * 5),
-        z = -306.06 + rand() * 4
-      flowers.add(x, 0.59, z, 0.26, 0.27, 0.26, i % 2 ? 0xebb665 : 0xd55943, rand() * 6)
-    }
+  for (const side of sides) {
+    // Leave a five-metre gap down the central path, including the spawn.
+    for (const z of [-274.4, -285.6]) bed(-26 + 3.55 * side, z, 2, 9.6, 3, 21)
+    bed(-26 + 16.6 * side, -300.7, 4.1, 4.1, 7, 8)
   }
-  for (let j = 0; j < 64; j++) {
-    const a = (PI * j) / 32
-    const x = -26.04 + 8.97 * Math.cos(a),
-      z = -303.9 - 8.97 * Math.sin(a)
-    kit.box(x, 0.17, z, 0.48, 0.33, 0.91, kit.stone, a)
-  }
-  scene.add(flowers.finish())
+  const geometry = new T.BufferGeometry()
+  geometry.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
+  geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+  geometry.computeVertexNormals()
+  const material = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })
+  const mesh = new T.InstancedMesh(geometry, material, flowers.length)
+  mesh.name = '奋进广场 · 花带'
+  mesh.receiveShadow = true
+  const plant = new T.Object3D()
+  flowers.forEach(([x, z, color], i) => {
+    plant.position.set(x, 0.23, z)
+    plant.scale.set(1.14, 0.89 + rand() * 0.42, 1.14)
+    plant.rotation.y = rand() * 2 * PI
+    plant.updateMatrix()
+    mesh.setMatrixAt(i, plant.matrix)
+    mesh.setColorAt(i, new T.Color(color))
+  })
+  scene.add(mesh)
 }

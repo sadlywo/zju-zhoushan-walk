@@ -111,7 +111,7 @@ def export(root):
         elif wid in [338149654, 338125071, 516169258]:
             area("green", name or ("试验田" if wid == 338125071 else ""), pts, "grass", wid)
         elif wid == 338149668:
-            area("parking", "奋进广场", pts, "square", wid)
+            area("parking", "东南广场", pts, "square", wid)
 
     # Connect lakeside paths, garden and minor residential lanes missing in the extract.
     for pts in [

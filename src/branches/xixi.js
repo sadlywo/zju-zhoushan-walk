@@ -10,7 +10,7 @@ const stops = [
   ['西溪南门', 47.4, 380.5, 0.144, undefined, -0.055, 'south'],
   ['世纪之光', 41, 311, 0.108, undefined, 0.097, 'century'],
   ['田家炳书院', 92, 186, 1.26, undefined, 0.14, 'academy'],
-  ['图书馆南楼', 34, 151, 0.091, undefined, 0.268, 'library'],
+  ['图书馆南楼', 34, 151, 0.04, undefined, 0.227, 'library'],
   ['教学主楼', 100, 137, 0.835, undefined, 0.23, 'main'],
   ['西二教学楼', 3, 296, -1.3, undefined, 0.136, 'west'],
   ['田径运动场', -87, -120, -1.83, undefined, -0.12, 'track'],
@@ -243,13 +243,17 @@ function century(kit, plant) {
   )
 }
 
-function academicBuildings(kit, plant) {
+function academicBuildings(kit, plant, detailed) {
   // Local façade facing +Z, with independent rear windows and roof edges.
   function wing(x, z, w, d, rot, floors, style) {
     const { block, solid } = frame(kit, x, z, rot)
     const old = style === 'west',
       library = style === 'library',
       tower = style === 'tower'
+    if (library && detailed) {
+      solid(0, 0, w, d, floors === 9 ? 38.3 : w > 20 ? 22.2 : 26)
+      return
+    }
     const h = 3.78 * floors + 0.65
     const face = old ? 0xf3d18c : library ? new T.Color(1.45, 1.56, 1.63) : tower ? 0xb0bec3 : 0xead8bb
     block(0, h / 2, 0, w, h, d, kit.stone, face)
@@ -328,11 +332,23 @@ function academicBuildings(kit, plant) {
   }
   wing(28, 82, 21.6, 24.5, r, 9, 'library')
   const top = frame(kit, 28, 82, r)
-  top.block(0, 36.89, 0, 13.1, 4.31, 16.6, kit.stone, new T.Color(1.45, 1.56, 1.63))
-  for (let i = -4; i <= 4; i++) top.block(i * 1.36, 37.03, 8.36, 0.74, 2.47, 0.14, kit.glass)
-  kit.roof(28, 39.4, 82, 16.5, 19, 1.87, r)
-  for (const i of [-3, -1, 1, 3]) top.block(i * 2.11, 20.21, 12.52, 0.52, 28.4, 0.59, 0xefefeb)
-  portico(...top.point(0, 12.23), r, '图书馆', 17.1, 5.88, 'library')
+  if (detailed) {
+    top.solid(0, 14.5, 16.6, 4.56, 6.5)
+    top.text('圖書館', 0, 5.18, 15.48, 2.64, 0.86, 'gold')
+    for (const side of sides) {
+      const x = side * 9.45
+      top.solid(x, 14.52, 2.3, 4.58, 1.54)
+      for (let row = 0; row < 5; row++) {
+        for (const dx of sides) plant(...top.point(x + dx * 0.42, 12.9 + row * 0.8), 1.73, 0.7, 'green')
+      }
+    }
+  } else {
+    top.block(0, 36.89, 0, 13.1, 4.31, 16.6, kit.stone, new T.Color(1.45, 1.56, 1.63))
+    for (let i = -4; i <= 4; i++) top.block(i * 1.36, 37.03, 8.36, 0.74, 2.47, 0.14, kit.glass)
+    kit.roof(28, 39.4, 82, 16.5, 19, 1.87, r)
+    for (const i of [-3, -1, 1, 3]) top.block(i * 2.11, 20.21, 12.52, 0.52, 28.4, 0.59, 0xefefeb)
+    portico(...top.point(0, 12.23), r, '图书馆', 17.1, 5.88, 'library')
+  }
 
   // West II: ochre render above a red plinth, projecting round-column porch.
   const west = 0.05059
@@ -356,7 +372,7 @@ function academicBuildings(kit, plant) {
   portico(122.43, 116.2, m, '教学主楼', 12.8, 5.1, 'tower')
 }
 
-function build(kit) {
+function build(kit, scene, detailed) {
   const rand = random(19970503)
   const leaves = {}
   const palette = {
@@ -372,7 +388,7 @@ function build(kit) {
   }
   southGate(kit, plant)
   century(kit, plant)
-  academicBuildings(kit, plant)
+  academicBuildings(kit, plant, detailed)
 }
 
 export const xixi = {

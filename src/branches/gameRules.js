@@ -1,5 +1,20 @@
 // Stop indices point at the same safe positions as the map and start picker.
 export const stories = {
+  zhijiang: {
+    name: '之江手记',
+    title: '听见山里的钟',
+    intro: '钟声越过草坪，穿过香樟，一直传到桥下。记住钟盘亮起的顺序，收集三处回响。',
+    game: '钟楼回响',
+    rules: '记住钟盘亮起的顺序，等提示后按方向键或点钟面复现。按错可重试，每次扣 5 分。',
+    route: [1, 2, 3],
+    pieces: ['钟声', '樟影', '水纹'],
+    notes: [
+      '钟楼的长影移过草坪。第一声钟响，惊起一群飞鸟。',
+      '慎思堂前，斑驳的樟影从石狮的脚边爬上了台阶。',
+      '站在桥心往下看，层层水纹把最后一声回响送进树林。',
+    ],
+    finish: '三枚印章已集齐。把钟楼和山林的暮色一起寄走吧。',
+  },
   xixi: {
     name: '西溪手记',
     title: '拾遗 · 三张诗笺',

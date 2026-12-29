@@ -261,6 +261,31 @@ export function buildStadium(kit) {
     for (let i = 0; i <= 7; i++) box(cx, 3.16 + i * 0.201, -58.94 + i * 1.28, 31.38, 0.12, 0.121, steel)
     const roof = new T.BoxGeometry(31.49, 0.127, 10.07)
     solid(roof.rotateX(-0.156).translate(cx, 3.966, -54.24), 0xc1d6da)
+    // Raised seams follow the existing canopy pitch. The ribs and the light
+    // brackets sit above the seating and do not encroach on either aisle.
+    for (let i = -21; i <= 21; i++) {
+      const seam = new T.BoxGeometry(.043, .058, 10.06)
+      solid(seam.rotateX(-.156).translate(cx + i * .745, 4.054, -54.24), pale)
+    }
+    for (let i = -2; i <= 2; i++) {
+      const x = cx + i * 7.45
+      for (let j = 0; j < 8; j++) {
+        const z = -58.69 + j * 1.135
+        const y = 2.96 + j * .178
+        const depth = .892 - .083 * j
+        beam(x, y, z, x, y - depth / 2, z + .568, .049, pale)
+        beam(x, y - depth / 2, z + .568, x, y + .178, z + 1.135, .049, pale)
+      }
+      box(x, 3.79, -49.68, 1.47, .35, .33, navy)
+      for (let j = -3; j <= 3; j++)
+        box(x + j * .194, 3.76, -49.497, .165, .185, .07, 0xfff2cb)
+    }
+    box(cx, 3.081, -59.237, 31.48, .235, .205, steel)
+    for (const sign of [-1, 1]) {
+      const x = cx + sign * 14.9
+      beam(x, 3.04, -59.23, x, 2.8, -58.704, .091, steel)
+      beam(x, 2.8, -58.704, x, .036, -58.704, .091, steel)
+    }
     box(cx, 4.56, -49.27, 31.6, 0.585, 0.164, teal)
     box(cx, 4.854, -49.27, 31.6, 0.066, 0.219, pale)
     const [x, z] = fieldPoint(cx, -49.173)

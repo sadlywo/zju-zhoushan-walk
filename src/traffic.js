@@ -306,7 +306,7 @@ export function driving(kit, data, surfaceHeight, available, roadside) {
       for (const sz of [-1, 1]) {
         const x = probe.x + (sx * probe.w * c + sz * probe.d * s) / 2
         const z = probe.z + (-sx * probe.w * s + sz * probe.d * c) / 2
-        if (!land(x, z) || (!onRamp(x, z) && Math.abs(surfaceHeight(x, z)) > 0.35)) return true
+        if (!land(x, z) || (!data.hillside && !onRamp(x, z) && Math.abs(surfaceHeight(x, z)) > 0.35)) return true
       }
     for (const b of kit.colliders) {
       if (b === own || b === ignore || !sameLevel(b, lower) || !hit(probe, b, 0.056)) continue
@@ -467,12 +467,13 @@ export function driving(kit, data, surfaceHeight, available, roadside) {
 export function createTraffic(scene, kit, data, surfaceHeight, routes) {
   // Short paved return lane just behind the south approach's zebra crossing.
   if (!routes) kit.box(-3, 0.021, 326.5, 51, 0.036, 2.75, 0x65686a, 0, 0xffffff, false)
+  const spec = (type) => routes?.models?.[type] ?? models[type]
   const cars = [],
     available = []
   const roadside = createRoadside(surfaceHeight, createImpactFX(scene))
   const controls = driving(kit, data, surfaceHeight, available, roadside)
   function add(type, paint, x, z, rot, moving) {
-    const model = models[type]
+    const model = spec(type)
     const body = {
       x,
       z,
@@ -502,7 +503,7 @@ export function createTraffic(scene, kit, data, surfaceHeight, routes) {
     return car
   }
   function park(name, type, color, x, z, yaw) {
-    const m = models[type],
+    const m = spec(type),
       rot = PI - yaw
     if (controls.blocked({ x, z, w: m.w + 0.21, d: m.d + 0.17, rot }, null, [])) return
     const car = add(type, color, x, z, rot, false)
@@ -530,7 +531,7 @@ export function createTraffic(scene, kit, data, surfaceHeight, routes) {
     const lane = route(line)
     const convoy = line.fleet.map(([fraction, type, color], i) => {
       const car = add(type, color, 0, 0, 0, true)
-      const label = type === 'bus' ? '巴士' : type === 'suv' ? 'SUV' : '轿车'
+      const label = car.model.label ?? (type === 'bus' ? '巴士' : type === 'suv' ? 'SUV' : '轿车')
       Object.assign(car, {
         name: line.name + ' · ' + label + ' ' + (i + 1),
         lane,
@@ -580,11 +581,12 @@ export function createTraffic(scene, kit, data, surfaceHeight, routes) {
   const moving = cars.filter((car) => car.body.autonomous)
   available.push(...moving)
   for (const car of available) {
+    if (data.hillside) car.body.y = chassisHeight(surfaceHeight, car.body)
     const p = controls.exit(car)
     if (p) car.spawn = { x: p.x, y: p.y, z: p.z }
   }
   if (available[0]?.body.x === -9.2) available[0].spawn = { x: -7.15, z: 316.1 }
-  const draw = vehicleMeshes(scene, kit, cars, surfaceHeight, routes ? () => 0 : grade)
+  const draw = vehicleMeshes(scene, kit, cars, surfaceHeight, routes ? () => 0 : grade, data.hillside)
   let time = 0
   let count = 0,
     blockers = []
@@ -1336,8 +1338,11 @@ function contactShade() {
   return new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false })
 }
 
-function vehicleMeshes(scene, kit, cars, surfaceHeight, slope) {
-  const featured = cars.find((c) => c.type === 'm4')
+function vehicleMeshes(scene, kit, cars, surfaceHeight, slope, hillside) {
+  for (const car of cars) {
+    if (car.model.create) car.drawModel = car.model.create(scene, kit, car)
+  }
+  const featured = cars.find((c) => c.type === 'm4' && !c.drawModel)
   const coupe = featured && createM4(scene, kit, featured)
   for (const car of cars) if (exoticModels[car.type]) car.drawExotic = createExotic(scene, kit, car)
   const metal = new T.MeshPhongMaterial({
@@ -1410,9 +1415,17 @@ function vehicleMeshes(scene, kit, cars, surfaceHeight, slope) {
     local = new T.Object3D(),
     matrix = new T.Matrix4(),
     color = new T.Color()
+  // Distant traffic shares one instanced silhouette per design. Keep the
+  // articulated Blender meshes for close views, including every cockpit.
+  for (const model of new Set(cars.filter((c) => c.drawModel).map((c) => c.model))) {
+    const group = cars.filter((c) => c.model === model)
+    const far = batch(model.badge + '-far', distantVehicle(model), metal, group.length, false)
+    for (const car of group) car.distant = far
+  }
   for (const type of Object.keys(models)) {
     if (type === 'm4' || exoticModels[type]) continue
     const group = cars.filter((c) => c.type === type)
+    if (!group.length) continue
     const [shell, trim] = coachwork(type)
     const body = batch(type, shell, metal, group.length),
       chrome = batch(type + '-trim', trim, metal, group.length)
@@ -1436,6 +1449,7 @@ function vehicleMeshes(scene, kit, cars, surfaceHeight, slope) {
     for (const car of cars) {
       const { body: b, model: m } = car
       car.position.set(b.x, chassisHeight(surfaceHeight, b) + (car.lift || 0), b.z)
+      if (hillside) b.y = car.position.y
       car.yaw = Math.atan2(Math.sin(b.rot), -Math.cos(b.rot))
       transform.position.copy(car.position)
       transform.rotation.set(
@@ -1444,6 +1458,12 @@ function vehicleMeshes(scene, kit, cars, surfaceHeight, slope) {
         slope(b.x, b.z) * Math.sin(b.rot),
         'YXZ',
       )
+      if (hillside) {
+        const c = Math.cos(b.rot), s = Math.sin(b.rot)
+        const tilt = (dx, dz) => Math.atan((surfaceHeight(b.x+dx, b.z+dz) - surfaceHeight(b.x-dx, b.z-dz)) / 2)
+        transform.rotation.x = -tilt(s, c)
+        transform.rotation.z = tilt(c, -s)
+      }
       transform.updateMatrix()
       part(shade, si++, 0, 0.021, 0, 0, 0, m.w * 1.45, 1, m.d * 1.225)
       if (car === featured || car.drawExotic) {
@@ -1451,7 +1471,12 @@ function vehicleMeshes(scene, kit, cars, surfaceHeight, slope) {
         else car.drawExotic(time, camera)
         continue
       }
-      if (camera?.position && camera.position.distanceToSquared(car.position) > 95 ** 2) {
+      const far = camera?.position && camera.position.distanceToSquared(car.position) > 95 ** 2
+      if (car.drawModel) {
+        car.drawModel(time, camera, far, transform.rotation)
+        if (!far) continue
+      }
+      if (far) {
         car.distant.setColorAt(car.distant.count, color.set(car.paint))
         car.distant.setMatrixAt(car.distant.count++, transform.matrix)
         continue

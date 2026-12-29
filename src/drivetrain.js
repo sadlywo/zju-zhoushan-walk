@@ -4,6 +4,11 @@ const profiles = {
   suv:     { limit: 99,  thrust: 6.4, brake: 15, gears: 6 },
   sedan:   { limit: 108, thrust: 7.4, brake: 16, gears: 6 },
   m4:      { limit: 162, thrust: 11,  brake: 21, gears: 7 },
+  carrera: { limit: 184, thrust: 12.3, brake: 24, gears: 8 },
+  g63:     { limit: 132, thrust: 8.4,  brake: 17, gears: 9 },
+  mx5:     { limit: 141, thrust: 9.6,  brake: 20, gears: 6 },
+  su7:     { limit: 180, thrust: 13.6, brake: 23, gears: 1 },
+  mini:    { limit: 126, thrust: 8.5,  brake: 18, gears: 7 },
   veloce:  { limit: 198, thrust: 13,  brake: 24, gears: 7 },
   fulmine: { limit: 216, thrust: 14,  brake: 26, gears: 8 },
   brezza:  { limit: 204, thrust: 13.6, brake: 25, gears: 7 },
@@ -19,6 +24,11 @@ export const grandTourers = {
   lunga: { label: 'Lunga LT', eye: [0.365, 0.997, -0.27] },
 }
 
+// The Blender rigs supply their seating positions in vehicle-local metres.
+export function driverSeat(car) {
+  return car?.model?.eye ?? grandTourers[car?.type]?.eye
+}
+
 export function tune(type) {
   return profiles[type] ?? profiles.sedan
 }
@@ -27,6 +37,7 @@ export function gearFor(car) {
   if (!car.body.driven) return 'P'
   if (car.speed < -0.02) return 'R'
   const { limit, gears } = tune(car.type)
+  if (gears === 1) return 'D'
   return 'D' + Math.min(gears, 1 + Math.floor(Math.max(0, car.speed) * 3.6 * gears / limit))
 }
 

@@ -113,7 +113,7 @@ function pose(group, bike) {
   group.position.z -= shift * Math.sin(bike.body.rot)
 }
 
-function cycleModel(scene, mat, wheelPrototype, paint) {
+function cycleModel(scene, mat, wheelPrototype, paint, terrainHeight) {
   const group = new T.Group()
   group.name = '校园自行车'
   const front = new T.Group(),
@@ -143,6 +143,12 @@ function cycleModel(scene, mat, wheelPrototype, paint) {
   scene.add(group)
   return function sync(bike) {
     pose(group, bike)
+    if (terrainHeight) {
+      const { x, z, rot } = bike.body
+      const front = terrainHeight(...local(x, z, rot, 0, 0.55))
+      const rear = terrainHeight(...local(x, z, rot, 0, -0.55))
+      group.rotation.x = Math.atan2(rear - front, 1.1)
+    }
     front.rotation.y = bike.steer
     rearWheel.rotation.x = frontWheel.rotation.x = bike.spin
     cranks.rotation.x = bike.phase
@@ -202,7 +208,7 @@ export function createBikes(scene, kit, data, surfaceHeight, bays) {
       spin: 0,
       steer: 0,
       yaw: Math.atan2(Math.sin(rot), -Math.cos(rot)),
-      sync: cycleModel(scene, mat, wheelPrototype, paint),
+      sync: cycleModel(scene, mat, wheelPrototype, paint, data.hillside && height),
     }
     impacts.attach(bike)
     bikes.push(bike)

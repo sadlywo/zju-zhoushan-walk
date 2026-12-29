@@ -189,7 +189,7 @@ export function encounters(peds, pos, walls, notify) {
       pin(banner, p.position, fall ? 2.03 - 1.35 * Math.min(fall.elapsed / fall.flight, 1) : 2.03, camera)
     }
     if (vehicle) {
-      carPin.textContent = vehicle.kayak
+      carPin.textContent = vehicle.model?.label ?? (vehicle.kayak
         ? vehicle.name
         : vehicle.bike
           ? '单车'
@@ -197,7 +197,7 @@ export function encounters(peds, pos, walls, notify) {
             ? '郭少的 M4'
             : vehicle.body.autonomous
               ? '可接管'
-              : vehicle.drawExotic ? vehicle.name : '可驾驶'
+              : vehicle.drawExotic ? vehicle.name : '可驾驶')
       pin(
         carPin,
         vehicle.position,

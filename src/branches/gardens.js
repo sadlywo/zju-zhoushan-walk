@@ -5,6 +5,7 @@ import surroundings from './surroundings.json' with { type: 'json' }
 import { forestMaterial } from '../forest.js'
 import { createLandscape } from '../landscape.js'
 import { edgeDistance, segmentDistance } from './campus.js'
+import { fallenGinkgo, libraryRoses, watersideIrises } from './gardenDetails.js'
 
 const PI = Math.PI
 const sides = [-1, 1]
@@ -192,7 +193,7 @@ export function branchGrounds(scene, kit, campus, entries, routes) {
       if (length < 0.04) continue
       const rot = Math.atan2(b[0] - a[0], b[1] - a[1])
       const at = (u, v) => local(a[0], a[1], rot, u, v)
-      segments.push({ a, b, rot, at, length, w, main, paved })
+      segments.push({ a, b, rot, at, length, w, main, paved, id: r.id })
       const [x, z] = at(0, length / 2)
       if (!paved) {
         plane(x, z, w + 3.35, length + 0.65, 0.019, walk, rot)
@@ -250,7 +251,19 @@ export function branchGrounds(scene, kit, campus, entries, routes) {
     })
     reserved.push([x, z, 4.8])
   }
-  for (const { at, length, w, rot, main, paved } of segments) {
+  // Frame the central lawn with mature trees, leaving the walks and
+  // primary views towards the library and the paired pavilions open.
+  const specimenTrees = xixi
+    ? [[12, 115, 16.2], [46, 114, 16.5], [7, 118, 12.5], [57, 114, 13],
+       [5, 130, 10], [57, 135, 11.3], [9, 96, 15], [49, 93, 16.8]]
+    : [[-47, -335, 18], [-5, -336, 17], [-52, -328, 14], [0, -328, 15],
+       [-53, -280, 11.5], [2, -279, 11.6], [-57, -295, 13], [7, -293, 13.5],
+       [-111, -249, 13], [-73, -247, 14], [63, -255, 13], [27, -250, 12]]
+  for (const [x, z, height] of specimenTrees) {
+    if (open(x, z, 1.6)) tree(x, z, height, !xixi && z < -320 ? 'pine' : 'camphor')
+  }
+  const avenue = []
+  for (const { at, length, w, rot, main, paved, id } of segments) {
     for (const side of sides) {
       const offset = side * (w / 2 + (paved ? 1.75 : 2.5))
       for (let j = 6; j < length - 3; j += main ? 10.8 : 14) {
@@ -261,7 +274,11 @@ export function branchGrounds(scene, kit, campus, entries, routes) {
           : rand() < (xixi ? 0.17 : 0.06)
             ? 'autumn'
             : 'camphor'
-        tree(x, z, (main ? 8.2 : 6.3) + rand() * 3.8, kind)
+        // The axial walk between 世纪之光 and the library already has two
+        // rows of trees. Keep their positions and the campus random stream.
+        const ginkgo = xixi && id === -5 && z > 163
+        if (ginkgo) avenue.push({ x, z, rot, side })
+        tree(x, z, (main ? 8.2 : 6.3) + rand() * 3.8, ginkgo ? 'autumn' : kind)
         if (rand() < 0.56) garden.shrub(x + 0.6, z - 0.1, 0.85 + rand() * 0.75)
       }
       if (paved) continue
@@ -297,6 +314,10 @@ export function branchGrounds(scene, kit, campus, entries, routes) {
     else if (rand() < 0.6) garden.shrub(x, z, 0.9 + rand() * 1.5)
   }
   garden.finish(surfaces.height, false)
+  if (xixi) {
+    fallenGinkgo(scene, avenue, surfaces.height)
+    libraryRoses(scene)
+  } else watersideIrises(scene, campus)
   function waterUpdate(time, camera) {
     garden.update(time, camera)
     if (water) water(time, camera)

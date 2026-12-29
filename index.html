@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no" />
     <meta name="theme-color" content="#142a34" />
     <title>浙江大学舟山校区 · 三维漫游</title>
-    <meta name="description" content="步行、骑车或驾车探索浙江大学舟山、西溪与华家池校区，体验海上观测、西溪寻诗和蜻蜓点水。非官方校园漫游，支持电脑与触屏。" />
+    <meta name="description" content="步行、骑车或驾车探索浙江大学舟山、西溪、华家池与之江校区，体验海上观测、西溪寻诗、蜻蜓点水和钟楼回响。非官方校园漫游，支持电脑与触屏。" />
     <link rel="icon" href="./tower.svg" />
     <link rel="stylesheet" href="./src/style.css" />
     <link rel="stylesheet" href="./src/explore.css" />
@@ -35,7 +35,7 @@
           </button>
         </nav>
         <div class="tools glass">
-          <button id="personal" title="脸型、造型与出生点（C）" aria-label="脸型、造型与出生点">
+          <button id="personal" title="脸型、体型、造型与出生点（C）" aria-label="脸型、体型、造型与出生点">
             <i data-icon="profile"></i>
           </button>
           <button id="time" title="切换至黄昏（T）" aria-label="切换光照">
@@ -149,6 +149,7 @@
             <button data-campus="zhoushan"><svg viewBox="0 0 24 24"><path d="m3 10 9-5 9 5M5 10h14M7 10v6m10-6v6M4 16h16M2 20q2-2 5 0t5 0 5 0 5 0M12 5V2"/></svg>舟山校区</button>
             <button data-campus="xixi"><svg viewBox="0 0 24 24"><path d="M12 7Q8 4 2 5v13q5-1 10 2 5-3 10-2V5q-6-1-10 2v13M5 9l4 1m-4 3 4 1m6-4 4-1m-4 5 4-1"/></svg>西溪校区</button>
             <button data-campus="huajiachi"><svg viewBox="0 0 24 24"><path d="M12 18Q5 12 12 3q7 9 0 15Zm-3-8L2 7q0 10 10 11 10-1 10-11l-7 3M5 21h14"/></svg>华家池校区</button>
+            <button data-campus="zhijiang"><svg viewBox="0 0 24 24"><path d="M3 21h18M6 21V5h12v16M4 5h16M9 5V2h6v3M10 21v-3a2 2 0 0 1 4 0v3"/><circle cx="12" cy="10.5" r="3.3"/><path d="M12 8.5v2l1.5 1"/></svg>之江校区</button>
           </div>
           <div class="pointGrid">
             <div id="chart"><canvas width="864" height="864" id="chartMap"></canvas></div>
@@ -157,7 +158,7 @@
           <div id="special"></div>
           <div id="again" hidden>
             <button id="saveHere"><i data-icon="pin"></i>将当前位置设为锚点</button>
-            <button id="outfit" title="应用脸型和造型，保留当前位置">仅应用外观</button>
+            <button id="outfit" title="应用脸型、体型、造型和背包设置，保留当前位置">仅应用外观</button>
           </div>
           <button id="begin" autofocus><span>从南门广场出发</span><i data-icon="arrow"></i></button>
           <p>
@@ -253,7 +254,7 @@
         <dt>界面 / 全屏</dt>
         <dd>H 隐藏或显示界面，F 全屏</dd>
         <dt>角色与出生点</dt>
-        <dd>C 切换校区、换脸、换装或选起点 · K 存锚点 · R 返回</dd>
+        <dd>C 切换校区、选脸型、体型、造型或起点 · K 存锚点 · R 返回</dd>
         <dt>与行人互动</dt>
         <dd>面向行人按 G 打招呼，近身按 J 挥拳或按 L 飞踢。被击倒的行人会在地上停留片刻，再起身走回原路线。</dd>
         <dt>皮划艇</dt>

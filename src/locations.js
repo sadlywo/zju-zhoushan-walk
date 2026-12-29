@@ -34,4 +34,6 @@ export const starts = {
   tower: '启真塔', kayak: PIER.name, fishing: sites[0].name, stone: STONE.name,
   hospital: '校医院', zunyi: '遵义北楼', library: '图书馆', tennis: '网球场',
   gym: '体育馆', hoops: '体育馆', east: '东门', north: '北门', basketball: '篮球场',
+  teaching: '教学楼', engineering: '海工楼', residence: '学生宿舍', canteen: '知味馆',
+  donghai: '东海实验室', market: '教育超市', stadium: '体育场',
 }

@@ -675,14 +675,14 @@ export function createLandscape(scene, seed = 42) {
   function shrub(x, z, size = 1, y = 0) {
     place('shrub', x, z, random(0, TAU), size, size * random(0.68, 0.95), size, size * 1.94, size * 1.94, y)
   }
-  function lamp(x, z, rot = 0) {
-    return movable(place('lamp', x, z, rot, 1, 1, 1, 0.93), 5.07)
+  function lamp(x, z, rot = 0, y = 0) {
+    return movable(place('lamp', x, z, rot, 1, 1, 1, 0.93, 0.93, y), 5.07)
   }
   function pole(x, z, rot = 0) {
     return movable(place('pole', x, z, rot, 1, 1, 1, 1.06), 8.4)
   }
-  function bench(x, z, rot = 0) {
-    place('bench', x, z, rot, 1, 1, 1, 2.65, 1.3)
+  function bench(x, z, rot = 0, y = 0) {
+    place('bench', x, z, rot, 1, 1, 1, 2.65, 1.3, y)
   }
   function batch(name, entries, geometry, material, tinted = false, shadow = true, slots = null) {
     const mesh = new THREE.InstancedMesh(geometry, material, entries.length)

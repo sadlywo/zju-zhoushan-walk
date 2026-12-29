@@ -79,7 +79,8 @@ function wireWindows(glass, night) {
 function streetLights(scene, kit) {
   const posts = kit.colliders.filter((b) => b.roadside?.kind === 'lamp')
   const trail = kit.trailLights ?? []
-  const count = posts.length + trail.length
+  const entrances = kit.entryLights ?? []
+  const count = posts.length + trail.length + entrances.length
   const group = new T.Group()
   group.name = 'night/lamps'
   const plane = new T.PlaneGeometry()
@@ -124,9 +125,12 @@ function streetLights(scene, kit) {
   }
   posts.forEach((post, i) => {
     const [x, z] = local(post.x, post.z, post.rot, 0, 0.908)
-    add(i, x, 4.94, z, 0.109, 4.5, 12)
+    const base = post.roadside.base ?? 0
+    add(i, x, base + 4.94, z, base + 0.109, 4.5, 12)
   })
   trail.forEach(({ x, y, z }, i) => add(posts.length + i, x, y, z, y - 0.88, 2, 1.35))
+  entrances.forEach(({ x, y, z, base, lantern }, i) =>
+    add(posts.length + trail.length + i, x, y, z, base, lantern ? 2.55 : 1.7, lantern ? 2.2 : 3.45))
   group.add(glow, pools)
   scene.add(group)
   function update() {
