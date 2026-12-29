@@ -4,6 +4,8 @@ import { buildHall } from './halls.js'
 import { furnishLab } from './labRooms.js'
 import { furnish } from './furniture.js'
 import { buildMarket } from './market.js'
+import { gym, gymUpstairs } from './gym.js'
+import { buildGym } from './gymInterior.js'
 
 // Coordinates in each entry are relative to its threshold. Negative Z leads in.
 export const labs = {
@@ -50,6 +52,7 @@ export function relative(entry, x, z) {
   return local(0, 0, -entry.rot, x - entry.x, z - entry.z)
 }
 export function insideEntry(entry, x, z) {
+  if (entry.gym && z <= -gym.front) return z > -gym.back && Math.abs(x) < gym.half
   if (entry.kind === 'market' || entry.kind === 'engineeringSide')
     return z <= 0 && z >= -entry.d && Math.abs(x) < entry.half
   if (entry.hall) return z <= 0 && z >= -entry.d && Math.abs(x) < entry.half
@@ -58,6 +61,10 @@ export function insideEntry(entry, x, z) {
   return Math.abs(x) < (entry.kind !== 'link' && z < -15.25 ? 2.22 : entry.half)
 }
 export function roomName(e, x, z, deck = false) {
+  if (e.gym) {
+    if (gymUpstairs(x, z)) return '二楼篮球场'
+    if (Math.abs(x) <= 2.22 && z < -gym.foot) return '通往二楼的楼梯'
+  }
   if (e.kind === 'engineeringSide') return programs.engineeringSide[0]
   if (e.kind === 'market') {
     if (z < -11.9) return '冷藏饮品'
@@ -202,7 +209,11 @@ export function fitRoom(k, e, m) {
   const depth = e.passage || gate || kind === 'market' ? D : 15.25
   const high = gate ? 3.58 : 3.86
   B(0, -0.039, -depth / 2, 2 * H, 0.078, depth, m.tile)
-  B(0, high + 0.059, -depth / 2, 2 * H, 0.11, depth, pane)
+  if (e.gym) {
+    B(0, high + 0.059, -gym.foot / 2, 2 * H, 0.11, gym.foot, pane)
+    for (const side of both)
+      B(side * 6.4, high + 0.059, -(depth + gym.foot) / 2, 8.4, 0.11, depth - gym.foot, pane)
+  } else B(0, high + 0.059, -depth / 2, 2 * H, 0.11, depth, pane)
   entrance(H, gate ? 1.13 : 1.91, high, gate)
   for (let s of both) {
     const x = s * (H - 0.09)
@@ -346,6 +357,7 @@ export function fitRoom(k, e, m) {
       wall(s * (w / 2 + 2.16), -D + 0.06, w, 0.122, k.stone)
     }
   }
+  if (e.gym) return buildGym(k, m, lightPanel)
   for (let i = 0; i < 3; i++) line(0, -6.3 - i * 3.58, 0.69, 1.29)
   // Direction blades can be read from the open front door.
   const boardDepth = -3.54

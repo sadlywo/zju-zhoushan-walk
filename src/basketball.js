@@ -1,7 +1,8 @@
 import * as T from 'three'
 import { canvasMap, random } from './kit.js'
-import { BALL, FLOOR, courtFor, launch, stepShot, timing, shotVelocity, flightPoint } from './court.js'
+import { BALL, courtFor, launch, stepShot, timing, shotVelocity, flightPoint } from './court.js'
 import { gripPoint } from './shooting.js'
+import { gymScoreboard } from './gymInterior.js'
 import { $, notify } from './ui.js'
 
 const { smoothstep, clamp } = T.MathUtils
@@ -53,7 +54,7 @@ function basketball() {
   return mesh
 }
 
-// The mesh deforms only on a made shot, separately for each of the six hoops.
+// The mesh deforms only on a made shot, separately for each hoop.
 function web(scene, goal) {
   const points = []
   for (let j = 0; j < 12; j++)
@@ -130,7 +131,8 @@ export function createBasketball(scene, sports, player) {
       shadow.rotation.x = -Math.PI / 2
       scene.add(ball, shadow)
       for (const goal of court.goals) goal.net = web(scene, goal)
-      return { ...court, ball, shadow, number: i + 1 }
+      const scoreboard = s.indoor && gymScoreboard(scene, court, s.angle)
+      return { ...court, ball, shadow, scoreboard, number: i + 1 }
     })
   const board = $('#courtHUD'),
     cue = $('#ballCue'),
@@ -162,12 +164,14 @@ export function createBasketball(scene, sports, player) {
   function stats() {
     score.textContent = points
     record.textContent = made + ' / ' + shots + ' 命中  ·  连中 ' + streak
+    for (const court of courts) if (court.scoreboard) court.scoreboard(points, made, shots, streak)
   }
+  stats()
   function drop(reset = true) {
     if (!current) return
     if (!reset && !attempt) {
       const p = current.ball.position
-      p.y = FLOOR + BALL
+      p.y = current.floor + BALL
       if (!current.contains(p)) p.copy(current.home)
     } else current.ball.position.copy(current.home)
     for (const g of current.goals) g.net.scale.setScalar(1)
@@ -232,7 +236,7 @@ export function createBasketball(scene, sports, player) {
       drop()
       return
     }
-    if (current && !current.contains(pos, 1.55)) {
+    if (current && (!current.contains(pos, 1.55) || Math.abs(pos.y - current.floor) > 1)) {
       drop()
       notify('已离开球场，篮球已归位')
     }
@@ -241,7 +245,7 @@ export function createBasketball(scene, sports, player) {
     for (const court of courts) {
       if (!court.contains(pos, 6)) court.ball.position.copy(court.home)
       const d = horizontal(court.ball.position, pos)
-      if (d < nearDistance && Math.abs(pos.y - FLOOR) < 1) {
+      if (d < nearDistance && Math.abs(pos.y - court.floor) < 1) {
         nearDistance = d
         nearby = court
       }
@@ -346,11 +350,12 @@ export function createBasketball(scene, sports, player) {
       shoot.disabled = throwTime !== null
       shoot.classList.toggle('charging', charge !== null)
     }
-    for (const { shadow, ball } of courts) {
+    for (const { shadow, ball, floor } of courts) {
       const p = ball.position
-      shadow.position.set(p.x, FLOOR + 0.009, p.z)
-      shadow.scale.setScalar(0.43 + 0.18 * p.y)
-      shadow.material.opacity = 0.82 / (1 + p.y * 0.94)
+      const height = p.y - floor
+      shadow.position.set(p.x, floor + 0.009, p.z)
+      shadow.scale.setScalar(0.43 + 0.18 * height)
+      shadow.material.opacity = 0.82 / (1 + height * 0.94)
     }
   }
   function draw(camera) {

@@ -25,7 +25,13 @@ export const stops = [
   ['校医院', -10.966, -407.334, -0.794871],
   [STONE.name, STONE.x - 5.45, STONE.z, Math.PI / 2],
   [sites[0].name, sites[0].x, sites[0].z, sites[0].yaw],
+  ['网球场', 243.242, -89.57, .013674],
+  ['体育馆', 197.806, -19.862, -.006913],
 ]
 
 // Keep saved numeric spawn IDs stable as new destinations are appended.
-export const starts = { tower: '启真塔', kayak: PIER.name, fishing: sites[0].name, stone: STONE.name, hospital: '校医院', zunyi: '遵义北楼', library: '图书馆' }
+export const starts = {
+  tower: '启真塔', kayak: PIER.name, fishing: sites[0].name, stone: STONE.name,
+  hospital: '校医院', zunyi: '遵义北楼', library: '图书馆', tennis: '网球场',
+  gym: '体育馆', hoops: '体育馆', east: '东门', north: '北门', basketball: '篮球场',
+}

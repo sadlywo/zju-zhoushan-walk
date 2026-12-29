@@ -1,6 +1,7 @@
 import { donghaiFootprints } from './donghai.js'
 import { zhihaiDoor } from './libraryBase.js'
 import { programs, roomName } from './rooms.js'
+import { gym, gymUpstairs } from './gym.js'
 import { trailPath } from './towerTrail.js'
 import { contacts } from './contacts.js'
 import { faces } from './faces.js'
@@ -48,7 +49,7 @@ export function notify(msg) {
 }
 import { stops as homeStops, STONE } from './locations.js'
 const buildingName = (s) => s === '医务楼' ? '校医院' : s.replace('舟山校区', '')
-export function setupMap(data, jump, entries, visit, vehicles, locateVehicle, campus, meet) {
+export function setupMap(data, jump, entries, visit, vehicles, locateVehicle, campus, meet, perimeter) {
   const stops = campus?.stops ?? homeStops
   const buildings = campus ? data.buildings : [...data.buildings, ...donghaiFootprints]
   const frame = campus?.frame ?? { x: 72, z: 0, size: 1056 }
@@ -95,7 +96,8 @@ export function setupMap(data, jump, entries, visit, vehicles, locateVehicle, ca
     for (const border of data.boundaries ?? [data.boundary]) path(border, '#e8ebdb')
     for (const a of data.green) path(a.points, '#b7d9b0')
     for (const a of data.water) path(a.points, '#86c6d9')
-    for (const a of data.sports) path(a.points, a.kind === 'basketball' ? '#e59159' : '#d9aa8f')
+    for (const a of data.sports)
+      path(a.points, a.kind === 'basketball' ? '#e59159' : a.kind === 'tennis' ? '#4b96ad' : '#d9aa8f')
     for (const a of data.roads) path(a.points, '#fafaf7', a.width + 2)
     if (!campus) {
       path(trailPath, '#ae7442', 4)
@@ -187,6 +189,16 @@ export function setupMap(data, jump, entries, visit, vehicles, locateVehicle, ca
             g.fillRect(114 + 3 * i, z - 2, 2.4, 4)
           }
       }
+    }
+    for (const points of perimeter.paths) path(points, '#526565', isBig ? 2.35 : 1.55)
+    for (const points of perimeter.rails) path(points, '#83918d', isBig ? 2 : 1.35)
+    for (const points of perimeter.gates) path(points, '#207c56', isBig ? 5 : 3)
+    if (!isBig) {
+      g.fillStyle = '#123d56'
+      g.font = 'bold 9px Microsoft YaHei'
+      g.textAlign = 'center'
+      for (const a of data.sports)
+        if (a.kind === 'tennis') g.fillText('网球', a.x, a.z + 2.8)
     }
     if (course && course.gates[course.next]) {
       path(
@@ -403,6 +415,7 @@ export function setupMap(data, jump, entries, visit, vehicles, locateVehicle, ca
     let found = 0
     entries.forEach((e, i) => {
       const aliases = [e.name, buildingName(e.name), ...programs[e.kind].slice(0, 3)]
+      if (e.gym) aliases.push('二楼篮球场', '2F', '二层')
       const hide = !aliases.join(' ').toLowerCase().includes(q)
       rows[i].hidden = $('#entryDots').children[i].hidden = hide
       if (!hide) found++
@@ -419,7 +432,7 @@ export function setupMap(data, jump, entries, visit, vehicles, locateVehicle, ca
   entries.forEach((e, i) => {
     const row = document.createElement('div')
     const dot = document.createElement('button')
-    const label = programs[e.kind].slice(0, 2).filter(Boolean).join(' · ')
+    const label = programs[e.kind].slice(0, 2).filter(Boolean).join(' · ') + (e.gym ? ' · 二楼篮球场' : '')
     const name = !campus && e.kind === 'medical' ? '校医院（医务楼）' : e.name
     row.innerHTML =
       '<button class="enter" title="直接进入' +
@@ -473,9 +486,10 @@ export function setupMap(data, jump, entries, visit, vehicles, locateVehicle, ca
   })
   // Move only the button, keeping the actual arrival and highlighted goal
   // at their surveyed coordinates, even when the chart resizes on a phone.
-  if (campus) {
+  {
+    const layers = campus ? ['#chart', '#dots', '#entryDots', '#fleetPins'] : ['#chart', '#dots']
     const observer = new ResizeObserver(() => {
-      for (const id of ['#chart', '#dots', '#entryDots', '#fleetPins']) {
+      for (const id of layers) {
         const layer = $(id)
         const size = layer.parentElement.id === 'paper' ? $('#paper').clientWidth : $('#chart').clientWidth
         if (!size || layer.hidden) continue
@@ -505,7 +519,7 @@ export function setupMap(data, jump, entries, visit, vehicles, locateVehicle, ca
         for (const {el, dx, dz} of pins) el.style.translate = dx + 'px ' + dz + 'px'
       }
     })
-    for (const id of ['#chart', '#paper', '#fleetPins', '#entryDots']) observer.observe($(id))
+    for (const id of [...layers, '#paper']) observer.observe($(id))
   }
   update.placePin = placePin
   update.mark = (point) => {
@@ -526,8 +540,10 @@ function floorPlan(canvas, { e, x, z }, heading, deck) {
   const g = canvas.getContext('2d'),
     w = canvas.width,
     h = canvas.height
-  const width = e.half,
-    depth = e.hall || e.passage || width < 10 ? e.d : 15.25
+  const upper = e.gym && gymUpstairs(x, z)
+  const width = upper ? gym.half : e.half,
+    depth = upper ? gym.back - gym.top : e.hall || e.passage || width < 10 ? e.d : 15.25
+  if (upper) z += gym.top
   const scale = Math.min((w - 58) / (width * 2), (h - 54) / depth)
   const roomPrograms = programs[e.kind]
   g.fillStyle = '#163148'
@@ -541,7 +557,29 @@ function floorPlan(canvas, { e, x, z }, heading, deck) {
   g.fillRect(-1.24, -0.22, 2.48, 0.46)
   g.font = 'bold ' + 18 / scale + 'px Microsoft YaHei'
   g.textAlign = 'center'
-  if (e.hall) {
+  if (upper) {
+    const mid = gym.center + gym.top
+    g.fillStyle = '#d29d6a'
+    g.fillRect(-14.56, mid - 7.94, 29.12, 15.88)
+    g.strokeStyle = '#fff6df'
+    g.lineWidth = .22
+    g.strokeRect(-14, mid - 7.5, 28, 15)
+    g.fillStyle = '#fff6df'
+    g.fillRect(-.11, mid - 7.5, .22, 15)
+    g.beginPath()
+    g.arc(0, mid, 1.8, 0, 2 * Math.PI)
+    g.stroke()
+    for (const side of [-1, 1]) {
+      g.fillStyle = '#276187'
+      g.fillRect(side * 11.1 - 2.9, mid - 2.45, 5.8, 4.9)
+      g.fillStyle = '#fff6df'
+      g.beginPath()
+      g.arc(12.5 * side, mid, .56, 0, 2 * Math.PI)
+      g.fill()
+    }
+    g.fillStyle = '#19435e'
+    g.fillText('2F  篮球场', 0, mid - 10.3)
+  } else if (e.hall) {
     g.fillStyle = '#4598b3'
     if (e.kind === 'round') {
       g.beginPath()
@@ -560,6 +598,12 @@ function floorPlan(canvas, { e, x, z }, heading, deck) {
     g.font = 'bold ' + 26 / scale + 'px Microsoft YaHei'
     g.fillText(roomPrograms[0], 0, -depth / 2 + 1, 2 * width - 6)
   } else if (width > 10) {
+    if (e.gym) {
+      g.fillStyle = '#367b85'
+      for (let i = 0; i < 12; i++) g.fillRect(-2.12, -gym.foot - .74 * i, 4.24, .4)
+      g.fillStyle = '#153545'
+      g.fillText('↑ 2F', 0, -13.9, 4)
+    }
     for (const s of [-1, 1]) {
       g.fillStyle = '#72acb4'
       g.fillRect(s * 6.4 - 4, -15, 8, 10)
@@ -577,7 +621,7 @@ function floorPlan(canvas, { e, x, z }, heading, deck) {
     g.fillText(roomPrograms[deck ? 1 : 0], 0, -depth + 0.94)
   }
   g.fillStyle = '#fff'
-  g.fillText('出口', 0, 21 / scale)
+  g.fillText(upper ? '下楼' : '出口', 0, 21 / scale)
   g.translate(x, z)
   g.rotate(heading + e.rot)
   g.scale(1 / scale, 1 / scale)

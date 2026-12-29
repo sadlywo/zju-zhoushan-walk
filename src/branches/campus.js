@@ -1,4 +1,6 @@
 import { inside } from '../grounds.js'
+import { forecourtRadius } from '../branchPerimeter.js'
+import { tennisCourt } from '../tennisMatch.js'
 
 export function mapFrame(points) {
   const xs = points.map((p) => p[0]),
@@ -33,7 +35,14 @@ export function edgeDistance(x, z, polygon) {
 }
 
 export function prepareCampus(source) {
-  const { stops, data } = source
+  const { data } = source
+  const stops = [...source.stops]
+  const site = data.sports.find(s => s.kind === 'tennis')
+  if (site) {
+    const court = tennisCourt(site)
+    const p = court.place({}, 0, 0, court.length - .35)
+    stops.push([site.name || '网球场', p.x, p.z, -court.angle, undefined, -.15, 'tennis'])
+  }
   const frame = mapFrame([...data.boundary, ...stops.map(([, x, z]) => [x, z])])
   const water = data.water.map(({ points }) => ({ points, ...mapFrame(points) }))
   const wet = (x, z) =>
@@ -41,10 +50,10 @@ export function prepareCampus(source) {
   // Include the approaches to gates on the public side of each boundary.
   const [, gateX, gateZ] = stops[0]
   const permitted = (x, z) =>
-    (inside(x, z, data.boundary) || (x - gateX) ** 2 + (z - gateZ) ** 2 < 24 ** 2) && !wet(x, z)
+    (inside(x, z, data.boundary) || (x - gateX) ** 2 + (z - gateZ) ** 2 < forecourtRadius ** 2) && !wet(x, z)
   const stadiums = data.sports.filter((s) => s.kind === 'soccer')
   const drivable = (x, z) => permitted(x, z) && !stadiums.some((s) => inside(x, z, s.points))
-  return { ...source, frame, data: { ...data, drivable }, wet, permitted }
+  return { ...source, stops, frame, data: { ...data, drivable }, wet, permitted }
 }
 
 export function chooseCampus(search, branches) {

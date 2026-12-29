@@ -49,8 +49,8 @@ test('地标与校园数据坐标一致', () => {
   assert.equal(ground(0, 0), 0)
   assert(inside(220, 185, campus.water[0].points))
 })
-test('十九个目的地在可走区域且未落入湖中', () => {
-  assert.equal(stops.length, 19)
+test('原有锚点编号不变，网球场和体育馆在可走区域且未落入湖中', () => {
+  assert.deepEqual(stops.slice(18).map(s => s[0]), ['启真湖钓台', '网球场', '体育馆'])
   for (const [name, x, z] of stops) {
     if (name === '北门') assert(inNorthPlaza(x, z), name)
     else if (name === '东海实验室') assert(inDonghai(x, z), name)

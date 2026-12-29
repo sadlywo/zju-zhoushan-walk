@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { makeKit, masonry, canvasMap, random, PI } from './kit.js'
 import { fitRoom, furnishedRoom, pointAt, relative, insideEntry } from './rooms.js'
+import { gym } from './gym.js'
 
 function surfaces() {
   const rnd = random(1910)
@@ -149,7 +150,7 @@ export function createInteriors(scene, kit, entries) {
   }
   for (const e of entries) {
     const group = new T.Group()
-    group.name = e.name + ' / 首层'
+    group.name = e.name + (e.gym ? ' / 门厅与二楼篮球场' : ' / 首层')
     group.position.set(e.x, e.base, e.z)
     group.rotation.y = e.rot
     scene.add(group)
@@ -195,7 +196,7 @@ export function createInteriors(scene, kit, entries) {
       const inside = insideEntry(e, x, z)
       // Only the current hall renders an extra planar reflection pass.
       set.animate?.(dt, !flying && (inside || (Math.abs(x) < 9 && z > 0 && z < 10)))
-      if (dist > (e.hall ? 90 : 36)) continue
+      if (dist > (e.hall || e.gym ? 90 : 36)) continue
       if (inside) {
         room = { e, x, z }
       }
@@ -218,8 +219,9 @@ export function createInteriors(scene, kit, entries) {
       doors[1].position.x = shift
     }
     if (room) entry = room.e
-    const enabled = entry && !flying && nearest < 28
-    const spots =
+    const upstairs = room?.e.gym && room.z < -gym.foot && (Math.abs(room.x) < 2.22 || room.z < -gym.front)
+    const enabled = entry && !flying && (upstairs || nearest < 28)
+    let spots =
       entry?.kind === 'market'
         ? [
             [0, -3.4],
@@ -245,13 +247,16 @@ export function createInteriors(scene, kit, entries) {
                   [6.4, -9.67],
                 ]
               : [[0, -Math.min(4, (entry?.d || 0) / 2)]]
+    if (upstairs) spots = room.z > -gym.front
+      ? [[0, -3.5, 3.3], [0, -9, 5.45], [0, -16, 7.48]]
+      : [[0, gym.center, 9.2], [-10, gym.center, 9.2], [10, gym.center, 9.2]]
     for (let i = 0; i < 3; i++) {
       const l = lamps[i]
       l.intensity = 0
       if (enabled && spots[i]) {
         const [x, z] = pointAt(entry, ...spots[i])
-        l.position.set(x, entry.base + 3.31, z)
-        l.intensity = entry.hall ? 38 : i ? 26 : 19
+        l.position.set(x, entry.base + (spots[i][2] ?? 3.31), z)
+        l.intensity = upstairs && room.z <= -gym.front ? 82 : entry.hall ? 38 : i ? 26 : 19
       }
     }
     return { room, near }

@@ -7,6 +7,7 @@ import * as T from 'three'
 import { local, PI, random } from './kit.js'
 import { northGate } from './northGate.js'
 import { towerSite } from './lighthouse.js'
+import { gymShell } from './gym.js'
 
 export function architecture(kit, data, ground, towerModel = null) {
   const { box, obstacle, sign, cylinder, roof, brick, stone, glass } = kit
@@ -41,6 +42,7 @@ export function architecture(kit, data, ground, towerModel = null) {
     // Its own glazed front and sliding doors replace the first-storey windows.
     const market = name === '龙泉南楼' && { offset: 20.48, half: 8.91, depth: 15.1 }
     const hall = { 圆池馆: 'round', 近海馆: 'coastal', 水声馆: 'acoustic' }[name]
+    const gym = name === '体育馆'
     if (hall) {
       // The three test halls occupy the entire footprint up to the roof trusses.
       register(name, x, z, rot, d, hall, false, w / 2 - 0.55)
@@ -99,22 +101,27 @@ export function architecture(kit, data, ground, towerModel = null) {
         part(u, 2, v, W, 4, D, lib ? brick : stone, lib ? color : undefined)
         if (!lib) part(u, 0.23, v, W + 0.045, 0.46, D + 0.13, 0x958e84)
       }
-      fill(-w / 2, -half, 0, d)
-      if (market) {
-        const { offset, half: radius, depth } = market
-        fill(half, offset - radius, 0, d)
-        fill(offset + radius, w / 2, 0, d)
-        fill(offset - radius, offset + radius, depth, d)
-        const [cx, cz] = local(x, z, rot, offset, (d - depth) / 2)
-        register('教育超市', cx, cz, rot, depth, 'market', false, radius)
-      } else fill(half, w / 2, 0, d)
-      if (!link) {
-        if (passage) {
-          fill(-half, -2.22, 15.25, d)
-          fill(2.22, half, 15.25, d)
-        } else fill(-half, half, 15.25, d)
+      if (gym) {
+        entries.at(-1).gym = true
+        gymShell(w, d, h, half, fill, part, brick)
+      } else {
+        fill(-w / 2, -half, 0, d)
+        if (market) {
+          const { offset, half: radius, depth } = market
+          fill(half, offset - radius, 0, d)
+          fill(offset + radius, w / 2, 0, d)
+          fill(offset - radius, offset + radius, depth, d)
+          const [cx, cz] = local(x, z, rot, offset, (d - depth) / 2)
+          register('教育超市', cx, cz, rot, depth, 'market', false, radius)
+        } else fill(half, w / 2, 0, d)
+        if (!link) {
+          if (passage) {
+            fill(-half, -2.22, 15.25, d)
+            fill(2.22, half, 15.25, d)
+          } else fill(-half, half, 15.25, d)
+        }
+        part(0, (h + 4) / 2, 0, w, h - 4, d, brick, color)
       }
-      part(0, (h + 4) / 2, 0, w, h - 4, d, brick, color)
     } else {
       obstacle(x, z, w + 0.4, d + 0.4, rot, h + level + 4)
       part(0, h / 2, 0, w, h, d, brick, color)
@@ -123,7 +130,7 @@ export function architecture(kit, data, ground, towerModel = null) {
         part(0, 0.28, 0, w + 0.54, 0.56, d + 0.54, 0x968e81)
       }
     }
-    if (hall) {
+    if (hall || gym) {
       for (const s of [-1, 1]) {
         part((s * w) / 2, 4.12, 0, 0.76, 0.33, d + 0.72, white)
         part(0, 4.12, (s * d) / 2, w + 0.72, 0.33, 0.76, white)

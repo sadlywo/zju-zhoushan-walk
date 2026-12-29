@@ -12,6 +12,7 @@ import { terrace } from './facades.js'
 import { buildLibrarySteps, libraryHeight, LIBRARY_RISE } from './librarySteps.js'
 import { pavilionHeight, underLibrary } from './libraryBase.js'
 import { inNorthPlaza, northSquare } from './northGate.js'
+import { buildPerimeter, eastGate, zhoushanPerimeter } from './perimeter.js'
 import { buildStadium, insideStadium, stadiumApron, stadiumHeight, stadiumTerrain } from './stadium.js'
 import { buildTowerTrail, trailPath } from './towerTrail.js'
 
@@ -116,6 +117,8 @@ export function makeSurfaceIndex(terrainHeight = ground) {
 }
 export function grounds(scene, kit, data, model = null) {
   const surfaces = makeSurfaceIndex()
+  const perimeter = zhoushanPerimeter(data.boundary)
+  const nearEdge = buildPerimeter(kit, perimeter.paths, perimeter.gates, perimeter.rails)
   const { mesh, box, grouped, obstacle, cylinder } = kit
   const rand = random(107)
   const flora = createLandscape(scene, 76)
@@ -255,6 +258,13 @@ export function grounds(scene, kit, data, model = null) {
   }
   buildTowerTrail(kit, ground, surfaces, paving.map)
   northSquare({ plane, asphalt, paving, sidewalk, stripe, curb, flora, tree, bench, lamp })
+  eastGate(kit)
+  plane(437, 9, 21.4, 39.8, 0.043, paving)
+  plane(437, 9, 21.4, 34, 0.046, asphalt)
+  for (const z of [-3, 21]) {
+    for (let i = -5; i <= 5; i++) plane(435, z + i * 0.83, 3.5, 0.42, 0.055, stripe)
+    plane(446.6, z, 0.13, 8, 0.055, stripe)
+  }
   plane(-3, 302, 61, 48, 0.042, asphalt)
   plane(-3, 279, 57, 8, 0.038, asphalt)
   plane(-4, 245, 32, 7, 0.039, asphalt)
@@ -358,6 +368,7 @@ export function grounds(scene, kit, data, model = null) {
     return false
   }
   function tree(x, z, h, kind) {
+    if (nearEdge(x, z, 0.78)) return
     const y = ground(x, z)
     roadside('tree', flora.tree(x, z, h, kind, y), x, z, 0, 0.34, h, y)
   }
@@ -546,7 +557,7 @@ export function grounds(scene, kit, data, model = null) {
     flora.update(time, camera)
     water(time, camera)
   }
-  return { waterUpdate, surfaceHeight }
+  return { waterUpdate, surfaceHeight, nearEdge, perimeter }
 }
 
 // A ridge triangle can extend a full grid diagonal beyond its nearest

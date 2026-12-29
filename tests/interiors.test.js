@@ -6,6 +6,8 @@ import { ground } from '../src/grounds.js'
 import { hallViews } from '../src/halls.js'
 import { fitRoom, furnishedRoom, insideEntry, pointAt, programs, relative, roomName } from '../src/rooms.js'
 import { moveWithCollisions } from '../src/walker.js'
+import { gym, gymCourt, gymFloor, gymStart } from '../src/gym.js'
+import { courtFor } from '../src/court.js'
 
 const campus = JSON.parse(readFileSync(new URL('../src/osm.json', import.meta.url)))
 const colliders = []
@@ -91,6 +93,45 @@ test('23 个双侧门厅的 46 间房均可穿过房门和家具中间的通道�
       walk(0, -2.35)
     }
     walk(0, 4.8)
+  }
+})
+
+test('体育馆中间楼梯有两个梯段和平台，从入口可步行到二楼球场四角再返回一楼', () => {
+  const e = entries.find(entry => entry.gym)
+  const { walk, attempt } = visitor(e)
+  assert.equal(e.name, '体育馆')
+  const low = gymFloor(e, ...walk(0, -2.35))
+  const court = courtFor(gymCourt(e))
+  let last = low
+  for (let i = 0; i <= 110; i++) {
+    const [x, z] = walk(0, -4.95 - i / 10)
+    assert(insideEntry(e, x, z))
+    const y = gymFloor(e, x, z)
+    assert(y >= last && y - last < 0.06)
+    if (i >= 36 && i <= 48) assert(Math.abs(y - low - gym.rise / 2) < 1e-6)
+    last = y
+  }
+  assert(Math.abs(last - court.floor - 0.005) < 1e-6)
+  const start = gymStart(e)
+  for (const [u, v] of [[0, -20], [start.u, start.v], [14, -21], [-14, -21], [-14, -35.5], [14, -35.5], [0, -28]]) {
+    const [x, z] = walk(u, v)
+    assert(insideEntry(e, x, z))
+    assert.equal(roomName(e, x, z), '二楼篮球场')
+    assert.equal(gymFloor(e, x, z), last)
+  }
+  assert(attempt(0, -44)[1] > -37.13)
+  walk(0, -18.5)
+  walk(0, -9.2)
+  assert.equal(gymFloor(e, ...walk(0, -2.35)), low)
+  assert(!insideEntry(e, ...walk(0, 4.8)))
+})
+
+test('体育馆边室后方隔墙防止绕过楼梯，一楼训练室和乒乓球室高度不变', () => {
+  const e = entries.find(entry => entry.gym)
+  for (const s of [-1, 1]) {
+    assert.equal(gymFloor(e, s * 6.4, -14.5), e.base + 0.019)
+    const { attempt } = visitor(e, s * 6.4, -18.7)
+    assert(attempt(s * 6.4, -11)[1] < -15.5)
   }
 })
 

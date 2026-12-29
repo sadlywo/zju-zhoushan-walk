@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { INNER, LANE, STRAIGHT, TRACK_Y } from './stadium.js'
+import { random } from './kit.js'
 
 const PI = Math.PI
 const WHITE = 0xf2f3e9,
@@ -100,19 +101,38 @@ function paintStadium(ctx) {
   }
 }
 
-function paintCourt(ctx, kind, w, d) {
+function parquet(ctx, a, b) {
+  const rand = random(406)
+  ctx.save()
+  ctx.beginPath()
+  ctx.rect(-a, -b, 2 * a, 2 * b)
+  ctx.clip()
+  for (let y = -b; y < b; y += 0.21) {
+    for (let x = -a - rand() * 1.8; x < a; x += 1.8) {
+      const light = Math.floor(rand() * 24)
+      ctx.fillStyle = 'rgb(' + (210 + light) + ',' + (157 + light) + ',' + (94 + light) + ')'
+      ctx.fillRect(x, y, 1.79, 0.199)
+      ctx.fillStyle = '#fff9d541'
+      for (let j = 0; j < 3; j++) ctx.fillRect(x + rand() * 0.8, y + rand() * 0.19, 1, 0.015)
+    }
+  }
+  ctx.restore()
+}
+
+function paintCourt(ctx, { kind, indoor }, w, d) {
   const a = w / 2 - 0.56,
     b = d / 2 - 0.44
   const basket = kind === 'basketball',
     tennis = kind === 'tennis'
-  ctx.fillStyle = basket ? '#558987' : tennis ? '#47796c' : '#4f9693'
+  ctx.fillStyle = indoor ? '#163d61' : basket ? '#558987' : tennis ? '#47796c' : '#4f9693'
   ctx.fillRect(-w / 2 - 0.1, -d / 2 - 0.1, w + 0.2, d + 0.2)
   ctx.fillStyle = basket ? '#ba654c' : tennis ? '#447798' : '#d48c5d'
   ctx.fillRect(-a, -b, 2 * a, 2 * b)
+  if (indoor) parquet(ctx, a, b)
   ctx.strokeStyle = PAINT
   ctx.lineWidth = 0.078
   if (basket) {
-    ctx.fillStyle = '#447d81'
+    ctx.fillStyle = indoor ? '#155383ea' : '#447d81'
     circle(ctx, 0, 0, 1.8, true)
     circle(ctx, 0, 0, 1.8)
     for (const side of [-1, 1]) {
@@ -121,6 +141,13 @@ function paintCourt(ctx, kind, w, d) {
       ctx.fillRect(a - 5.8, -2.45, 5.8, 4.9)
       ctx.strokeRect(a - 5.8, -2.45, 5.8, 4.9)
       circle(ctx, a - 5.8, 0, 1.8)
+      if (indoor) {
+        ctx.beginPath()
+        ctx.arc(a - 1.57, 0, 1.25, PI / 2, PI * 1.5)
+        ctx.stroke()
+        for (const sign of [-1, 1])
+          for (const x of [1.75, 2.6, 3.85, 4.7]) stroke(ctx, a - x, sign * 2.45, a - x, sign * 2.67)
+      }
       const edge = b - 0.68,
         r = Math.min(6.75, edge + 0.2)
       const theta = Math.asin(edge / r)
@@ -142,6 +169,14 @@ function paintCourt(ctx, kind, w, d) {
   }
   ctx.strokeRect(-a, -b, 2 * a, 2 * b)
   stroke(ctx, 0, -b, 0, b)
+  if (indoor) {
+    ctx.fillStyle = '#10406c'
+    circle(ctx, 0, 0, 1.6, true)
+    ctx.fillStyle = '#ffdfa5'
+    ctx.textAlign = 'center'
+    ctx.font = 'italic bold 1.1px Arial'
+    ctx.fillText('ZJU', 0, 0.37)
+  }
 }
 
 // A single atlas stores all eight playing surfaces, including the track.
@@ -170,7 +205,7 @@ function surfaceAtlas(numCourts) {
       shape.absarc(-STRAIGHT, 0, r, PI / 2, 1.5 * PI, false)
       geometry = new THREE.ShapeGeometry(shape, 56)
     } else {
-      paintCourt(ctx, site.kind, w, d)
+      paintCourt(ctx, site, w, d)
       geometry = new THREE.PlaneGeometry(w, d)
     }
     ctx.restore()
@@ -230,7 +265,7 @@ export function createSports(scene, sports, colliders, trackHeight = TRACK_Y) {
     const w = Math.max(site.w, site.d),
       d = Math.min(site.w, site.d)
     const rot = site.angle + (site.w < site.d ? PI / 2 : 0)
-    const floorY = site.kind === 'soccer' ? trackHeight : Y
+    const floorY = site.kind === 'soccer' ? trackHeight : site.floor ?? Y
     const matrix = new THREE.Matrix4().makeRotationY(rot).setPosition(site.x, floorY, site.z)
     floors.add(site, matrix, w, d)
 
@@ -310,7 +345,17 @@ export function createSports(scene, sports, colliders, trackHeight = TRACK_Y) {
         bar(vec(x, 0.3, 0), vec(x, 3.2, 0), 0.101, BLUE)
         bar(vec(x, 2.2, 0), vec(board, 3.2, 0), 0.075, BLUE)
         bar(vec(x, 3.2, 0), vec(board, 3.2, 0), 0.08, BLUE)
-        cuboid(board, 3.43, 0, 0.078, 1.05, 1.8, WHITE)
+        cuboid(board, 3.43, 0, 0.078, 1.05, 1.8, site.indoor ? 0xcddce5 : WHITE)
+        if (site.indoor) {
+          cuboid(x, 1, 0, 0.44, 1.28, 0.64, 0x204164)
+          cuboid(x, 1.65, 0, 0.446, 0.08, 0.646, 0xf8ba54)
+          cuboid(board, 2.912, 0, 0.106, 0.085, 1.85, BLUE)
+          for (const s of [-1, 1]) {
+            cuboid(board, 3.43, 0.9 * s, 0.091, 1.05, 0.044, WHITE)
+            cuboid(board, 3.43 + 0.515 * s, 0, 0.091, 0.04, 1.8, WHITE)
+            bar(vec(x, 2.92, 0), vec(board, 3.72, 0.67 * s), 0.043, BLUE)
+          }
+        }
         for (const v of [-1, 1]) {
           cuboid(board - side * 0.044, 3.28, v * 0.29, 0.012, 0.45, 0.042, 0xd9532a)
           cuboid(board - side * 0.044, 3.28 + v * 0.21, 0, 0.012, 0.04, 0.62, 0xd9532a)

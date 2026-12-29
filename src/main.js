@@ -37,6 +37,10 @@ import { grounds, ground, inside, northCampusRoutes } from './grounds.js'
 import { inNorthPlaza } from './northGate.js'
 import { createBasketball } from './basketball.js'
 import { createSports } from './sports.js'
+import { createTennis } from './tennis.js'
+import { gym as gymLayout, gymCourt, gymFloor, gymStart, gymUpstairs } from './gym.js'
+import { buildPerimeter } from './perimeter.js'
+import { branchPerimeter } from './branchPerimeter.js'
 import { createWalker, moveWithCollisions } from './walker.js'
 import { starts, stops as homeStops, STONE } from './locations.js'
 import { setupMap, $, icon, notify } from './ui.js'
@@ -136,19 +140,27 @@ async function start() {
   const towerModel = await model
   const entries = campus ? buildDistrict(kit, scene, campus) : architecture(kit, data, ground, towerModel)
   if (!campus) lighthouse = createLighthouse(scene, towerModel, ground)
-  createSports(scene, data.sports, kit.colliders, campus ? 0.06 : undefined)
+  const gym = entries.find(e => e.gym)
+  const sports = gym ? [...data.sports, gymCourt(gym)] : data.sports
+  createSports(scene, sports, kit.colliders, campus ? 0.06 : undefined)
   await loader.phase('正在铺设道路与湖岸…')
   const routes = campus && branchTraffic(campus)
-  const { waterUpdate, surfaceHeight } = campus
+  const terrain = campus
     ? branchGrounds(scene, kit, campus, entries, routes)
     : grounds(scene, kit, data, await lakeModel)
+  const { waterUpdate, surfaceHeight } = terrain
+  const boundary = campus ? branchPerimeter(campus) : terrain.perimeter
+  const nearEdge = campus
+    ? buildPerimeter(kit, boundary.paths, boundary.gates, boundary.rails)
+    : terrain.nearEdge
+  const edgeNotice = $('#campusEdge')
   if (!campus) {
     addCampusDetails(scene, kit, data, ground)
     buildSpiritStone(kit)
   }
   await loader.phase('正在准备校园交通…')
   const traffic = createTraffic(scene, kit, data, surfaceHeight, routes)
-  const basketball = createBasketball(scene, data.sports, walker.root.position)
+  const basketball = createBasketball(scene, sports, walker.root.position)
   const leap = createJump()
   const driverEye = new T.Vector3(),
     vertical = new T.Vector3(0, 1, 0)
@@ -282,7 +294,7 @@ async function start() {
     distance = i === 0 ? 6.55 : 6.15
     pitch = campus ? stops[i][5] ?? -0.08 : [
       -0.064, 0.068, -0.025, -0.255, 0.027, -0.267, 0, 0.04, 0.02, -0.048, -0.112, 0.025, 0.09, -0.09, -0.126,
-      0.023, 0.023, -0.09, -0.19,
+      0.023, 0.023, -0.09, -0.19, -.15, -.065,
     ][i]
     if (!campus && i === 3 && camera.aspect < 0.85) {
       pitch = -0.23
@@ -309,6 +321,17 @@ async function start() {
     pitch = jumpUp ? -0.19 : bay ? -0.14 : -0.09
     distance = exit ? 4.72 : 5.3
     speed = 0
+    if (e.gym && where === 'court') {
+      const start = gymStart(e)
+      pos.set(start.x, start.y, start.z)
+      yaw = bodyAngle = start.yaw
+      pitch = -.13
+      room = { e, x: start.u, z: start.v }
+      near = null
+      tight = 1
+      map(pos.x, pos.z, yaw, true, room)
+      return
+    }
     if (e.hall && !exit) {
       const [u, z, heading] = hallViews[e.kind][+(bay > 0)]
       const [x, Z] = pointAt(e, u, z)
@@ -347,7 +370,7 @@ async function start() {
     const point = rides.getPoint(vehicle.bike, vehicle)
     if (point) setPosition(point)
     else notify('车旁空间不足，请选择其他车辆')
-  }, campus, setPosition)
+  }, campus, setPosition, boundary)
   function setPosition(p) {
     clearTraveller()
     room = near = null
@@ -433,6 +456,20 @@ async function start() {
     if (!campus && !room && !deck && !rides.vehicle && mode !== 2)
       return sites.find(site => Math.hypot(pos.x-site.x,pos.z-site.z) < 2.55)
   }
+  const tennis = createTennis(scene, data.sports, walker, () => {
+    clearTraveller()
+    room = near = null
+    setMode(0)
+  }, angle => {
+    keys.clear()
+    setMode(0)
+    yaw = bodyAngle = angle
+    pitch = -.15
+    distance = 5.5
+  })
+  function tennisSpot() {
+    if (!room && !deck && !rides.vehicle && mode !== 2 && !tennis.active) return tennis.near(pos)
+  }
   function startPaddling() {
     travelTo(3)
     rides.refresh(pos, 0, false)
@@ -471,6 +508,8 @@ async function start() {
     }
     const site = fishingSpot()
     if (site) return fishing.start(site)
+    const court = tennisSpot()
+    if (court) return tennis.start(court)
     const speaker = pedestrians.speaker(pos)
     if (speaker) {
       keys.clear()
@@ -492,8 +531,16 @@ async function start() {
     else notify('走近后按 E 或点对话按钮')
   }
   const rooms = [$('#leftRoom'), $('#rightRoom')]
+  const gymLevel = $('#gymLevel')
+  function upstairs() {
+    return room?.e.gym && gymUpstairs(room.x, room.z)
+  }
+  gymLevel.onclick = () => {
+    if (room?.e.gym && mode !== 2 && !leap.airborne && !basketball.playing)
+      visit(room.e, upstairs() ? 'inside' : 'court')
+  }
   function visitSide(i) {
-    if (leap.airborne) return
+    if (leap.airborne || basketball.playing || upstairs()) return
     if (mode !== 2 && room?.e.half > 10) visit(room.e, i ? 'right' : 'left')
   }
   rooms.forEach((btn, i) => (btn.onclick = () => visitSide(i)))
@@ -502,20 +549,22 @@ async function start() {
     if (mode !== 2 && !basketball.playing && !leap.airborne) {
       if (basketball.label || rides.label) label = basketball.label || rides.label
       else if (fishingSpot()) label = '开始垂钓'
+      else if (tennisSpot()) label = '网球单打'
       else if (pedestrians.canTalk(pos)) label = '和' + pedestrians.speaker(pos).name + '聊聊'
       else if (deck) label = deckAction()
       else if (room?.e.kind === 'tower') label = '登上观景台'
       else if (room) label = '回到楼外'
       else if (near) label = '进入' + (near.kind === 'medical' ? '校医院' : near.name)
     }
-    const pair = mode !== 2 && room?.e.half > 10
+    const onCourt = upstairs()
+    const pair = mode !== 2 && room?.e.half > 10 && !onCourt
     const side =
       pair && room.e.hall
         ? programs[room.e.kind].indexOf(roomName(room.e, room.x, room.z))
         : pair && room.z < -5 && Math.abs(room.x) > 2.3
           ? Number(room.x > 0)
           : -1
-    const key = label + (room?.e.kind || '') + side
+    const key = label + (room?.e.kind || '') + side + (onCourt ? '2F' : '')
     if (key === actionKey) return
     actionKey = key
     action.classList.toggle('hostAction', label.endsWith('聊聊'))
@@ -523,6 +572,8 @@ async function start() {
     $('#descend').hidden = !deck || label === '返回塔内'
     $('#towerView').hidden = !deck || label !== '返回塔内'
     $('#indoor').hidden = !label
+    gymLevel.hidden = !room?.e.gym
+    if (room?.e.gym) gymLevel.querySelector('span').textContent = onCourt ? '一楼门厅' : '二楼篮球场'
     action.querySelector('span').textContent = label
     rooms.forEach((btn, i) => {
       btn.hidden = !pair
@@ -631,6 +682,9 @@ async function start() {
         break
       case 'Digit6':
         $('#selfie').click()
+        break
+      case 'Digit7':
+        gymLevel.click()
         break
       case 'KeyE':
         interact()
@@ -776,6 +830,14 @@ async function start() {
       const start = Math.max(0, xx[0], zz[0])
       if (start < Math.min(max, xx[1], zz[1]) && focus.y + dy * start < b.h + 0.26) max = start
     }
+    // On the first flight the follow camera can rise into the lobby sign.
+    if (room?.e.gym && Math.abs(room.x) <= 2.22 && room.z < -gymLayout.foot) {
+      const back = Math.sin(room.e.rot) * dx + Math.cos(room.e.rot) * dz
+      if (back > 0) {
+        const limit = (-room.z - gymLayout.foot - .24) / back
+        if (limit < max && focus.y + dy * limit > room.e.base + 2.78) max = limit
+      }
+    }
     return Math.max(0.1, max)
   }
   function permitted(x, z) {
@@ -885,7 +947,9 @@ async function start() {
     if (room)
       pos.y = deck
         ? tower.base + 24.54
-        : room.e.base + (!room.e.hall && room.z < -5 && Math.abs(room.x) > 2.3 ? 0.019 : 0.007)
+        : room.e.gym
+          ? gymFloor(room.e, room.x, room.z)
+          : room.e.base + (!room.e.hall && room.z < -5 && Math.abs(room.x) > 2.3 ? 0.019 : 0.007)
     const cramped = !vehicle && Boolean(room || near)
     tight = T.MathUtils.damp(tight, cramped ? 1 : 0, 8, dt)
     runBlend = T.MathUtils.damp(runBlend, mode !== 2 ? T.MathUtils.smoothstep(speed, 2.05, 5.25) : 0, 7, dt)
@@ -911,7 +975,13 @@ async function start() {
     if (jumpButton.hidden !== hideJump) jumpButton.hidden = hideJump
     if (jumpButton.disabled !== leap.airborne) jumpButton.disabled = leap.airborne
     social.resolve()
-    basketball.track(pos, !room && !vehicle && mode !== 2 && !leap.airborne)
+    basketball.track(pos, (!room || upstairs()) && !vehicle && mode !== 2 && !leap.airborne && !tennis.active)
+    // Warn a little earlier at driving speeds. A wider exit radius prevents
+    // flicker as a player steers parallel to the fence or brakes at a gate.
+    const buffer = vehicle ? 6 + Math.min(16, Math.abs(vehicle.speed) * .45) : 5
+    const warn = !room && !basement && mode !== 2 && !tennis.active && !fishing.active && !vehicle?.kayak &&
+      nearEdge(pos.x, pos.z, buffer + (edgeNotice.hidden ? 0 : 2.5))
+    if (warn === edgeNotice.hidden) edgeNotice.hidden = !warn
     if (basketball.playing) {
       $('#social').hidden = true
       if (basketball.aiming) {
@@ -1087,6 +1157,7 @@ async function start() {
       if (vista.time > 6) endVista()
     }
     if (fishing.active) fishing.update(dt, time, camera)
+    if (tennis.active) tennis.update(dt, time, camera)
     lighthouse?.update(dt, camera)
     scene.fog.density = (evening ? 0.00185 : 0.00146) * (mode === 2 ? clamp(300 / drone, 0.36, 1) : 1)
     waterUpdate(time, camera)
@@ -1101,6 +1172,7 @@ async function start() {
         !!vehicle ||
         !!rides.label ||
         !!fishingSpot() ||
+        !!tennisSpot() ||
         pedestrians.canTalk(pos) ||
         !!basketball.label ||
         basketball.playing,
@@ -1188,7 +1260,7 @@ async function start() {
     }
     if (!hud.inert) sample(now, delta)
     elapsed += dt
-    update(dt, elapsed, !hud.inert && !vista && !fishing.active)
+    update(dt, elapsed, !hud.inert && !vista && !fishing.active && !tennis.active)
     render()
     if (photo) {
       photo = false
@@ -1213,6 +1285,8 @@ async function start() {
         spawn.startAt(index)
         if (beacon) missions.startBeacon()
         if (!campus && start === 'fishing') fishing.start()
+        if (start === 'tennis') tennis.start()
+        if (gym && start === 'hoops') visit(gym, 'court')
         if (car || bike) {
           const point = rides.getPoint(!!bike, car || bike)
           if (point) {

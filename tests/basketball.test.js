@@ -7,6 +7,7 @@ import campus from '../src/osm.json' with { type: 'json' }
 import { BALL, FLOOR, courtFor, timing, launch, stepShot } from '../src/court.js'
 import { gripPoint, createShootingPose } from '../src/shooting.js'
 import { stops } from '../src/locations.js'
+import { gymCourt, gymStart } from '../src/gym.js'
 
 const courts = campus.sports.filter((s) => s.kind === 'basketball').map(courtFor)
 
@@ -14,7 +15,7 @@ function shoot(court, goal, distance, charge = timing(distance).middle) {
   const origin = goal.rim
     .clone()
     .addScaledVector(court.axis, -goal.side * distance)
-    .setY(FLOOR + 0.005)
+    .setY(court.floor + 0.005)
   const angle = Math.atan2(goal.side * court.axis.x, -goal.side * court.axis.z)
   const start = gripPoint(new Vector3(), { bounce: 1, raise: 1, extend: 1 }, origin, angle)
   assert.equal(court.target(origin, angle), goal)
@@ -43,6 +44,28 @@ test('六个篮筐均能从近处和三分线外投中，按出手位置计分�
         stepShot(s, 2)
         assert.equal(s.scored, d < 6 ? 2 : 3)
       }
+})
+
+test('二楼捡球点朝向近筐，投篮轨迹低于灯架，球反弹时不穿二楼木地板', () => {
+  const e = { x: 197.77, z: -24.66, rot: 0.006913, base: 0.064 }
+  const { x, y, z, yaw } = gymStart(e)
+  const pos = new Vector3(x, y, z)
+  const c = courtFor(gymCourt(e))
+  assert(c.home.distanceTo(pos) < 2.6)
+  assert.equal(c.target(pos, yaw), c.goals[1])
+  assert.equal(c.home.y, c.floor + BALL)
+  for (const g of c.goals) {
+    assert(Math.abs(g.rim.y - c.floor - 3.05) < 1e-6)
+    for (const distance of [5.51, 8, 13]) {
+      const s = shoot(c, g, distance)
+      for (let i = 0; i < 162; i++) {
+        stepShot(s, 1 / 54)
+        assert(s.p.y >= c.floor + BALL && s.p.y + BALL < c.floor + 7)
+      }
+      assert.equal(s.scored, distance > 6.75 ? 3 : 2)
+      assert(s.bounces > 0)
+    }
+  }
 })
 
 test('偏离绿区可短投、碰框、碰板，从篮下向上穿过不计分', () => {

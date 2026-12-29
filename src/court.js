@@ -15,12 +15,15 @@ export function courtFor(site) {
   const rot = site.angle + (site.w < site.d ? Math.PI / 2 : 0)
   const axis = new Vector3(Math.cos(rot), 0, -Math.sin(rot))
   const across = new Vector3(-axis.z, 0, axis.x)
+  const floor = site.floor ?? FLOOR
   const point = (u, y, v) =>
-    new Vector3(site.x, y + FLOOR, site.z).addScaledVector(axis, u).addScaledVector(across, v)
+    new Vector3(site.x, y + floor, site.z).addScaledVector(axis, u).addScaledVector(across, v)
   const along = (p) => (p.x - site.x) * axis.x + (p.z - site.z) * axis.z
   const lateral = (p) => (p.x - site.x) * across.x + (p.z - site.z) * across.z
   const goals = [-1, 1].map((side) => ({
     side,
+    // Keep the ball below the indoor lighting trusses on long throws.
+    maxRise: site.indoor ? 3.58 : Infinity,
     rim: point(side * (w / 2 - 2.08), 3.05, 0),
     board: point(side * (w / 2 - 1.71), 3.43, 0),
   }))
@@ -39,6 +42,7 @@ export function courtFor(site) {
   const home = point(w / 2 - 6.36, BALL, 1.03)
   const start = point(w / 2 - 7.59, 0, 0)
   return {
+    floor,
     home,
     goals,
     axis,
@@ -70,7 +74,7 @@ export function aimError(meter, distance) {
 export function shotVelocity(start, goal, error = 0) {
   const v = goal.rim.clone().sub(start)
   const dist = Math.hypot(v.x, v.z)
-  const rise = Math.max(0.9, 0.295 * dist)
+  const rise = Math.min(goal.maxRise ?? Infinity, Math.max(0.9, 0.295 * dist))
   const time = Math.sqrt((2 * (rise + v.y)) / G) + Math.sqrt((2 * rise) / G)
   const scale = Math.max(0.28, 1 + error / Math.max(0.5, dist))
   return v.set((v.x * scale) / time, Math.sqrt(2 * G * (rise + v.y)), (v.z * scale) / time)
@@ -151,8 +155,8 @@ export function stepShot(s, dt) {
         v.y *= Math.exp(-h * 1.7)
       }
     }
-    if (p.y <= FLOOR + BALL && v.y < 0) {
-      p.y = FLOOR + BALL
+    if (p.y <= court.floor + BALL && v.y < 0) {
+      p.y = court.floor + BALL
       const hit = Math.abs(v.y)
       v.y = hit > 0.26 ? hit * 0.69 : 0
       const damping = hit > 0.26 ? 0.72 : Math.exp(-h * 2.1)
