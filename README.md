@@ -6,6 +6,8 @@
 
 本地运行 `npm ci` 和 `npm run dev` 即可体验三校区，或运行 `npm run offline` 后双击 `dist/ZJU-Zhoushan.html`。
 
+当前源码包含西溪图书馆南楼、华家池东西大楼和奋进广场的精细模型。西溪与华家池各有六款可驾驶汽车，上车后按 **2** 进入驾驶舱。四张脸、三种体型、三套造型和背包设置可跨校区使用，出生点按校区保存。下方 v4.0.0 下载对应上一个发布版本。
+
 ## 舟山校区
 
 **[在线游玩](https://sadlywo.github.io/zju-zhoushan-walk/)　·　[启真湖钓鱼](https://sadlywo.github.io/zju-zhoushan-walk/?start=fishing)　·　[直接上艇](https://sadlywo.github.io/zju-zhoushan-walk/?start=kayak)**
