@@ -53,6 +53,7 @@ import { huajiachi } from './branches/huajiachi.js'
 import { zhijiang } from './branches/zhijiang.js'
 import { buildZhijiang, mountainGrounds } from './branches/zhijiangScene.js'
 import { loadLandmark, lightLandmark } from './branches/landmarks.js'
+import { loadZhoushan, lightZhoushan, coastalMaterials, shadePorticos } from './zhoushan.js'
 import { buildDistrict } from './branches/district.js'
 import { branchGrounds } from './branches/gardens.js'
 import { branchTraffic, campusWalks } from './branches/routes.js'
@@ -87,7 +88,8 @@ async function start() {
   const walker = createWalker(scene)
   const model = !campus && loadLighthouse()
   const lakeModel = !campus && loadLake()
-  const landmarkReady = campus && loadLandmark(campus.id, campus.landmarks)
+  const landmarkReady = campus ? loadLandmark(campus.id, campus.landmarks) : loadZhoushan()
+  const lightBuildings = campus ? lightLandmark : lightZhoushan
   const carsReady = campus && loadCampusCars(campus)
   let landmark
   const loader = loadCampus(loading, [walker.ready, loadPortraits()])
@@ -98,6 +100,7 @@ async function start() {
   dusk.colorSpace = T.SRGBColorSpace
   dusk.mapping = T.EquirectangularReflectionMapping
   const kit = makeKit(scene, sky)
+  if (!campus) coastalMaterials(kit)
   const sun = new T.DirectionalLight(),
     ambient = new T.HemisphereLight()
   sun.castShadow = true
@@ -126,7 +129,7 @@ async function start() {
     scene.backgroundIntensity = evening ? 1.12 : 1.13
     night.set(isNight)
     lighthouse?.setNight(isNight)
-    lightLandmark(landmark, isNight, evening, scene.background)
+    lightBuildings(landmark, isNight, evening, scene.background)
     const current = isNight ? '夜间' : evening ? '黄昏' : '晴昼'
     const next = isNight ? '晴昼' : evening ? '夜间' : '黄昏'
     $('#time').innerHTML = '<i>' + icon(isNight ? 'moon' : evening ? 'sunset' : 'sun') + '</i><span>' + current + '</span>'
@@ -150,11 +153,13 @@ async function start() {
   landmark = await landmarkReady
   if (landmark) {
     scene.add(landmark)
-    lightLandmark(landmark, isNight, evening, scene.background)
+    lightBuildings(landmark, isNight, evening, scene.background)
   }
-  const entries = campus ? buildDistrict(kit, scene, campus, !!landmark) : architecture(kit, data, ground, towerModel)
+  const entries = campus ? buildDistrict(kit, scene, campus, !!landmark) :
+    architecture(kit, data, ground, towerModel, landmark)
   if (data.hillside) buildZhijiang(kit, campus, landmark)
   if (!campus) lighthouse = createLighthouse(scene, towerModel, ground)
+  if (!campus) shadePorticos(scene, kit.entryLights)
   const gym = entries.find(e => e.gym)
   const sports = gym ? [...data.sports, gymCourt(gym)] : data.sports
   createSports(scene, sports, kit.colliders, campus ? 0.06 : undefined)
@@ -187,7 +192,7 @@ async function start() {
     spawn,
     lastDrag = 0
   kit.finish()
-  const interiors = createInteriors(scene, kit, entries)
+  const interiors = createInteriors(scene, kit, entries, !campus)
   const tower = entries.find((e) => e.kind === 'tower')
   const velocity = new T.Vector2(),
     desired = new T.Vector2()

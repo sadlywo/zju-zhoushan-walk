@@ -1,5 +1,5 @@
 import { donghaiFootprints } from './donghai.js'
-import { zhihaiDoor } from './libraryBase.js'
+import { pavilionX, zhihaiDoor } from './libraryBase.js'
 import { programs, roomName } from './rooms.js'
 import { gym, gymUpstairs } from './gym.js'
 import { trailPath } from './towerTrail.js'
@@ -312,13 +312,22 @@ export function setupMap(data, jump, entries, visit, vehicles, locateVehicle, ca
     else render(mini, x, z, heading, false)
     if (atlas.open) render(big, x, z, heading, true)
     const nearest = stops.map(([name, u, v]) => [name, Math.hypot(u - x, v - z)])
-    if (!campus) for (const site of sites) nearest.push([site.name,Math.hypot(x-site.x,z-site.z)])
+    if (!campus) {
+      for (const site of sites) nearest.push([site.name, Math.hypot(x - site.x, z - site.z)])
+      // A courtyard building's centroid may be much farther away than the
+      // fishing pier opposite its entrance. Include the actual doors nearby.
+      for (const entry of entries) {
+        const d = Math.hypot(x - entry.x, z - entry.z)
+        if (d < 8.5) nearest.push([buildingName(entry.name), d])
+      }
+    }
     for (const b of buildings)
       if (b.name && b.w > 22) nearest.push([buildingName(b.name), Math.hypot(b.x - x, b.z - z)])
     if (room) $('#place').textContent = buildingName(room.e.name) + ' · ' + roomName(room.e, room.x, room.z, deck)
     else if (under) $('#place').textContent = 'B1 · 地下停车场'
     else if (route) $('#place').textContent = '湖上训练'
     else if (campus) $('#place').textContent = nearest.sort((a, b) => a[1] - b[1])[0][0]
+    else if (Math.hypot(x - pavilionX, z + 5) < 7.3) $('#place').textContent = '凝思亭'
     else if (Math.abs(x - zhihaiDoor.x) < zhihaiDoor.half && z >= zhihaiDoor.z && z < 51.4)
       $('#place').textContent = zhihaiDoor.name
     else if (Math.hypot(x - STONE.x, z - STONE.z) < 10)

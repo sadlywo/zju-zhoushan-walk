@@ -17,9 +17,14 @@ for (const folder of ['textures', 'character', 'models']) {
 const loader = `
 globalThis.campusAssets=Object.create(null)
 for(const [path,b64] of Object.entries(${JSON.stringify(embedded)})){
-  const bytes=Uint8Array.from(atob(b64),c=>c.charCodeAt(0))
-  const type=path.endsWith('.jpg')?'image/jpeg':path.endsWith('.png')?'image/png':'model/gltf-binary'
-  campusAssets[path]=URL.createObjectURL(new Blob([bytes],{type}))
+  // Decode only the campus being visited. Repeated uses share one object URL.
+  Object.defineProperty(campusAssets,path,{enumerable:true,configurable:true,get(){
+    const bytes=Uint8Array.fromBase64?Uint8Array.fromBase64(b64):Uint8Array.from(atob(b64),c=>c.charCodeAt(0))
+    const type=path.endsWith('.jpg')?'image/jpeg':path.endsWith('.png')?'image/png':'model/gltf-binary'
+    const value=URL.createObjectURL(new Blob([bytes],{type}))
+    Object.defineProperty(campusAssets,path,{value,enumerable:true})
+    return value
+  }})
 }
 `
 const three = await readFile('node_modules/three/LICENSE', 'utf8')

@@ -1,8 +1,10 @@
 import { LIBRARY_RISE } from './librarySteps.js'
 
 export const pavilionRadii = [6.05, 5.7, 5.35]
+// Keep sufficient clearance between the west post and the through path at x=0.
+export const pavilionX = 4.3
 export function pavilionHeight(x, z) {
-  const u = Math.abs(x - 4), v = Math.abs(z + 5)
+  const u = Math.abs(x - pavilionX), v = Math.abs(z + 5)
   // The octagon has vertices on the coordinate axes and diagonals.
   const r = Math.max(u, v) + (Math.SQRT2 - 1) * Math.min(u, v)
   let height = 0

@@ -1,6 +1,6 @@
 import { buildDonghai } from './donghai.js'
 import { LIBRARY_RISE } from './librarySteps.js'
-import { libraryBase, pavilionRadii, zhihaiDoor } from './libraryBase.js'
+import { libraryBase, pavilionRadii, pavilionX, zhihaiDoor } from './libraryBase.js'
 import { southGate, memorial } from './centralAxis.js'
 import { eaves, lakeScreen, libraryFace } from './facades.js'
 import * as T from 'three'
@@ -9,10 +9,12 @@ import { northGate } from './northGate.js'
 import { towerSite } from './lighthouse.js'
 import { gymShell } from './gym.js'
 
-export function architecture(kit, data, ground, towerModel = null) {
+export function architecture(kit, data, ground, towerModel = null, landmark = null) {
+  const fittedRails = !!landmark?.getObjectByName('living')
   const { box, obstacle, sign, cylinder, roof, brick, stone, glass } = kit
   const rand = random(102)
   const entries = []
+  kit.entryLights = []
   let footprint
   function register(name, x, z, a, d, kind, passage = false, half = 10.6, base = 0.064) {
     const [X, Z] = local(x, z, a, 0, d / 2)
@@ -179,9 +181,13 @@ export function architecture(kit, data, ground, towerModel = null) {
           front(u, y + hh * 0.235, v + 0.14, ww, 0.065, 0.07, frame, undefined, false)
           if (!lib) front(u, y - hh / 2 - 0.13, v + 0.06, ww + 0.43, 0.145, 0.51, trim)
           if (dorm && j > 0 && side % 2 === 0) {
+            // The lobby soffit occupies these bays in the Blender front.
+            if (fittedRails && side === 0 && j === 1 && Math.abs(u) < 6.26 + bay / 2) continue
             front(u, y - hh / 2 - 0.33, 0.66, bay - 0.23, 0.18, 1.23, white)
-            front(u, y - hh / 2 + 0.05, 1.24, bay - 0.23, 0.76, 0.09, 0x687477)
-            front(u, y - hh / 2 + 0.46, 1.24, bay - 0.16, 0.06, 0.11, 0x323638)
+            if (!fittedRails) {
+              front(u, y - hh / 2 + 0.05, 1.24, bay - 0.23, 0.76, 0.09, 0x687477)
+              front(u, y - hh / 2 + 0.46, 1.24, bay - 0.16, 0.06, 0.11, 0x323638)
+            }
           }
         }
       }
@@ -237,6 +243,8 @@ export function architecture(kit, data, ground, towerModel = null) {
           front(s * (canopy / 2 - 0.48), 2.08, 3, 0.54, 4.16, 0.54, stone)
           const [cx, cz] = local(x0, z0, a, s * (canopy / 2 - 0.48), 3)
           obstacle(cx, cz, 0.54, 0.54, a, level + 4.2)
+          const [lx, lz] = local(cx, cz, a, 0, .396)
+          kit.entryLights.push({ x: lx, z: lz, y: level + 2.46, base: level + .066, cx, cz })
         }
         const clinic = name === '医务楼'
         const [sx, sz] = local(x0, z0, a, 0, clinic ? 3.766 : 3.745)
@@ -305,18 +313,25 @@ export function architecture(kit, data, ground, towerModel = null) {
         block(0, 24, 65, 20, 7, 0, false, '图书馆', 'library')
         for (let s of [-1, 1]) block(s * 24, -1, 16, 29.9, 7, 0, false, '', 'library')
         block(0, -25, 65, 18, 7, PI, false, '学生活动中心', 'library')
-        pavilionRadii.forEach((r, i) => cylinder(4, LIBRARY_RISE + 0.06 + i * 0.12, -5, r, r, 0.12, trim, 8))
-        for (let i = 0; i < 8; i++)
-          cylinder(
-            4 + 3.6 * Math.sin((i * PI) / 4),
-            LIBRARY_RISE + 2,
-            -5 + 3.6 * Math.cos((i * PI) / 4),
-            0.15,
-            0.2,
-            4,
-            0x693d28,
-          )
-        cylinder(4, LIBRARY_RISE + 5, -5, 0.05, 5.3, 2.6, 0x373b41, 8)
+        pavilionRadii.forEach((r, i) => cylinder(pavilionX, LIBRARY_RISE + 0.06 + i * 0.12, -5, r, r, 0.12, trim, 8))
+        for (let i = 0; i < 8; i++) {
+          const x = pavilionX + 3.6 * Math.sin((i * PI) / 4)
+          const z = -5 + 3.6 * Math.cos((i * PI) / 4)
+          cylinder(x, LIBRARY_RISE + 2, z, 0.15, 0.2, 4, 0x693d28)
+          obstacle(x, z, 0.4, 0.4, 0, LIBRARY_RISE + 4)
+          const [lx, lz] = local(pavilionX, -5, i * PI / 4, 0, 4.18)
+          if (landmark?.getObjectByName('library'))
+            kit.entryLights.push({ x: lx, z: lz, y: LIBRARY_RISE + 2.932,
+              base: LIBRARY_RISE + .371, cx: x, cz: z, lantern: true })
+        }
+        cylinder(pavilionX, LIBRARY_RISE + 5, -5, 0.05, 5.3, 2.6, 0x373b41, 8)
+        for (const x of [-12.4, 12.4]) for (const z of [-8, 8]) {
+          obstacle(x, z, 1.84, 4.1, 0, LIBRARY_RISE + 1.36)
+          if (!landmark?.getObjectByName('library')) {
+            box(x, LIBRARY_RISE + .22, z, 1.84, .44, 4.1, stone)
+            box(x + Math.sign(x) * .24, LIBRARY_RISE + .68, z, 1.1, .57, 3.87, 0x466738)
+          }
+        }
         break
       case 96215:
         block(51.4, 237.7, 21, 63, 4, 0, true)

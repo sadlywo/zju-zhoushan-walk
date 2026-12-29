@@ -1,6 +1,6 @@
 # 浙江大学校园漫游 · 之江、舟山、西溪与华家池
 
-**[之江校区游玩指南与建模依据](docs/zhijiang.md)　·　[西溪与华家池游玩指南](docs/campuses.md)**
+**[舟山校区地标与 Blender 工程](docs/zhoushan.md)　·　[之江校区游玩指南与建模依据](docs/zhijiang.md)　·　[西溪与华家池游玩指南](docs/campuses.md)**
 
 在开始界面选择校区，途中按 **C** 或点击左上角校名切换。按 **M** 选地点或找车，**E** 上下车，**B** 找楼宇入口。按 **N** 打开手记，在之江挑战钟楼回响，在西溪收集诗笺、连字成诗，在华家池沿湖寻荷、抓拍蜻蜓。完成三站就能保存校区明信片。
 
@@ -15,6 +15,12 @@
 西溪图书馆南楼、华家池东西大楼和奋进广场的精细模型仍可游览。之江、西溪与华家池各有六款可驾驶汽车，上车后按 **2** 进入驾驶舱。外观设置可跨校区使用，出生点按校区保存。
 
 ## 舟山校区
+
+本分支加入七组舟山地标精模和 [Blender 校园总装](models/ZhoushanCampus.blend)。从南门走上图书馆大台阶，穿过门厅就能到凝思亭。按 **B** 可选 34 个入口，按 **T** 看夜景。运行 `npm run offline`，双击 `dist/ZJU-Zhoushan.html` 即可离线游玩。实机截图、重建步骤与模型范围见[舟山地标指南](docs/zhoushan.md)。
+
+![从启真湖看教学楼的浮雕、红砖窗间墙与瓦檐](docs/zhoushan-lake.jpg)
+
+下方在线链接和角色介绍对应已发布的版本。
 
 **[在线游玩](https://sadlywo.github.io/zju-zhoushan-walk/)　·　[启真湖钓鱼](https://sadlywo.github.io/zju-zhoushan-walk/?start=fishing)　·　[直接上艇](https://sadlywo.github.io/zju-zhoushan-walk/?start=kayak)**
 

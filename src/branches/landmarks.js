@@ -54,9 +54,9 @@ export async function loadLandmark(id, placements) {
   return Object.hasOwn(paths, id) ? loadModel(paths[id]) : null
 }
 
-async function loadModel(name) {
+export async function loadModel(name, timeout = 15000) {
   try {
-    const response = await fetch(asset('models/' + name + '.glb'), { signal: AbortSignal.timeout(15000) })
+    const response = await fetch(asset('models/' + name + '.glb'), { signal: AbortSignal.timeout(timeout) })
     if (!response.ok) throw Error(response.statusText)
     const loader = new GLTFLoader(new LoadingManager())
     const { scene } = await loader.parseAsync(await response.arrayBuffer(), '')
