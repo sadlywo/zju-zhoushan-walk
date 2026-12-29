@@ -103,7 +103,6 @@ body.angling #hud { display: none }
   border-radius: 22px;
   padding: 20px;
 }
-.trophy .fishSheet { width: min(500px,100%) }
 .fishHeading { display: flex; align-items: center; justify-content: space-between; font-size: 18px; margin-bottom: 12px }
 #fishUI #closeBook { width: 34px; height: 34px; font-size: 24px; background: #cce6e31a; border-radius: 50% }
 .fishContent { display: flex; gap: 20px }
@@ -114,6 +113,7 @@ body.angling #hud { display: none }
 #fishTank { display: block; width: 100%; height: clamp(168px,28dvh,240px); background: radial-gradient(ellipse at 55% 35%,#368488,#105358 65%,#103e47); border-radius: 16px; touch-action: none; cursor: grab }
 .fishInfo small { display: block; font-size: 12px; margin: 8px 0; color: #abc4c6 }
 #fishName { font-weight: bold; font-size: 20px; color: #ffdd92; margin-top: 11px }
+#fishName span { margin-left: 14px; color: #ffdd92 }
 #fishNumbers { font-size: 17px; margin: 7px 0 }
 #fishRecord { color: var(--mint); font-size: 13px }
 #fishUI #nextCast { margin-top: 20px; padding: 13px 28px; width: 100% }
@@ -144,3 +144,125 @@ body.angling #hud { display: none }
   #fishKinds { grid-template-columns: repeat(2,1fr); max-height: 64dvh }
   #fishTank { height: 130px }
 }
+
+/* Keep the lake visible during the lift and drop the casting controls. */
+#fishUI[data-phase='caught'] :is(.fishTop, .fishBottom) { display: none }
+#fishModal.trophy {
+  background: linear-gradient(#031d2766,#031e2ab5);
+  backdrop-filter: blur(7px);
+}
+.trophy .fishSheet {
+  width: min(610px,100%);
+  padding: clamp(14px,2.5dvh,24px);
+  background: linear-gradient(155deg,#144451,#07262f 72%);
+  border-color: #b2e4cf61;
+  box-shadow: 0 24px 94px #02121c88;
+  animation: land-fish .45s cubic-bezier(.16,.78,.27,1);
+}
+@keyframes land-fish {
+  from { opacity: 0; transform: translateY(18px) scale(.94) }
+}
+.trophy .fishHeading { margin-bottom: 14px }
+.trophy #fishTitle { display: flex; align-items: center; gap: 10px; letter-spacing: .08em }
+.trophy #fishTitle::before {
+  content: '';
+  width: 4px;
+  height: 18px;
+  border-radius: 3px;
+  background: #95edc8;
+}
+#catchBadge {
+  font-size: 13px;
+  color: #ffde9b;
+  font-weight: 650;
+  padding: 5px 13px;
+  border: 1px solid #ffdd9261;
+  background: #ffcf7614;
+  border-radius: 30px;
+}
+.trophy .fishStage { position: relative; isolation: isolate }
+.trophy .fishStage::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 16px;
+  background:
+    radial-gradient(ellipse at 50% 85%,#031f2b70,transparent 36%),
+    radial-gradient(ellipse at 45% 0%,#438e90,#155463 68%,#0c3d4a);
+  box-shadow: inset 0 0 0 1px #c2fff31e;
+}
+.trophy .fishStage::after {
+  content: '';
+  position: absolute;
+  inset: 12px 5% auto;
+  height: 8px;
+  background: repeating-linear-gradient(90deg,#cef7e777 0 1px,transparent 1px 10%) left top / 100% 8px,
+              repeating-linear-gradient(90deg,#cef7e752 0 1px,transparent 1px 2%) left top / 100% 4px no-repeat;
+  pointer-events: none;
+}
+.trophy #fishTank {
+  height: clamp(182px,34dvh,298px);
+  background: transparent;
+}
+.trophy #fishTank:active { cursor: grabbing }
+.trophy .fishStage small {
+  position: absolute;
+  inset: auto 0 10px;
+  margin: 0;
+  color: #d2f5ee;
+  font-size: 12px;
+  pointer-events: none;
+}
+.trophy #fishName {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: center;
+  font-size: 26px;
+  color: white;
+  margin-top: 14px;
+}
+.trophy #fishName span { font-size: 16px; margin: 0; letter-spacing: 2px }
+.trophy #fishNumbers { font-size: 14px; color: #b2d7da; margin: 4px 0 14px }
+#catchStats {
+  display: grid;
+  grid-template-columns: repeat(3,1fr);
+  padding: 11px 0;
+  background: #b9fff30c;
+  border: 1px solid #d6fff11a;
+  border-radius: 13px;
+  color: #b3d4d4;
+  font-size: 12px;
+  margin: 0 0 12px;
+}
+#catchStats div + div { border-left: 1px solid #d6fff126 }
+#catchStats b {
+  display: block;
+  font-size: clamp(15px,4vw,21px);
+  color: #fff;
+  line-height: 1.25;
+  margin-top: 4px;
+}
+#catchStats #catchMass { color: #ffdf9d }
+#fishUI .trophy #nextCast { margin-top: 16px; font-size: 16px; min-height: 46px }
+#fishUI .trophy #nextCast:hover { background: #bbffda }
+#fishUI .trophy #nextCast:focus-visible { outline-offset: 3px; outline-color: #cafce366 }
+@media (pointer:coarse) { #fishUI .trophy #nextCast kbd { display: none } }
+@media (max-height:570px) and (orientation:landscape) {
+  .trophy .fishSheet { width: min(820px,100%); padding: 12px 16px }
+  .trophy .fishHeading { margin-bottom: 8px }
+  .trophy .fishInfo { display: grid; grid-template-columns: 1.14fr 1fr; gap: 15px; align-items: center }
+  .trophy #fishTank { height: min(62dvh,278px) }
+  .trophy #fishName { margin-top: 0; font-size: 21px }
+  .trophy #fishNumbers { margin-bottom: 8px; font-size: 12px }
+  #catchStats { padding: 8px 0; margin-bottom: 7px }
+  #catchStats b { font-size: clamp(12px,2vw,17px) }
+  #fishUI .trophy #nextCast { margin-top: 9px; min-height: 39px; padding: 8px 0; font-size: 14px }
+}
+@media (max-height:650px) and (orientation:portrait) {
+  .trophy #fishTank { height: 28dvh }
+  .trophy #fishName { margin-top: 6px; font-size: 21px }
+  .trophy #fishNumbers { margin-bottom: 8px }
+}
+@media (prefers-reduced-motion: reduce) { .trophy .fishSheet { animation: none } }

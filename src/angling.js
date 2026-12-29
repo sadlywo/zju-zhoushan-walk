@@ -69,7 +69,7 @@ export function createAngling({
   reset()
 
   function select(bait) {
-    if (!baits.includes(bait) || !['ready', 'caught', 'lost'].includes(state.phase)) return false
+    if (!baits.includes(bait) || !['ready', 'lost'].includes(state.phase)) return false
     state.bait = bait
     return true
   }
@@ -83,6 +83,7 @@ export function createAngling({
 
   function land() {
     phase('caught')
+    state.held = false
     state.surge = false
     state.stamina = 0
     state.distance = 1.4
@@ -99,11 +100,18 @@ export function createAngling({
     try { write(JSON.stringify(records)) } catch {}
   }
 
+  // A reel button-up can arrive after landing. Only the display's explicit
+  // release action returns the rod to the ready state.
+  function releaseCatch() {
+    if (state.phase !== 'caught') return false
+    reset(state.zone, reach)
+    return true
+  }
+
   function press() {
     if (state.held) return
     switch (state.phase) {
       case 'ready':
-      case 'caught':
       case 'lost':
         reset(state.zone, reach)
         phase('charge')
@@ -218,8 +226,8 @@ export function createAngling({
     if (!Number.isFinite(dt) || dt <= 0) return
     // Limit integration steps even when a slow renderer skips a bite frame.
     const count = Math.ceil(dt * 120)
-    for (let i = 0; i < count; i++) step(dt / count)
+    for (let i = 0; i < count && state.phase !== 'caught'; i++) step(dt / count)
   }
 
-  return { state, records, reset, select, press, release, update }
+  return { state, records, reset, select, press, release, releaseCatch, update }
 }

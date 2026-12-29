@@ -86,30 +86,31 @@ export function fishingRig(scene) {
     root.rotation.y = -site.yaw
     root.visible = true
   }
-  function update(state, dt, time, camera) {
+  function update(state, dt, time, camera, landedFor = 0) {
     const { phase: p, distance, lateral, tension, age, dip, power } = state
-    const fight = p==='fight', cast = p==='cast', sprung = p==='bite'
+    const fight = p==='fight', cast = p==='cast', sprung = p==='bite', caught = p==='caught'
+    const lift = T.MathUtils.smootherstep(landedFor, 0, .83)
     if (p!==phase) {
-      if (fight) {
+      if (fight || (caught && !fish)) {
         fish = createFishModel(state.fish.species)
         root.add(fish)
         fish.scale.setScalar(state.fish.length / 100)
-      } else clearFish()
+      } else if (!caught) clearFish()
       phase=p
     }
     const aspect = Math.min(1, camera.aspect)
     const far = 1.67 + distance
     camera.position.set(0,2.03,.09).applyQuaternion(root.quaternion).add(root.position)
-    const aim = fight ? Math.atan2(1.9,far) - .035 : .198
-    targetAngle = T.MathUtils.damp(targetAngle,aim,6,dt)
+    const aim = caught ? .53 - .36*lift : fight ? Math.atan2(1.9,far) - .035 : .198
+    targetAngle = T.MathUtils.damp(targetAngle,aim,caught ? 14 : 6,dt)
     camera.rotation.set(-targetAngle,root.rotation.y - (fight ? Math.atan2(lateral,far)*.5 : 0),0,'YXZ')
     const radius = .40*aspect
     rod.position.set(radius,1.62,-.43)
     // The rigid grip leads the motion. Under load the thin upper sections
     // curve more sharply and track the fish's lateral pull.
     const tilt = p==='charge' ? .14+power*.95 : cast ? .01+.74*power*Math.exp(-age*12)
-      : fight ? .33+.3*tension+.18*Math.exp(-age*7) : .145-dip*.13
-    flex = T.MathUtils.damp(flex, fight ? .87*tension : cast ? .18 : .045, 12, dt)
+      : caught ? .33+.3*tension+.62*lift : fight ? .33+.3*tension+.18*Math.exp(-age*7) : .145-dip*.13
+    flex = T.MathUtils.damp(flex, caught ? .13+.27*(1-lift) : fight ? .87*tension : cast ? .18 : .045, 12, dt)
     rod.rotation.set(tilt-PI/2, -.12*aspect-lateral*.13, 0,'YXZ')
     reel.rotation.x += state.held && fight ? 12*dt : 0
     a.set(0,.31,0)
@@ -136,7 +137,16 @@ export function fishingRig(scene) {
       end.y += 1.71*(1-inAir)+2.4*sin(PI*inAir)
       end.z -= 1.42*(1-inAir)
     }
-    if (fight && fish) {
+    if (caught) {
+      // Keep the line pinned to the mouth as the same fish swings out of the water.
+      const sway = sin(landedFor*8)*Math.exp(-landedFor*1.3)
+      const size = fish.scale.x
+      fish.rotation.set(.06*sway, -1.2*(1-lift)+.42*sway, lift*(1.32+.45*sway))
+      fish.userData.swim(landedFor*18,.86-.58*lift)
+      end.set(sway*.22, .18 + (1.6+.45*size)*lift, -far + 1.53*lift)
+      a.set(.5, fish.userData.mouthY, 0).multiplyScalar(size).applyQuaternion(fish.quaternion)
+      fish.position.copy(end).sub(a)
+    } else if (fight && fish) {
       end.y = .106 + .1*sin(age*13) + (state.surge ? .18 : .055)
       fish.position.copy(end)
       fish.rotation.set(.03, -1.2 + .54*cos(age*4), .17*sin(age*9))
@@ -146,21 +156,21 @@ export function fishingRig(scene) {
     float.visible = cast || p==='wait' || p==='nibble' || sprung
     float.position.copy(end)
     float.rotation.z = sin(time*3.1)*.055
-    line.visible = float.visible || fight
+    line.visible = float.visible || fight || caught
     for (let i=0;i<points.count;i++) {
       const u=i/(points.count-1)
       b.lerpVectors(tip,end,u)
-      b.y -= sin(PI*u)*(fight ? .04 : .13+distance*.022)
+      b.y -= sin(PI*u)*(fight || caught ? .04 : .13+distance*.022)
       points.setXYZ(i,b.x,b.y,b.z)
     }
     points.needsUpdate = true
-    droplets.visible = fight || (p==='wait' && age<.5) || (sprung && age<.35)
+    droplets.visible = fight || (caught && landedFor<.64) || (p==='wait' && age<.5) || (sprung && age<.35)
     if (droplets.visible) {
       for (let i=0;i<28;i++) {
-        const t = fight ? (age + i*.064)%.55 : age
-        const lift = 1.2 + .91*sin(i*14.2) + (fight && state.surge ? 1.04 : 0)
+        const t = fight ? (age + i*.064)%.55 : caught ? landedFor : age
+        const splash = 1.2 + .91*sin(i*14.2) + (caught || (fight && state.surge) ? 1.04 : 0)
         const r = (.55 + .38*cos(i))*t
-        frame.makeScale(.6,1.05,1).setPosition(lateral+r*cos(i*2.4),.088+lift*t-4.9*t*t,-far+r*sin(i*2.4))
+        frame.makeScale(.6,1.05,1).setPosition(lateral+r*cos(i*2.4),.088+splash*t-4.9*t*t,-far+r*sin(i*2.4))
         droplets.setMatrixAt(i, frame)
       }
       droplets.instanceMatrix.needsUpdate=true

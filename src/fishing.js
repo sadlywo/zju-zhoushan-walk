@@ -7,7 +7,8 @@ import sites from './lakeSites.json' with { type: 'json' }
 import './fishing.css'
 
 const mass = kg => kg < 1 ? Math.round(kg * 1000) + ' g' : kg.toFixed(2) + ' kg'
-const idle = p => ['ready','caught','lost'].includes(p)
+const idle = p => p==='ready' || p==='lost'
+const liftSeconds = 1.24
 const buttons = items => items.map((name,i)=>'<button data-i="'+i+'">'+name+'</button>').join('')
 const icon = '<svg viewBox="0 0 36 26" width="34" height="25" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M3 5l8 6Q22 -3 33 13Q21 28 11 15L3 21l2-8Z"/><circle cx="26" cy="11" r="1"/><path d="M21 6q-5 6 0 14"/></svg>'
 
@@ -22,7 +23,8 @@ function makeTank(canvas) {
   rim.position.set(-2,1,-2)
   scene.add(key,rim,new T.HemisphereLight(0xf2ffff,0xc3dbff,1.32))
   const camera = new T.PerspectiveCamera(32,1,.01,12)
-  let model, previous, angle=0, drag
+  let model, previous, angle=0, drag, entered, trophy
+  const silhouette = new T.Box3()
   canvas.onpointerdown = e => {
     canvas.setPointerCapture(e.pointerId)
     drag=e.clientX
@@ -34,28 +36,41 @@ function makeTank(canvas) {
     drag=e.clientX
   }
   return {
-    show(species) {
+    show(species, landed) {
+      trophy=landed
+      angle=0
+      drag=null
+      entered=null
       if (previous===species) return
       if (model) {
         scene.remove(model)
         model.userData.dispose()
       }
       previous=species
-      angle=0
       model=createFishModel(species)
+      silhouette.setFromObject(model, true)
       scene.add(model)
     },
     draw(time) {
       const w=canvas.clientWidth, h=canvas.clientHeight
       if (!w || !h) return
-      if (canvas.width!==w*2 || canvas.height!==h*2) {
+      if (canvas.width!==w*2 || canvas.height!==h*2 || entered===null) {
         renderer.setSize(w*2,h*2,false)
         camera.aspect=w/h
-        camera.position.z=Math.max(1.16,2.24/camera.aspect)
+        // A longer lens keeps deep-bodied fish and the tail in frame when
+        // turned end-on. Leave room for the ticks and the drag hint.
+        const height = silhouette.max.y - silhouette.min.y
+        const halfHeight = Math.max(.6/camera.aspect, height*.68, .29)
+        camera.fov=trophy ? 16 : 32
+        camera.position.z=trophy ? halfHeight/Math.tan(T.MathUtils.degToRad(camera.fov/2)) : Math.max(1.16,2.24/camera.aspect)
         camera.updateProjectionMatrix()
       }
-      model.rotation.y = angle + .18*Math.sin(time*1.04)
-      model.userData.swim(time*3,.52)
+      entered ??= time
+      const t = time-entered
+      const intro = trophy ? Math.exp(-4*t) : 0
+      model.rotation.y = angle + .18*Math.sin(t*1.04) - .66*intro
+      model.position.y = trophy ? -.5*(silhouette.min.y+silhouette.max.y)+.008*Math.sin(1.8*t) : 0
+      model.userData.swim(t*3,.52+.4*intro)
       renderer.render(scene,camera)
     },
   }
@@ -88,16 +103,29 @@ export function createFishing(scene, move, leave) {
         <div class="fishActions"><button id="reel"><span></span><kbd>空格</kbd></button><button id="pullBack">收竿</button></div>
       </div>
     </div>
-    <div id="fishModal" hidden>
+    <div id="fishModal" hidden role="dialog" aria-modal="true" aria-labelledby="fishTitle">
       <div class="fishSheet">
-        <div class="fishHeading"><b></b><button id="closeBook" aria-label="关闭">×</button></div>
+        <div class="fishHeading">
+          <b id="fishTitle"></b><span id="catchBadge" hidden></span>
+          <button id="closeBook" aria-label="关闭">×</button>
+        </div>
         <div class="fishContent">
           <div id="fishKinds"></div>
           <div class="fishInfo">
-            <canvas id="fishTank" aria-label="可拖动旋转的三维鱼模型"></canvas>
-            <small>拖动鱼身旋转查看</small>
-            <div id="fishName"></div><div id="fishNumbers"></div><div id="fishRecord"></div>
-            <button id="nextCast">放流 · 继续垂钓</button>
+            <div class="fishStage">
+              <canvas id="fishTank" aria-label="可拖动旋转的三维鱼模型"></canvas>
+              <small>拖动鱼身旋转查看</small>
+            </div>
+            <div class="fishDetails">
+              <div id="fishName"></div><div id="fishNumbers"></div>
+              <div id="catchStats" hidden>
+                <div>体长<b id="catchLength"></b></div>
+                <div>重量<b id="catchMass"></b></div>
+                <div>抛距<b id="catchRange"></b></div>
+              </div>
+              <div id="fishRecord"></div>
+              <button id="nextCast">放流 · 继续垂钓 <kbd>Enter</kbd></button>
+            </div>
           </div>
         </div>
       </div>
@@ -109,27 +137,36 @@ export function createFishing(scene, move, leave) {
     const target=$(q)
     if (target.textContent!==v) target.textContent=v
   }
-  let tank, site, phase, input, result=false
+  let tank, site, phase, input, landedFor=0
   const bookCount = () => Object.keys(records).length + ' / ' + fishSpecies.length
   function info(species, caught) {
     tank ??= makeTank($('#fishTank'))
-    tank.show(species)
+    tank.show(species, caught)
     const r=records[species.id]
-    text('#fishName',species.name+'　'+'★'.repeat(species.difficulty)+'☆'.repeat(5-species.difficulty))
-    text('#fishNumbers',caught ? s.fish.length+' cm　'+mass(s.fish.weight) :
+    const stars = document.createElement('span')
+    stars.textContent='★'.repeat(species.difficulty)+'☆'.repeat(5-species.difficulty)
+    stars.setAttribute('aria-label','难度 '+species.difficulty+' 星')
+    $('#fishName').replaceChildren(species.name,stars)
+    text('#fishNumbers',caught ? site.name+' · '+s.zone+' · '+s.bait :
       species.zone+'　·　'+species.bait+'　·　'+species.length.join('–')+' cm')
-    text('#fishRecord',r ? '已钓获 '+r.count+' 尾　最大 '+mass(r.weight)+' / '+r.length+' cm' : '尚未钓获')
+    if (caught) {
+      text('#catchBadge',s.first ? '首次钓获' : s.record ? '刷新重量纪录' : '成功上鱼')
+      text('#catchLength',s.fish.length.toFixed(1)+' cm')
+      text('#catchMass',mass(s.fish.weight))
+      text('#catchRange',s.castDistance.toFixed(1)+' m')
+    }
+    text('#fishRecord',r ? '累计 '+r.count+' 尾　最重 '+mass(r.weight)+' / '+r.length+' cm' : '尚未钓获')
     for (const el of $('#fishKinds').children)
       el.setAttribute('aria-pressed',el.dataset.id===species.id)
   }
   function book(caught) {
-    if (!idle(s.phase)) return
-    result=caught
+    if (!modal.hidden || (caught ? s.phase!=='caught' : !idle(s.phase))) return
+    $('.fishTop').inert=$('.fishBottom').inert=true
     modal.hidden=false
     modal.classList.toggle('trophy',caught)
-    $('#fishKinds').hidden=caught
-    $('#nextCast').hidden=!caught
-    text('.fishHeading b', caught ? (s.first ? '首次钓获' : s.record ? '新的重量纪录' : '成功上鱼') : '鱼类图鉴　'+bookCount())
+    $('#fishKinds').hidden=$('#closeBook').hidden=caught
+    $('#catchBadge').hidden=$('#catchStats').hidden=$('#nextCast').hidden=!caught
+    text('#fishTitle', caught ? '本次鱼获' : '鱼类图鉴　'+bookCount())
     if (!caught) {
       $('#fishKinds').replaceChildren(...fishSpecies.map(f=>{
         const button=document.createElement('button')
@@ -141,11 +178,17 @@ export function createFishing(scene, move, leave) {
       $('#fishKinds').scrollTop=0
     }
     info(caught ? s.fish.species : fishSpecies.find(f=>f.zone===s.zone && f.bait===s.bait),caught)
+    $('.fishSheet').scrollTop=0
+    $(caught?'#nextCast':'#closeBook').focus({preventScroll:true})
   }
   function closeBook() {
     modal.hidden=true
-    if (result) game.reset()
-    result=false
+    $('.fishTop').inert=$('.fishBottom').inert=false
+  }
+  function releaseCatch() {
+    if (modal.hidden || !game.releaseCatch()) return
+    closeBook()
+    drawHud()
   }
   function refreshTabs() {
     for (const el of tabs.children) el.setAttribute('aria-pressed',sites[el.dataset.i]===site)
@@ -175,7 +218,7 @@ export function createFishing(scene, move, leave) {
     leave(site)
   }
   function down(id) {
-    if (input!=null || !modal.hidden) return
+    if (input!=null || !modal.hidden || s.phase==='caught') return
     input=id
     game.press()
   }
@@ -193,7 +236,8 @@ export function createFishing(scene, move, leave) {
   reel.onpointerup=e=>up(e.pointerId)
   $('#leaveFish').onclick=stop
   $('#fishBook').onclick=()=>book(false)
-  $('#closeBook').onclick=$('#nextCast').onclick=closeBook
+  $('#closeBook').onclick=closeBook
+  $('#nextCast').onclick=releaseCatch
   $('#pullBack').onclick=()=>{ game.reset(); input=null }
   tabs.onclick=e=>{
     if (idle(s.phase) && e.target.dataset.i) start(sites[e.target.dataset.i])
@@ -205,6 +249,13 @@ export function createFishing(scene, move, leave) {
     if (ui.hidden || e.ctrlKey || e.altKey || e.metaKey) return
     e.stopImmediatePropagation()
     if (e.code==='Space') e.preventDefault()
+    if (s.phase==='caught') {
+      // The last reel input (including repeats and its eventual key-up)
+      // must never dismiss the catch or charge another cast.
+      e.preventDefault()
+      if (e.type==='keydown' && !e.repeat && ['Enter','NumpadEnter'].includes(e.code)) releaseCatch()
+      return
+    }
     if (e.type==='keyup') {
       if (e.code==='Space') up('key')
       return
@@ -232,13 +283,14 @@ export function createFishing(scene, move, leave) {
       $('#fishPower').hidden=p!=='charge' && p!=='bite'
       $('#fishCentre').hidden=!(fight || waiting || p==='bite')
       if (p==='caught') {
+        input=null
+        landedFor=0
         refreshTabs()
-        book(true)
       }
       text('#fishCue',fight ? '遛鱼' : p==='bite' ? '黑漂！' : p==='nibble' ? '试探咬饵' : '等候咬口')
     }
     const action = {ready:'按住蓄力', charge:'松开抛竿',cast:'抛竿中',wait:'提竿',nibble:'提竿',
-      bite:'立即提竿',fight:s.held?'松开卸力':'按住收线',lost:'按住再抛',caught:'继续垂钓'}
+      bite:'立即提竿',fight:s.held?'松开卸力':'按住收线',lost:'按住再抛',caught:'成功上鱼'}
     const hint = {
       ready:'按住空格或下方按钮蓄力，松开抛竿',
       charge:'预计落点 '+(4.5+10.5*s.power).toFixed(1)+' 米',
@@ -268,9 +320,13 @@ export function createFishing(scene, move, leave) {
     get active() { return !ui.hidden },
     update(dt,time,camera) {
       if (ui.hidden) return
-      if (modal.hidden) game.update(dt)
+      if (modal.hidden && s.phase!=='caught') game.update(dt)
       drawHud()
-      rig.update(s,dt,time,camera)
+      if (s.phase==='caught' && modal.hidden) {
+        landedFor+=dt
+        if (landedFor>=liftSeconds) book(true)
+      }
+      rig.update(s,dt,time,camera,landedFor)
       if (!modal.hidden) tank.draw(time)
     },
   }
