@@ -1,0 +1,731 @@
+#lifeToggle,
+#lifeCue,
+#lifeGuide {
+  position: absolute;
+  background: #102e40ed;
+  color: #fff;
+  box-shadow: 0 3px 15px #0a26393b;
+  border: 1px solid #ffffff42;
+  border-radius: 17px;
+  padding: 8px 13px;
+}
+#lifeToggle {
+  left: var(--edge);
+  top: calc(var(--edge) + 124px);
+  min-height: 40px;
+  border-radius: 4px 15px 15px 4px;
+  border-left: 4px solid #69ded1;
+}
+#missionHub.tracking ~ #lifeToggle {
+  margin-top: 19px;
+}
+#lifeToggle svg,
+#lifeGuide svg,
+#lifeCue svg,
+#petView button svg,
+#lifeBook button > svg:not(.ls-cat) {
+  width: 20px;
+  height: 20px;
+}
+#lifeToggle svg {
+  color: #93e2d3;
+}
+#lifeToggle:hover {
+  background: #135465;
+}
+#lifeCue {
+  transform: translate(-50%, -100%);
+  border-color: #fbd583;
+  gap: 5px;
+  font-weight: 650;
+  font-size: 13px;
+}
+#lifeCue.distant {
+  padding: 4px;
+  pointer-events: none;
+  background: #9f5a28de;
+}
+#lifeCue.investigate::before {
+  content: '';
+  position: absolute;
+  width: 2px;
+  height: 31px;
+  top: 100%;
+  background: linear-gradient(#fbd583, #fff0bd75);
+  pointer-events: none;
+}
+#lifeCue svg {
+  color: #ffda80;
+}
+#lifeCue::after {
+  content: '';
+  position: absolute;
+  bottom: -6px;
+  border: 6px solid transparent;
+  border-top-color: #fbd583;
+  border-bottom: 0;
+}
+#lifeGuide {
+  left: 50%;
+  top: calc(var(--edge) + 62px);
+  transform: translateX(-50%);
+  font-size: 13px;
+  background: #104842ea;
+  font-variant-numeric: tabular-nums;
+}
+#lifeGuide svg {
+  color: #ffe69e;
+}
+@media (min-width: 841px) and (min-height: 530px) {
+  #hud:has(#lifeGuide:not([hidden])) ~ #toast {
+    top: calc(var(--edge) + 110px);
+  }
+}
+#lifeBook {
+  --ink: #143846;
+  --teal: #166f6a;
+  --paper: #faf8ef;
+  color: var(--ink);
+  border: 0;
+  padding: 0;
+  border-radius: 20px;
+  background: var(--paper);
+  width: min(820px, 94vw);
+  max-width: 96vw;
+  overflow: hidden;
+  max-height: 92dvh;
+  box-shadow: 0 30px 90px #081b2e5c;
+}
+#lifeBook[open] {
+  display: flex;
+  flex-direction: column;
+}
+#lifeBook::backdrop {
+  background: #081a2a93;
+  backdrop-filter: blur(5px);
+}
+.ls-head,
+.ls-summary,
+.ls-tabs,
+.ls-wings,
+.ls-beds,
+.ls-actions,
+.ls-portraits button,
+.pet-title,
+.pet-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ls-head {
+  position: relative;
+  padding: 21px 24px;
+  justify-content: space-between;
+  background: linear-gradient(107deg, #102f45, #145d66);
+  color: #fff;
+}
+.ls-brand {
+  min-width: 136px;
+  display: grid;
+  gap: 1px;
+}
+#lifeBook small {
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.65;
+}
+.ls-brand small {
+  color: #b4dcd9;
+  letter-spacing: 0.12em;
+}
+.ls-brand strong {
+  font-size: 23px;
+  letter-spacing: 0.05em;
+}
+.ls-tabs {
+  padding: 4px;
+  background: #03253470;
+  border-radius: 12px;
+  gap: 2px;
+}
+.ls-tabs button {
+  padding: 10px 18px;
+  border-radius: 9px;
+  font-weight: 650;
+  font-size: 15px;
+}
+.ls-tabs [aria-pressed='true'] {
+  color: #143846;
+  background: #ffedbb;
+}
+.ls-close {
+  background: #ffffff18;
+  border: 1px solid #ffffff45;
+  padding: 7px;
+  border-radius: 50%;
+}
+.ls-close:hover,
+.ls-tabs [aria-pressed='false']:hover {
+  background: #ffffff29;
+}
+.ls-body {
+  padding: 22px 28px 28px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.ls-summary {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+#lifeBook h3 {
+  font-size: 20px;
+  margin: 3px 0 0;
+  line-height: 1.45;
+}
+#lifeBook p {
+  color: #57707a;
+  line-height: 1.75;
+  font-size: 14px;
+  white-space: normal;
+}
+.ls-summary small,
+.ls-object small {
+  color: var(--teal);
+  letter-spacing: 0.11em;
+}
+.ls-wings {
+  margin: 21px 0 16px;
+  gap: 0;
+  border-bottom: 1px solid #d4ded7;
+}
+.ls-wings button {
+  flex: 1;
+  padding: 10px 6px;
+  font-weight: 650;
+  border-bottom: 3px solid transparent;
+}
+.ls-wings [aria-pressed='true'] {
+  color: var(--teal);
+  border-color: var(--teal);
+}
+.ls-split {
+  display: grid;
+  grid-template-columns: 1fr 0.88fr;
+  gap: 30px;
+  align-items: center;
+}
+.ls-plan {
+  display: grid;
+  grid-template-columns: 1fr 38px 1fr;
+  gap: 6px;
+  padding: 10px;
+  background: #e6e9de;
+  border: 2px solid #a0b3a8;
+  border-radius: 9px;
+  text-align: center;
+}
+.ls-plan button {
+  padding: 14px 4px;
+  border: 1px solid #b4c6c1;
+  background: #f8faf4;
+  border-radius: 6px;
+  display: grid;
+  gap: 3px;
+}
+.ls-plan button:nth-child(n + 3) {
+  padding-block: 22px;
+}
+.ls-plan i {
+  grid-column: 2;
+  grid-row: 1/4;
+  font-style: normal;
+  font-size: 12px;
+  line-height: 2;
+  color: #668279;
+}
+.ls-plan > small {
+  padding-block: 6px;
+  background: #d5dfd0;
+  border-radius: 5px;
+}
+.ls-door {
+  text-align: center;
+  margin-top: 6px;
+  font-size: 12px;
+  color: #538075;
+}
+.ls-choice p {
+  margin: 10px 0;
+}
+.ls-choice > small {
+  color: #557376;
+  display: block;
+  margin-top: 10px;
+}
+.ls-beds {
+  margin: 16px 0 22px;
+}
+.ls-beds button,
+.ls-actions button,
+.ls-primary {
+  padding: 10px 15px;
+  border-radius: 10px;
+  border: 1px solid #bcccc8;
+  font-weight: 650;
+}
+.ls-actions button,
+.ls-primary {
+  font-size: 15px;
+}
+.ls-plan [aria-pressed='true'],
+.ls-beds [aria-pressed='true'],
+#lifeBook .ls-primary {
+  color: white;
+  background: var(--teal);
+  border-color: var(--teal);
+}
+#lifeBook .ls-primary:hover {
+  background: #0d5051;
+}
+.ls-progress {
+  margin: 14px 0 18px;
+  background: #dbe2d8;
+  height: 5px;
+  border-radius: 5px;
+  overflow: hidden;
+}
+.ls-progress div {
+  background: #2d9082;
+  height: 100%;
+}
+.ls-grid,
+.ls-portraits {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.ls-grid button,
+.ls-portraits button {
+  position: relative;
+  border: 1px solid #d3ded8;
+  border-radius: 12px;
+  background: #fffefa;
+  padding: 12px 4px;
+  gap: 7px;
+  font-size: 13px;
+}
+.ls-grid button {
+  flex-direction: column;
+}
+.ls-grid button:hover,
+.ls-portraits button:hover,
+.ls-beds [aria-pressed='false']:hover,
+.ls-plan [aria-pressed='false']:hover {
+  border-color: #358a82;
+  background: #edf6ed;
+}
+.ls-grid button small {
+  position: absolute;
+  top: 5px;
+  left: 8px;
+  color: #708681;
+  font-variant-numeric: tabular-nums;
+}
+[data-set='0'] {
+  --enamel: #17556c;
+}
+[data-set='1'] {
+  --enamel: #ac583d;
+}
+[data-set='2'] {
+  --enamel: #29786d;
+}
+[data-set='3'] {
+  --enamel: #865372;
+}
+[data-set='4'] {
+  --enamel: #3056a0;
+}
+.ls-medal {
+  display: inline-flex;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  border: 3px solid #dcaf61;
+  color: #ffedb1;
+  background: linear-gradient(140deg, #ffffff4f, transparent 48%, #0002), var(--enamel);
+  box-shadow:
+    inset 0 0 0 2px #ffecab96,
+    0 4px 7px #35230730;
+}
+.ls-medal svg {
+  width: 75%;
+  height: 75%;
+}
+.sealed .ls-medal {
+  border: 2px dashed #b3c5c1;
+  background: #eaf0e9;
+  color: #97aba7;
+  box-shadow: none;
+}
+.ls-grid .sealed {
+  color: #425f62;
+}
+.ls-object {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 20px;
+}
+.ls-object .ls-medal {
+  width: 122px;
+  height: 122px;
+  border-width: 5px;
+}
+#lifeBook .ls-object h3 {
+  font-size: 25px;
+}
+.ls-object b {
+  color: var(--teal);
+  font-size: 13px;
+}
+.ls-object p {
+  max-width: 24em;
+}
+.ls-object .ls-primary {
+  min-width: 180px;
+  margin-top: 8px;
+}
+.ls-back {
+  color: var(--teal);
+  font-weight: 650;
+}
+#lifeBook.ls-reveal {
+  width: min(414px, 92vw);
+  padding: 24px 16px;
+  overflow: auto;
+  background: radial-gradient(circle at 50% 33%, #ffdf915a, transparent 52%), var(--paper);
+}
+.ls-reveal .ls-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  background: #1734410c;
+  z-index: 1;
+}
+.ls-reveal .ls-medal {
+  animation: treasure-rise 0.64s cubic-bezier(0.17, 0.78, 0.34, 1.12);
+}
+@keyframes treasure-rise {
+  from {
+    transform: translate(var(--start-x), var(--start-y)) scale(0.08) rotate(-30deg);
+    opacity: 0.12;
+  }
+  72% {
+    transform: translateY(-16px) scale(1.14) rotate(6deg);
+  }
+}
+.ls-portraits {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 18px;
+}
+.ls-portraits button {
+  text-align: left;
+  justify-content: flex-start;
+  gap: 14px;
+  padding: 14px;
+}
+.ls-cat {
+  width: 66px;
+  max-width: 34%;
+}
+.ls-portraits span {
+  display: grid;
+  gap: 2px;
+}
+.ls-portraits b {
+  font-size: 17px;
+}
+.ls-portraits small {
+  color: #5a706e;
+}
+.ls-portraits .ls-hearts {
+  color: #b85344;
+  letter-spacing: 0.14em;
+}
+.ls-portraits strong {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--teal);
+  font-size: 12px;
+}
+.ls-portraits strong svg {
+  width: 15px;
+  height: 15px;
+}
+#hud.petting {
+  visibility: hidden;
+  opacity: 0;
+}
+#petView {
+  position: fixed;
+  inset: 0;
+  touch-action: none;
+  cursor: grab;
+  background: linear-gradient(#081e3544, transparent 21%, transparent 66%, #051a3391);
+}
+#petView:active {
+  cursor: grabbing;
+}
+#petView button,
+.pet-reply,
+.pet-title {
+  border-radius: 18px;
+  background: #0d2b39e8;
+  color: white;
+  padding: 11px 18px;
+}
+.pet-title,
+.pet-exit {
+  position: absolute;
+  top: var(--edge);
+}
+.pet-title {
+  left: var(--edge);
+  gap: 12px;
+}
+.pet-title .ls-cat {
+  width: 53px;
+  max-width: 100%;
+  display: block;
+}
+.pet-title b {
+  font-size: 20px;
+}
+.pet-title small {
+  display: block;
+  margin-top: 4px;
+  color: #f4dcac;
+}
+.pet-exit {
+  right: var(--edge);
+}
+.pet-reply,
+.pet-controls {
+  position: absolute;
+  bottom: calc(var(--edge) + 68px);
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.pet-reply {
+  font-size: 14px;
+  font-weight: 600;
+}
+.pet-reply b {
+  color: #ff997c;
+  letter-spacing: 3px;
+  margin-right: 10px;
+}
+.pet-reply em {
+  font-style: normal;
+  color: #ffceb0;
+}
+.pet-controls {
+  bottom: var(--edge);
+  text-shadow: 0 1px 5px #081d2e;
+  font-size: 14px;
+}
+#petView .pet-touch {
+  background: #ffe1a2;
+  color: #173749;
+  min-height: 48px;
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 16px;
+}
+#petView kbd {
+  color: inherit;
+  border-color: #a7946a;
+}
+@media (max-width: 840px), (pointer: coarse) {
+  #lifeToggle {
+    top: 216px;
+    left: calc(var(--edge) + 115px);
+    min-height: 39px;
+    padding: 8px 9px;
+    font-size: 12px;
+  }
+  #lifeToggle kbd {
+    display: none;
+  }
+  #missionHub.tracking ~ #lifeToggle {
+    margin-top: 0;
+    top: 278px;
+    left: var(--edge);
+  }
+  .ls-tabs button {
+    padding: 9px 11px;
+  }
+  .ls-split {
+    gap: 15px;
+  }
+  .ls-portraits {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 650px) {
+  .ls-head {
+    padding: 11px 15px;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .ls-brand small {
+    display: none;
+  }
+  .ls-brand strong {
+    font-size: 19px;
+  }
+  .ls-tabs {
+    width: 100%;
+    order: 3;
+  }
+  .ls-tabs button {
+    flex: 1;
+    padding: 8px 0;
+    gap: 5px;
+    font-size: 13px;
+  }
+  .ls-tabs button svg {
+    width: 17px !important;
+  }
+  .ls-body {
+    padding: 16px;
+  }
+  .ls-summary {
+    gap: 6px;
+  }
+  #lifeBook h3 {
+    font-size: 17px;
+  }
+  #lifeBook p {
+    font-size: 13px;
+  }
+  .ls-wings {
+    margin-top: 8px;
+  }
+  .ls-wings button {
+    font-size: 13px;
+    padding: 9px 1px;
+  }
+  .ls-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .ls-grid button {
+    font-size: 11px;
+  }
+  .ls-grid button small {
+    top: 2px;
+    left: 4px;
+  }
+  .ls-medal {
+    width: 48px;
+    height: 48px;
+  }
+  .ls-portraits {
+    gap: 7px;
+  }
+  .ls-portraits button {
+    padding: 10px 4px;
+    flex-direction: column;
+    gap: 4px;
+    text-align: center;
+  }
+  .ls-portraits strong {
+    justify-content: center;
+  }
+  .ls-portraits small {
+    font-size: 11px !important;
+  }
+  .ls-split {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+  .ls-plan button:nth-child(n) {
+    padding-block: 6px;
+  }
+  .ls-plan button {
+    gap: 1px;
+  }
+  .ls-beds {
+    margin: 9px 0;
+  }
+  .ls-beds button,
+  .ls-actions button {
+    padding: 9px 11px;
+    font-size: 13px;
+  }
+  #lifeGuide {
+    top: 40%;
+  }
+}
+@media (max-height: 520px) and (orientation: landscape) and (max-width: 1030px) {
+  #lifeToggle,
+  #missionHub.tracking ~ #lifeToggle {
+    top: 64px;
+    left: min(50% + 68px, 100% - 267px);
+    min-height: 36px;
+  }
+  #missionHub.tracking ~ #lifeToggle {
+    left: min(50% + 103px, 100% - 212px);
+    padding-inline: 7px;
+  }
+  #lifeGuide {
+    top: 104px;
+  }
+  .ls-head {
+    padding: 8px 15px;
+  }
+  .ls-brand small {
+    display: none;
+  }
+  .ls-brand strong {
+    font-size: 18px;
+  }
+  .ls-body {
+    padding: 10px 18px;
+  }
+  .ls-wings {
+    margin: 6px 0 10px;
+  }
+  .ls-plan button:nth-child(n) {
+    padding: 6px;
+  }
+  .ls-reveal .ls-object {
+    gap: 5px;
+    padding: 0;
+  }
+  .ls-reveal .ls-object .ls-medal {
+    width: 74px;
+    height: 74px;
+  }
+  .pet-reply {
+    bottom: var(--edge);
+    left: var(--edge);
+    transform: none;
+  }
+  .pet-controls {
+    right: var(--edge);
+    left: auto;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ls-reveal .ls-medal {
+    animation: none;
+  }
+}

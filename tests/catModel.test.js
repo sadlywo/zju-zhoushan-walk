@@ -1,0 +1,108 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { Box3, Vector3 } from 'three'
+import { loadCats, breeds, coats } from '../src/catModel.js'
+
+async function offlineFactory(t) {
+  const path = 'models/campus-cats.glb'
+  const bytes = await readFile(new URL('../public/' + path, import.meta.url))
+  const url = URL.createObjectURL(new Blob([bytes], { type: 'model/gltf-binary' }))
+  const images = []
+  globalThis.campusAssets = { [path]: url }
+  globalThis.self = globalThis
+  globalThis.createImageBitmap = async (image) => {
+    images.push(image)
+    return { width: 384, height: 384 }
+  }
+  t.after(() => {
+    URL.revokeObjectURL(url)
+    delete globalThis.campusAssets
+    delete globalThis.self
+    delete globalThis.createImageBitmap
+  })
+  const make = await loadCats()
+  assert.equal(images.length, 1)
+  assert.ok(images[0].size > 10000 && images[0].type === 'image/png')
+  return make
+}
+
+test('四种猫体型、五套花色可以自由搭配，复用模型并保留独立骨骼', async (t) => {
+  const make = await offlineFactory(t)
+  assert.equal(new Set(breeds).size, 4)
+  assert.equal(new Set(coats).size, 5)
+  const shapes = new Set(),
+    colors = new Set()
+  let reference
+  for (let breed = 0; breed < breeds.length; breed++) {
+    for (let coat = 0; coat < coats.length; coat++) {
+      const { root } = make(breed, coat)
+      const body = root.getObjectByName('CampusCat')
+      assert.ok(body.isSkinnedMesh && body.castShadow && body.receiveShadow)
+      assert.equal(body.skeleton.bones.length, 29)
+      assert.ok(body.geometry.index.count > 180000)
+      if (!reference) reference = body
+      else assert.notEqual(reference.skeleton.bones[0], body.skeleton.bones[0])
+      const { position, color, uv } = body.geometry.attributes
+      const box = new Box3().setFromBufferAttribute(position)
+      assert.ok(Math.abs(box.min.y) < 0.001)
+      assert.ok(box.min.z < -0.27 && box.max.z > 0.31)
+      assert.equal(color.count, position.count)
+      assert.equal(uv.count, position.count)
+      assert.equal(body.geometry.index, reference.geometry.index)
+      shapes.add(position)
+      colors.add(color)
+    }
+  }
+  assert.equal(shapes.size, breeds.length)
+  assert.equal(colors.size, coats.length)
+  assert.equal(reference.geometry, make(0, 0).root.getObjectByName('CampusCat').geometry)
+})
+
+test('步态落脚、尾巴摆动和眯眼蹭手不改变寻路位置', async (t) => {
+  const make = await offlineFactory(t)
+  const point = new Vector3()
+  for (let i = 0; i < breeds.length; i++) {
+    const { root, animate } = make(i, i)
+    const mesh = root.getObjectByName('CampusCat')
+    const eyes = root.getObjectByName('Eyes')
+    const tail = root.getObjectByName('Tail7')
+    const foot = root.getObjectByName('FrontLPaw')
+    root.position.set(2, 0.064, 9)
+    root.rotation.y = -0.78
+    const sole = []
+    const attr = mesh.geometry.attributes.position
+    for (let n = 0; n < attr.count; n++) {
+      if (attr.getY(n) < 0.003) sole.push(n)
+    }
+    const heights = [],
+      swings = []
+    // Cover a complete tail period irrespective of the random start phase.
+    for (let frame = 0; frame < 120; frame++) {
+      animate(1 / 30, 0.68, 0)
+      root.updateMatrixWorld(true)
+      heights.push(foot.getWorldPosition(point).y)
+      swings.push(tail.getWorldPosition(point).x)
+      let ground = Infinity
+      for (const n of sole) ground = Math.min(ground, mesh.getVertexPosition(n, point).y)
+      assert.ok(ground > -0.003 && ground < 0.003, '脚掌高度 ' + ground)
+    }
+    assert.ok(Math.max(...heights) - Math.min(...heights) > 0.02)
+    assert.ok(Math.max(...swings) - Math.min(...swings) > 0.01)
+    for (let frame = 0; frame < 45; frame++) animate(1 / 60, 0, 1)
+    assert.ok(eyes.scale.y < 0.05)
+    assert.ok(root.getObjectByName('Head').rotation.x > 0.03)
+    assert.deepEqual(root.position.toArray(), [2, 0.064, 9])
+    assert.equal(root.rotation.y, -0.78)
+  }
+})
+
+test('猫咪模型下载失败也保留可互动的备用猫', async (t) => {
+  t.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 404 }))
+  t.mock.method(console, 'warn', () => {})
+  const make = await loadCats()
+  const { root, animate } = make(2, 4)
+  animate(0.1, 0.35, 1)
+  assert.ok(root.getObjectByProperty('isMesh', true))
+  assert.ok(new Box3().setFromObject(root).max.y > 0.36)
+})

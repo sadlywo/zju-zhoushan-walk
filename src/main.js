@@ -54,6 +54,9 @@ import { zhijiang } from './branches/zhijiang.js'
 import { buildZhijiang, mountainGrounds } from './branches/zhijiangScene.js'
 import { loadLandmark, lightLandmark } from './branches/landmarks.js'
 import { loadZhoushan, lightZhoushan, coastalMaterials, shadePorticos } from './zhoushan.js'
+import { loadCats } from './catModel.js'
+import { createCampusLife } from './campusLife.js'
+import { dormRooms, dormRoomAt } from './dorms.js'
 import { buildDistrict } from './branches/district.js'
 import { branchGrounds } from './branches/gardens.js'
 import { branchTraffic, campusWalks } from './branches/routes.js'
@@ -89,6 +92,7 @@ async function start() {
   const model = !campus && loadLighthouse()
   const lakeModel = !campus && loadLake()
   const landmarkReady = campus ? loadLandmark(campus.id, campus.landmarks) : loadZhoushan()
+  const catsReady = !campus && loadCats()
   const lightBuildings = campus ? lightLandmark : lightZhoushan
   const carsReady = campus && loadCampusCars(campus)
   let landmark
@@ -190,6 +194,7 @@ async function start() {
   const rides = transport(traffic, cycles, kit.colliders, kayaking)
   let social,
     spawn,
+    life,
     lastDrag = 0
   kit.finish()
   const interiors = createInteriors(scene, kit, entries, !campus)
@@ -281,6 +286,7 @@ async function start() {
     camera.updateProjectionMatrix()
   }
   function clearTraveller() {
+    life?.clear()
     leap.reset()
     basketball.drop()
     social?.cancel()
@@ -395,17 +401,17 @@ async function start() {
     clearTraveller()
     room = near = null
     deck = !!p.deck
-    setMode(deck ? 1 : 0)
+    setMode(deck || p.indoor ? 1 : 0)
     yaw = bodyAngle = p.yaw
-    pitch = deck ? -0.21 : !campus && p.name === stops[3][0] ? -0.29 : -0.1
+    pitch = p.pitch ?? (deck ? -0.21 : !campus && p.name === stops[3][0] ? -0.29 : -0.1)
     if (!campus && p === trailStart) {
       pitch = 0.16
       // Fit the summit and the first wayfinding lamp in the same shot.
       camera.fov = normalFov = 64
       camera.updateProjectionMatrix()
     }
-    tight = 0
-    distance = 5.5
+    tight = p.indoor ? 1 : 0
+    distance = p.pitch ? 3.35 : 5.5
     pos.set(p.x, deck ? tower.base + 24.54 : surfaceHeight(p.x, p.z, p.y) + 0.005, p.z)
     if (!deck) moveWithCollisions(pos, 0, 0, kit.colliders)
     notify(p.name)
@@ -497,6 +503,7 @@ async function start() {
   }
   function interact() {
     if (mode === 2 || leap.airborne || !active()) return
+    if (!rides.vehicle && !basketball.playing && life?.interact()) return
     if (!rides.vehicle && (basketball.playing || basketball.label) && basketball.interact()) {
       social.cancel()
       endPortrait()
@@ -559,15 +566,21 @@ async function start() {
     if (room?.e.gym && mode !== 2 && !leap.airborne && !basketball.playing)
       visit(room.e, upstairs() ? 'inside' : 'court')
   }
+  function bedroomOffset() {
+    return room?.e.residence && room.z < -11.85 ? 2 : 0
+  }
   function visitSide(i) {
     if (leap.airborne || basketball.playing || upstairs()) return
+    if (mode !== 2 && room?.e.residence)
+      return life.go('tour', room.e, dormRooms(room.e.kind)[bedroomOffset() + i])
     if (mode !== 2 && room?.e.half > 10) visit(room.e, i ? 'right' : 'left')
   }
   rooms.forEach((btn, i) => (btn.onclick = () => visitSide(i)))
   function refreshAction() {
     let label = ''
     if (mode !== 2 && !basketball.playing && !leap.airborne) {
-      if (basketball.label || rides.label) label = basketball.label || rides.label
+      if (life?.label) label = life.label
+      else if (basketball.label || rides.label) label = basketball.label || rides.label
       else if (fishingSpot()) label = '开始垂钓'
       else if (tennisSpot()) label = '网球单打'
       else if (pedestrians.canTalk(pos)) label = '和' + pedestrians.speaker(pos).name + '聊聊'
@@ -578,13 +591,14 @@ async function start() {
     }
     const onCourt = upstairs()
     const pair = mode !== 2 && room?.e.half > 10 && !onCourt
-    const side =
-      pair && room.e.hall
+    const side = pair && room.e.residence
+      ? dormRooms(room.e.kind).indexOf(dormRoomAt(room.e.kind, room.x, room.z))
+      : pair && room.e.hall
         ? programs[room.e.kind].indexOf(roomName(room.e, room.x, room.z))
         : pair && room.z < -5 && Math.abs(room.x) > 2.3
           ? Number(room.x > 0)
           : -1
-    const key = label + (room?.e.kind || '') + side + (onCourt ? '2F' : '')
+    const key = label + (room?.e.kind || '') + side + (onCourt ? '2F' : '') + bedroomOffset()
     if (key === actionKey) return
     actionKey = key
     action.classList.toggle('hostAction', label.endsWith('聊聊'))
@@ -598,8 +612,10 @@ async function start() {
     rooms.forEach((btn, i) => {
       btn.hidden = !pair
       if (pair) {
-        btn.querySelector('span').textContent = programs[room.e.kind][i]
-        btn.setAttribute('aria-pressed', i === side)
+        const index = i + bedroomOffset()
+        btn.querySelector('span').textContent = room.e.residence
+          ? dormRooms(room.e.kind)[index].name : programs[room.e.kind][index]
+        btn.setAttribute('aria-pressed', index === side)
       }
     })
   }
@@ -669,6 +685,9 @@ async function start() {
         break
       case 'KeyC':
         spawn.open()
+        break
+      case 'KeyI':
+        if (life && !basketball.playing && !rides.vehicle?.kayak) $('#lifeToggle').click()
         break
       case 'KeyX':
         boost.activate()
@@ -1013,6 +1032,9 @@ async function start() {
       }
     }
     basketball.step(dt, yaw, bodyAngle, speed)
+    life?.update(dt, room,
+      playing && mode !== 2 && !vehicle && !deck && !selfie && !leap.airborne && !basketball.playing,
+      playing && !basketball.playing && !vehicle?.kayak)
     refreshAction()
     const target = mode === 2 ? fly : pos
     const slope = !campus && vehicle && mode !== 2 ? grade(pos.x, pos.z) * -Math.cos(yaw) : 0
@@ -1139,6 +1161,7 @@ async function start() {
       speed,
       bodyAngle,
       (vehicle && !vehicle.bike && !vehicle.kayak) ||
+        life?.petting ||
         mode === 1 ||
         (!selfie && mode === 0 && Math.hypot(camera.position.x - pos.x, camera.position.z - pos.z) < 0.94),
       social.action,
@@ -1178,6 +1201,7 @@ async function start() {
     }
     if (fishing.active) fishing.update(dt, time, camera)
     if (tennis.active) tennis.update(dt, time, camera)
+    life?.draw(dt)
     lighthouse?.update(dt, camera)
     scene.fog.density = (evening ? 0.00185 : 0.00146) * (mode === 2 ? clamp(300 / drone, 0.36, 1) : 1)
     waterUpdate(time, camera)
@@ -1211,6 +1235,7 @@ async function start() {
   social = encounters(pedestrians, pos, kit.colliders, notify)
   spawn = createSpawn(walker, map, {
     jump: travelTo,
+    hasHome: () => !!life?.home,
     time: () => isNight ? 'night' : evening ? 'dusk' : 'day',
     restore: setPosition,
     capture: () =>
@@ -1224,6 +1249,7 @@ async function start() {
       typeof p.name === 'string' &&
       (!p.deck || !!tower && Math.hypot(p.x - tower.x, p.z - tower.z + 4) < 3.6),
     special: (key) => {
+      if (key === 'home') return life?.home ? life.go('home',life.home) : travelTo(6)
       if (key === 'pool')
         return visit(
           entries.find((e) => e.kind === 'round'),
@@ -1244,6 +1270,22 @@ async function start() {
     startFishing: () => fishing.start(), startPaddling,
     setNight, setBeacon: lighthouse?.setBeacon,
   })
+  if (!campus) {
+    life = createCampusLife({
+      scene, camera, hud, pos, entries, makeCat: await catsReady, setPosition, visit, notify,
+      prepare() {
+        keys.clear()
+        joy.set(0, 0)
+        velocity.set(0, 0)
+        endPortrait()
+        social.cancel()
+      },
+      rest() {
+        $('#time').click()
+        notify('休息好了 · ' + (isNight ? '夜间' : evening ? '黄昏' : '晴昼'))
+      },
+    })
+  }
   const params = new URLSearchParams(search)
   if (params.get('time') === 'night') setNight()
   if (params.get('time') === 'dusk') {
@@ -1299,11 +1341,18 @@ async function start() {
       const car = traffic.cars.find((v) => v.type === carType && driverSeat(v))
       const bike = campus && start === 'bike' && cycles.bikes[0]
       const beacon = !campus && start === 'beacon'
-      const index = beacon || car || bike || start === 'south' || start === 'gate' || start === campus?.id ? 0 :
+      const living = life && ['cats','dorm','album','home'].includes(start)
+      const index = beacon || car || bike || living || start === 'south' || start === 'gate' || start === campus?.id ? 0 :
         campus ? stops.findIndex(pt => start && pt[6] === start) :
           stops.findIndex(([name]) => name === starts[start === 'zhihai' ? 'library' : start])
       if (index !== -1) {
         spawn.startAt(index)
+        if (living) {
+          if (start === 'cats') life.go('cat',life.firstCat)
+          else if (start === 'album') life.open('album')
+          else if (start === 'home' && life.home) life.go('home',life.home)
+          else life.go('desk',entries.find(e=>e.kind==='dorm'))
+        }
         if (beacon) missions.startBeacon()
         if (!campus && start === 'fishing') fishing.start()
         if (start === 'tennis') tennis.start()

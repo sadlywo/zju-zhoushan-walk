@@ -3,6 +3,8 @@ import { makeKit, masonry, canvasMap, random, PI } from './kit.js'
 import { fitRoom, furnishedRoom, pointAt, relative, insideEntry } from './rooms.js'
 import { gym } from './gym.js'
 import { fitFoyer } from './foyerDetails.js'
+import { isDorm, furnishDorm } from './dorms.js'
+import { furnishLayout } from './interiorLayouts.js'
 
 function surfaces() {
   const rnd = random(1910)
@@ -179,7 +181,8 @@ export function createInteriors(scene, kit, entries, zhoushan = false) {
     if (!templates.has(key)) {
       const group = new T.Group(),
         k = makeKit(group, null, kit)
-      furnishedRoom(k, kind, s)
+      if (zhoushan && isDorm(kind)) furnishDorm(k, kind, s)
+      else if (!zhoushan || !furnishLayout(k, kind, s, m)) furnishedRoom(k, kind, s)
       k.finish()
       contacts(group, m, k.colliders)
       templates.set(key, { group, boxes: k.colliders })
@@ -193,8 +196,8 @@ export function createInteriors(scene, kit, entries, zhoushan = false) {
     group.rotation.y = e.rot
     scene.add(group)
     const k = makeKit(group, null, kit)
-    const hall = fitRoom(k, e, m)
-    if (zhoushan) fitFoyer(k, e, m)
+    const hall = fitRoom(k, e, m, zhoushan)
+    if (zhoushan && !e.residence && !e.openPlan) fitFoyer(k, e, m)
     const animate = hall?.(group)
     k.finish()
     for (const b of k.colliders) kit.colliders.push(transformed(e, b))
@@ -289,6 +292,10 @@ export function createInteriors(scene, kit, entries, zhoushan = false) {
                   [6.4, -9.67],
                 ]
               : [[0, -Math.min(4, (entry?.d || 0) / 2)]]
+    if (entry?.residence) {
+      const z = room && room.z < -11.85 ? -13.48 : -8.4
+      spots = [[0, -2.68], [-6.4, z], [6.4, z]]
+    }
     if (upstairs) spots = room.z > -gym.front
       ? [[0, -3.5, 3.3], [0, -9, 5.45], [0, -16, 7.48]]
       : [[0, gym.center, 9.2], [-10, gym.center, 9.2], [10, gym.center, 9.2]]

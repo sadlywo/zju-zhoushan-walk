@@ -1,6 +1,8 @@
 import { donghaiFootprints } from './donghai.js'
 import { pavilionX, zhihaiDoor } from './libraryBase.js'
 import { programs, roomName } from './rooms.js'
+import { dormRooms } from './dorms.js'
+import { drawOpenPlan } from './interiorLayouts.js'
 import { gym, gymUpstairs } from './gym.js'
 import { trailPath } from './towerTrail.js'
 import { contacts } from './contacts.js'
@@ -425,6 +427,7 @@ export function setupMap(data, jump, entries, visit, vehicles, locateVehicle, ca
     let found = 0
     entries.forEach((e, i) => {
       const aliases = [e.name, buildingName(e.name), ...programs[e.kind].slice(0, 3)]
+      if (e.residence) aliases.push('宿舍', '两人间', '三人间', ...dormRooms(e.kind).map(r => r.name))
       if (e.gym) aliases.push('二楼篮球场', '2F', '二层')
       const hide = !aliases.join(' ').toLowerCase().includes(q)
       rows[i].hidden = $('#entryDots').children[i].hidden = hide
@@ -442,7 +445,8 @@ export function setupMap(data, jump, entries, visit, vehicles, locateVehicle, ca
   entries.forEach((e, i) => {
     const row = document.createElement('div')
     const dot = document.createElement('button')
-    const label = programs[e.kind].slice(0, 2).filter(Boolean).join(' · ') + (e.gym ? ' · 二楼篮球场' : '')
+    const label = e.residence ? '入住登记 · 101–104 · 两人间 / 三人间' :
+      programs[e.kind].slice(0, 2).filter(Boolean).join(' · ') + (e.gym ? ' · 二楼篮球场' : '')
     const name = !campus && e.kind === 'medical' ? '校医院（医务楼）' : e.name
     row.innerHTML =
       '<button class="enter" title="直接进入' +
@@ -607,6 +611,21 @@ function floorPlan(canvas, { e, x, z }, heading, deck) {
     g.fillStyle = e.kind === 'coastal' ? '#244864' : 'white'
     g.font = 'bold ' + 26 / scale + 'px Microsoft YaHei'
     g.fillText(roomPrograms[0], 0, -depth / 2 + 1, 2 * width - 6)
+  } else if (e.residence) {
+    for (const r of dormRooms(e.kind)) {
+      const rear = r.capacity === 2
+      const left = r.side < 0 ? -10.32 : 2.42
+      g.fillStyle = rear ? '#e6ae72' : '#80bbb4'
+      g.fillRect(left, rear ? -15.1 : -11.7, 7.9, rear ? 3.1 : 6.8)
+      g.fillStyle = '#eff8f3'
+      if (rear) g.fillRect(r.side * 2.42 - .4, -14.35, .8, 1.64)
+      else g.fillRect(r.x - 1.1, -5.24, 2.2, .69)
+      g.fillStyle = '#112f43'
+      g.fillText(r.number + ' · ' + r.capacity + '人', left + 3.95, rear ? -13 : -8, 7.35)
+    }
+    g.fillText('登记处', -7.9, -2.63, 4)
+  } else if (e.openPlan) {
+    drawOpenPlan(g, e.kind, depth, roomPrograms)
   } else if (width > 10) {
     if (e.gym) {
       g.fillStyle = '#367b85'
