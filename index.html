@@ -7,8 +7,8 @@
     <title>浙江大学舟山校区 · 三维漫游</title>
     <meta name="description" content="步行、骑车或驾车探索浙江大学舟山、西溪与华家池校区，体验海上观测、西溪寻诗和蜻蜓点水。非官方校园漫游，支持电脑与触屏。" />
     <link rel="icon" href="./tower.svg" />
-    <script type="module" crossorigin src="./assets/index-D_y850-l.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-B8LPwzAn.css">
+    <script type="module" crossorigin src="./assets/index-CE4gXL_J.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-BmB8CvNg.css">
   </head>
   <body>
     <canvas id="world" inert aria-label="浙江大学舟山校区三维场景"></canvas>
@@ -66,10 +66,12 @@
       <div id="indoor" class="glass" hidden>
         <button id="leftRoom" hidden><kbd>4</kbd><span></span></button>
         <button id="rightRoom" hidden><kbd>5</kbd><span></span></button>
+        <button id="gymLevel" hidden><kbd>7</kbd><span></span></button>
         <button id="action"><kbd>E</kbd><span></span></button>
         <button id="descend" hidden>返回塔内</button>
         <button id="towerView" hidden>远眺灯塔</button>
       </div>
+      <div id="campusEdge" role="status" hidden><i data-icon="pin"></i>已到校区边界，继续向外可能离开学校</div>
       <div id="social" class="glass">
         <button id="wave" title="打招呼（G）"><i data-icon="wave"></i>招呼<kbd>G</kbd></button>
         <button id="selfie" aria-pressed="false" title="人像近景（6）"><i data-icon="profile"></i>人像<kbd>6</kbd></button>
@@ -227,7 +229,7 @@
         <dt>视角模式</dt>
         <dd>1 跟随 · 2 第一人称 · 3 航拍 · 6 人像近景</dd>
         <dt>校园导览</dt>
-        <dd>M 打开地图，选择地标或「找车」</dd>
+        <dd>M 打开地图，选择地标或「找车」。深灰线是围墙，绿色是校门。靠近边界会出现出校提醒。</dd>
         <dt>楼宇入口</dt>
         <dd>按 B 选择楼宇，前往门口或直接进楼</dd>
         <dt>室内导航</dt>
@@ -249,14 +251,16 @@
         <dt>启真湖垂钓</dt>
         <dd>C 或 M 选「启真湖钓台」，按 E 垂钓。选钓点和鱼饵，按住空格或按钮蓄力，松开抛竿。等浮漂完全沉没后按住收线，张力过高时松手。I 看图鉴，E 离开。</dd>
         <dt>篮球练习</dt>
-        <dd>前往篮球场，按 E 捡球或放球。近距离轻按空格投篮，远投按住蓄力，在绿色区松开。</dd>
+        <dd>前往篮球场，按 E 捡球或放球。近距离轻按空格投篮，远投按住蓄力，在绿色区松开。<span class="gymHelp">舟山体育馆进门直走，上楼梯可到二楼篮球场。馆内按 7 或点击楼层按钮可直接上下楼。</span></dd>
+        <dt>网球单打</dt>
+        <dd>在网球场按 E 开始单打，先得 5 分获胜。W / S 上网或后退，A / D 左右移动并选落点。按空格发球，按住稳妥回球，迎球轻按打快球。手机用摇杆和挥拍按钮。按 E 离场。</dd>
         <dt>主车与车流</dt>
         <dd>按 M 打开「找车」，选择郭少的 M4 或五款超跑。按 E 上车，按 2 看驾驶舱。靠近车流按 E 接管。车速够快时可以撞倒树木、路灯和电线杆。</dd>
         <dt>驾驶 / 骑车</dt>
         <dd>E 上下车，W 加速，S 倒车，A / D 转向，空格刹车。开车约 6 km/h 可撞倒单车，靠近可骑单车按 E 扶起。驾车或骑行约 12 km/h 可撞倒行人。</dd>
       </dl>
       <p>手机上用左侧摇杆移动，右侧滑动环视，双指缩放。航拍时可自由移动，切回步行后回到人物所在位置。</p>
-      <footer>非官方校园漫游，首层室内和观景台为模拟空间。</footer>
+      <footer>非官方校园漫游，围墙、室内和观景台为模拟空间。</footer>
     </dialog>
     <button id="skipVista" class="glass" hidden>返回观景台</button>
     <div id="toast" role="status"></div>
