@@ -7,8 +7,8 @@
     <title>浙江大学舟山校区 · 三维漫游</title>
     <meta name="description" content="步行、骑车或驾车探索浙江大学舟山、西溪与华家池校区，体验海上观测、西溪寻诗和蜻蜓点水。非官方校园漫游，支持电脑与触屏。" />
     <link rel="icon" href="./tower.svg" />
-    <script type="module" crossorigin src="./assets/index-CE4gXL_J.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-BmB8CvNg.css">
+    <script type="module" crossorigin src="./assets/index-kN9qy25l.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-J2_czIzt.css">
   </head>
   <body>
     <canvas id="world" inert aria-label="浙江大学舟山校区三维场景"></canvas>
@@ -119,11 +119,20 @@
             <div><b>浙江大学舟山校区</b><small>ZHOUSHAN CAMPUS</small></div>
           </div>
           <canvas id="preview" tabindex="0" aria-label="角色预览，拖动或按左右键旋转，双击切换全身与近景"></canvas>
+          <button id="pack" aria-label="背包" title="显示或隐藏背包" aria-pressed="true">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M9 6V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M4 18v-6a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v6q0 3-3 3H7q-3 0-3-3Z"/>
+              <path d="M8 21v-6q0-1.5 1.5-1.5h5Q16 13.5 16 15v6M11 10h2"/>
+            </svg>
+          </button>
           <button id="inspect" title="切换全身与近景">全身</button>
+          <button id="motion" title="切换站立、走路与跑步">预览走路</button>
           <span class="rotateHint"><i data-icon="rotate"></i>拖动旋转</span>
           <div class="wardrobe">
             <span id="faceLabel">脸型</span>
             <div id="faces" role="group" aria-labelledby="faceLabel"></div>
+            <span id="buildLabel">体型</span>
+            <div id="builds" role="group" aria-labelledby="buildLabel"></div>
             <span id="lookLabel">造型</span>
             <div id="looks" role="group" aria-labelledby="lookLabel"></div>
           </div>
