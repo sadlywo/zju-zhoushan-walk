@@ -71,6 +71,8 @@
 #preview:active {
   cursor: grabbing;
 }
+#pack,
+#motion,
 #inspect {
   position: absolute;
   right: 16px;
@@ -80,6 +82,25 @@
   border-radius: 24px;
   font-size: 12px;
   padding: 7px 11px;
+}
+#pack {
+  right: 72px;
+  padding: 7px;
+}
+#pack[aria-pressed='true'] {
+  color: #11354b;
+  background: #c8f1fb;
+}
+#motion {
+  position: relative;
+  align-self: end;
+  justify-self: start;
+  grid-area: 2 / 1;
+  top: auto;
+  right: auto;
+  bottom: 12px;
+  left: 12px;
+  background: #0a273fa8;
 }
 .rotateHint {
   position: relative;
@@ -106,8 +127,8 @@
   display: grid;
   grid-template-columns: auto 1fr;
   align-items: center;
-  gap: 12px;
-  padding: 15px 19px 19px;
+  gap: 9px;
+  padding: 12px 19px 15px;
   position: relative;
   background: #11354bf5;
   border-top: 1px solid #d7f6ff35;
@@ -148,29 +169,30 @@
 #faces button[aria-pressed='true'] img {
   border-color: #98ebff;
 }
-#looks {
+:is(#builds, #looks) {
   display: flex;
   padding: 4px;
   border-radius: 16px;
   background: #0a273fbc;
   gap: 1px;
 }
-#looks button {
+:is(#builds, #looks) button {
   border-radius: 12px;
   padding: 9px 0;
   gap: 7px;
   flex: 1;
 }
-#looks button:hover,
+:is(#builds, #looks) button:hover,
+#motion:hover,
 #inspect:hover {
   background: #ffffff24;
 }
-#looks button[aria-pressed='true'] {
+:is(#builds, #looks) button[aria-pressed='true'] {
   background: white;
   color: #123c52;
   font-weight: 700;
 }
-#looks i {
+:is(#builds, #looks) i {
   width: 11px;
   height: 11px;
   border: 1.5px solid #fffb;
@@ -430,6 +452,10 @@
     top: 15px;
     font-size: 14px;
   }
+  #pack {
+    top: 15px;
+    right: 67px;
+  }
   #inspect {
     top: 15px;
     right: 12px;
@@ -441,12 +467,12 @@
   #faces img {
     width: min(100%, 43px);
   }
-  #looks button {
+  :is(#builds, #looks) button {
     font-size: 12px;
     gap: 4px;
   }
 }
-@media (max-width: 760px) {
+@media (max-width: 835px) {
   .studioTitle img {
     display: none;
   }
@@ -503,6 +529,13 @@
     grid-template-rows: auto;
     height: clamp(268px, 34dvh, 330px);
   }
+  #motion {
+    grid-area: 1 / 1;
+    font-size: 10px;
+    padding: 5px 7px;
+    left: 8px;
+    bottom: 8px;
+  }
   #preview,
   .rotateHint {
     grid-area: 1 / 1;
@@ -514,6 +547,12 @@
   }
   .studioTitle {
     display: none;
+  }
+  #pack {
+    top: 8px;
+    left: 57px;
+    right: auto;
+    padding: 6px;
   }
   #inspect {
     top: 8px;
@@ -543,15 +582,19 @@
   #faces img {
     width: clamp(36px, 4.5dvh, 46px);
   }
-  #looks {
-    flex-direction: column;
+  :is(#builds, #looks) {
     padding: 3px;
     border-radius: 14px;
   }
-  #looks button {
-    font-size: 13px;
-    padding: 6px 0;
-    gap: 7px;
+  :is(#builds, #looks) button {
+    font-size: 11px;
+    padding: 7px 0;
+    gap: 3px;
+  }
+  #looks i {
+    width: 6px;
+    height: 6px;
+    border: none;
   }
   #choose {
     padding: 12px 14px;
@@ -687,6 +730,17 @@
   .rotateHint {
     display: none;
   }
+  #motion {
+    bottom: 6px;
+    left: 6px;
+    font-size: 10px;
+    padding: 5px 6px;
+  }
+  #pack {
+    top: 8px;
+    right: 65px;
+    padding: 5px;
+  }
   #inspect {
     top: 8px;
     padding: 5px 9px;
@@ -702,7 +756,7 @@
   #faces img {
     width: min(100%, 35px);
   }
-  #looks button {
+  :is(#builds, #looks) button {
     padding: 5px 0;
   }
   #again {

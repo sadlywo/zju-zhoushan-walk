@@ -31,7 +31,7 @@ export function createRiderRig(root) {
     hips.position.copy(base)
     if (bag) {
       bag.position.y = previousBagHeight
-      bag.visible = bagVisible
+      bag.visible = bag.userData.equipped ?? bagVisible
     }
     active = false
   }

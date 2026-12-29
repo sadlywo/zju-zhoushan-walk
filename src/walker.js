@@ -164,6 +164,8 @@ function firstPersonLimbs(root, scene, pattern) {
     mesh.visible = enabled
     if (enabled) {
       geo.attributes.position = body.geometry.attributes.position
+      geo.attributes.normal = body.geometry.attributes.normal
+      mesh.material = body.material
       root.updateMatrixWorld(true)
       mesh.matrix.copy(body.matrixWorld)
       mesh.matrixWorldNeedsUpdate = true

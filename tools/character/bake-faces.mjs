@@ -137,7 +137,8 @@ function refine(points, quads) {
 // Bake local horizon occlusion in the creases of the lips, ears and nose.
 // Neighbour buckets keep the cost offline and independent of the WebGL renderer.
 function complexion(g) {
-  const { position, normal } = g.attributes
+  const { position, normal, uv } = g.attributes
+  const [blink] = g.morphAttributes.position
   const vertices = Array.from({ length: position.count }, (_, i) =>
     new T.Vector3().fromBufferAttribute(position, i),
   )
@@ -177,19 +178,29 @@ function complexion(g) {
           }
         }
     const cavity = bins.reduce((a, b) => a + b, 0) / bins.length
-    const skin = 1 - Math.min(0.74, cavity * 1.14) - 0.13 * T.MathUtils.smoothstep(p.y, 72, 118)
+    const lashLine = T.MathUtils.smoothstep(-blink.getY(i), 2.7, 7.5)
+    const skin =
+      (1 - Math.min(0.74, cavity * 1.14) - 0.13 * T.MathUtils.smoothstep(p.y, 72, 118)) * (1 - 0.66 * lashLine)
     const cheek =
       Math.exp(-(((Math.abs(p.x) - 42) / 21) ** 2 + ((p.y - 22) / 16) ** 2)) *
       T.MathUtils.smoothstep(p.z, 45, 75)
-    const tint = cheek * 0.085
+    const nose = Math.exp(-((p.x / 16) ** 2 + ((p.y - 12) / 13) ** 2)) * T.MathUtils.smoothstep(p.z, 90, 106)
+    const ears = T.MathUtils.smoothstep(Math.abs(p.x), 70, 83)
+    const tint = cheek * 0.145 + nose * 0.08 + ears * 0.1
     colors.set([skin * 255, skin * (1 - tint) * 255, skin * (1 - tint * 0.78) * 255, 255], i * 4)
+    // Oral cavity and nostril linings are outside the face UV crop. Avoid
+    // sampling a bright patch of forehead between the lips.
+    if (p.z > 60 && Math.abs(uv.getX(i) - 0.39) < 1e-5 && Math.abs(uv.getY(i) - 0.5) < 1e-5) {
+      colors.set([19, 8, 8, 255], i * 4)
+    }
   }
   g.setAttribute('color', new T.BufferAttribute(colors, 4, true))
 }
 const scene = new T.Scene()
 const flat = new T.MeshStandardMaterial()
-function piece(label, src, fit, subdivide, expressions = false) {
-  let points = src.positions[0].map((_, i) => src.positions.flatMap((p) => fit(p[i])))
+const expressions = ['blink', 'smile']
+function piece(label, src, fit, subdivide, shapes = []) {
+  let points = src.positions[0].map((_, i) => src.positions.flatMap((p, j) => fit(p[i], j)))
   let faces = src.faces.map((face) => face.map(([i, j]) => [i, src.tex[j]]))
   if (subdivide) ({ points, faces } = refine(points, faces))
   const positions = [],
@@ -219,10 +230,18 @@ function piece(label, src, fit, subdivide, expressions = false) {
     ),
   )
   g.computeVertexNormals()
-  if (label.startsWith('Skin')) complexion(g)
-  if (expressions) {
+  if (label.startsWith('Brows')) {
+    const colors = new Uint8Array(positions.length * 4)
+    // Soften the inner edge of the brow where individual hairs become sparse.
+    for (const [i, [x]] of positions.entries()) {
+      const opacity = 0.33 + 0.67 * T.MathUtils.smoothstep(Math.abs(x), 10, 22)
+      colors.set([255, 255, 255, 255 * opacity], i * 4)
+    }
+    g.setAttribute('color', new T.BufferAttribute(colors, 4, true))
+  }
+  if (shapes.length) {
     g.morphTargetsRelative = true
-    g.morphAttributes.position = ['blink', 'smile'].map((name, j) => {
+    g.morphAttributes.position = shapes.map((name, j) => {
       const attr = new T.Float32BufferAttribute(
         positions.flatMap((p) => [0, 1, 2].map((k) => p[3 + 3 * j + k] - p[k])),
         3,
@@ -231,6 +250,7 @@ function piece(label, src, fit, subdivide, expressions = false) {
       return attr
     })
   }
+  if (label.startsWith('Skin')) complexion(g)
   for (const attr of [...Object.values(g.attributes), ...(g.morphAttributes.position || [])]) {
     if (!attr.array.every(Number.isFinite)) throw Error('Bad geometry ' + label)
   }
@@ -246,66 +266,145 @@ const skinFaces = base.faces.filter((face) => face.every(([i]) => male[i][1] > 5
 const skinTex = base.tex.map(([u, v]) =>
   u > 0.63 && v > 0.14 ? [(u - 0.625) / 0.375, (v - 0.125) / 0.75] : [0.39, 0.5],
 )
+// At the nape the UV switches to the body texture. Extend the head's last
+// texels down the first neck rings, sharing vertex normals at the join.
+const neck = skinFaces.flat().filter(([i]) => male[i][1] < 6.36)
+const rim = new Map(neck.filter(([, j]) => skinTex[j][0] !== 0.39))
+for (const [i, j] of neck) {
+  if (skinTex[j][0] !== 0.39) continue
+  let distance = Infinity
+  for (const [k, t] of rim) {
+    const d = male[k].reduce((sum, n, axis) => sum + (n - male[i][axis]) ** 2, 0)
+    if (d < distance) {
+      distance = d
+      skinTex[j] = skinTex[t]
+    }
+  }
+}
+
+// Meet the two inner lip rolls in the resting pose. The UV split follows
+// the lip contour even when a particular face has a shorter chin or philtrum.
+const lipOffsets = new Map()
+for (const [i, j] of skinFaces.flat()) {
+  const [u, v] = skinTex[j]
+  if (u < 0.732 || u > 0.782 || Math.abs(v - 0.478) > 0.038) continue
+  const lift =
+    u < 0.757
+      ? -0.41 * T.MathUtils.smoothstep(u, 0.732, 0.747)
+      : 0.71 * (1 - T.MathUtils.smoothstep(u, 0.769, 0.782))
+  lipOffsets.set(i, lift)
+}
+// The paired MakeHuman controls are independent. A slight difference in
+// lid height and cheek volume breaks the perfect mirror across the nose.
+function paired(folder, feature, left, right = left) {
+  return { [folder + '/l-' + feature]: left, [folder + '/r-' + feature]: right }
+}
+
 const profiles = [
   [
     'male',
     0.78,
-    0.15,
+    0.22,
     101,
     89,
     100,
     {
-      'chin/chin-width-decr': 0.25,
-      'head/head-oval': 0.18,
-      'mouth/mouth-scale-horiz-decr': 0.16,
-      'nose/nose-scale-horiz-decr': 0.25,
-      'nose/nose-scale-depth-incr': 0.17,
+      'head/head-oval': 0.25,
+      'chin/chin-width-decr': 0.19,
+      'chin/chin-prominent-incr': 0.31,
+      'chin/chin-height-incr': 0.09,
+      ...paired('cheek', 'cheek-bones-incr', 0.16),
+      ...paired('cheek', 'cheek-volume-incr', 0.16, 0.13),
+      'eyebrows/eyebrows-angle-up': 0.15,
+      ...paired('eyes', 'eye-eyefold-up', 0.27, 0.23),
+      ...paired('eyes', 'eye-epicanthus-in', 0.13),
+      'nose/nose-scale-horiz-decr': 0.29,
+      'nose/nose-point-width-decr': 0.33,
+      'nose/nose-greek-incr': 0.29,
+      'nose/nose-width2-decr': 0.16,
+      'mouth/mouth-scale-horiz-decr': 0.31,
+      'mouth/mouth-cupidsbow-incr': 0.21,
+      'mouth/mouth-upperlip-volume-incr': 0.14,
     },
   ],
   [
     'male',
     0.52,
-    0.04,
+    0.12,
     105,
     92,
     103,
     {
-      'head/head-square': 0.29,
-      'chin/chin-width-incr': 0.32,
-      'nose/nose-scale-depth-incr': 0.24,
-      'mouth/mouth-upperlip-height-decr': 0.15,
-      'mouth/mouth-lowerlip-height-decr': 0.12,
+      'head/head-square': 0.32,
+      'chin/chin-width-incr': 0.31,
+      'chin/chin-prominent-incr': 0.22,
+      'chin/chin-cleft-incr': 0.38,
+      'chin/chin-bones-incr': 0.17,
+      ...paired('cheek', 'cheek-bones-incr', 0.23, 0.2),
+      ...paired('eyes', 'eye-eyefold-angle-up', 0.17, 0.23),
+      ...paired('eyes', 'eye-epicanthus-out', 0.25),
+      'nose/nose-point-width-decr': 0.38,
+      'nose/nose-nostrils-width-decr': 0.22,
+      'nose/nose-scale-depth-incr': 0.13,
+      'nose/nose-greek-incr': 0.15,
+      'mouth/mouth-upperlip-height-decr': 0.11,
+      'mouth/mouth-lowerlip-height-decr': 0.08,
+      'mouth/mouth-dimples-in': 0.22,
+      'mouth/mouth-scale-horiz-decr': 0.18,
+      'mouth/mouth-trans-up': 0.15,
     },
   ],
   [
     'female',
     0.69,
-    0.29,
+    0.37,
     100,
     91,
     99,
     {
       'head/head-invertedtriangular': 0.13,
-      'chin/chin-width-decr': 0.27,
-      'chin/chin-triangle': 0.19,
-      'nose/nose-scale-horiz-decr': 0.33,
-      'nose/nose-point-up': 0.09,
-      'mouth/mouth-scale-horiz-decr': 0.21,
+      'chin/chin-width-decr': 0.24,
+      'chin/chin-triangle': 0.14,
+      'chin/chin-jaw-drop-decr': 0.11,
+      ...paired('cheek', 'cheek-trans-up', 0.22),
+      ...paired('cheek', 'cheek-volume-incr', 0.12, 0.15),
+      ...paired('eyes', 'eye-eyefold-concave', 0.22),
+      ...paired('eyes', 'eye-eyefold-up', 0.3, 0.25),
+      'eyebrows/eyebrows-trans-up': 0.12,
+      'nose/nose-scale-horiz-decr': 0.28,
+      'nose/nose-point-width-decr': 0.24,
+      'nose/nose-curve-concave': 0.14,
+      'nose/nose-scale-vert-decr': 0.11,
+      'mouth/mouth-scale-horiz-decr': 0.28,
+      'mouth/mouth-cupidsbow-incr': 0.36,
+      'mouth/mouth-lowerlip-volume-incr': 0.12,
+      'mouth/mouth-upperlip-volume-incr': 0.1,
     },
   ],
   [
     'female',
     0.92,
-    0.41,
+    0.46,
     104,
     87,
     99,
     {
-      'head/head-round': 0.39,
-      'chin/chin-height-decr': 0.23,
-      'nose/nose-width3-decr': 0.11,
-      'nose/nose-point-up': 0.16,
-      'mouth/mouth-angles-up': 0.2,
+      'head/head-round': 0.32,
+      'chin/chin-height-decr': 0.11,
+      'chin/chin-width-decr': 0.2,
+      ...paired('cheek', 'cheek-volume-incr', 0.25, 0.2),
+      ...paired('cheek', 'cheek-bones-decr', 0.18),
+      ...paired('eyes', 'eye-epicanthus-in', 0.17),
+      ...paired('eyes', 'eye-eyefold-up', 0.11, 0.14),
+      'eyebrows/eyebrows-angle-up': 0.18,
+      'nose/nose-width3-decr': 0.21,
+      'nose/nose-point-up': 0.12,
+      'nose/nose-flaring-decr': 0.25,
+      'nose/nose-point-width-decr': 0.26,
+      'mouth/mouth-angles-up': 0.05,
+      'mouth/mouth-dimples-in': 0.17,
+      'mouth/mouth-scale-horiz-decr': 0.19,
+      'mouth/mouth-upperlip-volume-incr': 0.22,
     },
   ],
 ]
@@ -314,11 +413,11 @@ for (const [i, [gender, asian, eye, sx, sy, sz, details]] of profiles.entries())
   const neutral = blend(base.pos, {
     ['macrodetails/asian-' + gender + '-young']: asian,
     ['macrodetails/caucasian-' + gender + '-young']: 1 - asian,
-    'eyes/l-eye-scale-incr': eye,
-    'eyes/r-eye-scale-incr': eye,
-    'eyes/l-eye-height2-incr': 0.31,
-    'eyes/r-eye-height2-incr': 0.31,
-    'expression/units/asian/mouth-corner-puller': [0.39, 0.25, 0.33, 0.44][i],
+    ...paired('eyes', 'eye-scale-incr', eye),
+    ...paired('eyes', 'eye-bag-decr', 0.23),
+    ...paired('eyes', 'eye-height2-incr', 0.4, 0.39),
+    'expression/units/asian/mouth-corner-puller': [0.065, 0.05, 0.1, 0.15][i],
+    'expression/units/asian/mouth-compression': 0.1,
     ...details,
   })
   const poses = [
@@ -327,7 +426,14 @@ for (const [i, [gender, asian, eye, sx, sy, sz, details]] of profiles.entries())
       'expression/units/asian/eye-left-closure': 1,
       'expression/units/asian/eye-right-closure': 1,
     }),
-    blend(neutral, { 'expression/units/asian/mouth-corner-puller': 0.45 }),
+    blend(neutral, {
+      'expression/units/asian/mouth-corner-puller': [0.38, 0.45, 0.41, 0.32][i],
+      'expression/units/asian/eye-left-slit': 0.15,
+      'expression/units/asian/eye-right-slit': 0.15,
+      'expression/units/asian/eyebrows-left-up': 0.17,
+      'expression/units/asian/eyebrows-right-up': 0.21,
+      ...paired('cheek', 'cheek-trans-up', 0.13),
+    }),
   ]
   const [, eyeY, eyeZ] = average(neutral.slice(13606, 13614))
   const fit = ([x, y, z]) => {
@@ -339,37 +445,52 @@ for (const [i, [gender, asian, eye, sx, sy, sz, details]] of profiles.entries())
     const r = Math.hypot((x * sx) / 77, (Z + 4) / 104, (Y - 86) / 106)
     const k = 1 - scalp * Math.max(0, 1 - 1 / r)
     return [
-      x * sx * k * (1 - 0.32 * nape),
+      x * sx * k * (1 - (0.32 + 0.2 * T.MathUtils.smoothstep(-Y, 23, 54)) * nape),
       86 + (Y - 86) * k,
       T.MathUtils.lerp(-4 + (Z + 4) * k, 9, nape * 0.63),
     ]
   }
-  piece('Skin' + i, { positions: poses, faces: skinFaces, tex: skinTex }, fit, true, true)
+  for (const pose of poses) {
+    for (const [j, delta] of lipOffsets) pose[j][1] += delta / sy
+  }
+  piece('Skin' + i, { positions: poses, faces: skinFaces, tex: skinTex }, fit, true, expressions)
   // Drop the clear outer cornea. Its UV patch is opaque in a JPEG and would hide the iris.
   const eyes = proxy('eyes/high-poly', [neutral])
   eyes.faces = eyes.faces.filter((q) => q.every(([, j]) => eyes.tex[j][1] > 0.16 || eyes.tex[j][0] < 0.84))
+  // Derive the orbital pivots from the fitted mesh, then rotate both eyes
+  // together. Small-angle tangent vectors work for either sign of the gaze.
+  const orbit = eyes.positions[0].map(([x]) => Math.abs(x * sx))
+  const eyeX = (Math.min(...orbit) + Math.max(...orbit)) * 0.5
+  eyes.positions = Array(3).fill(eyes.positions[0])
   piece(
     'Eyes' + i,
     eyes,
-    (p) => {
-      const placed = fit(p)
-      placed[2] += 1.7
-      return placed
+    (p, pose) => {
+      const [x, y, z] = fit(p)
+      const dx = x - Math.sign(x) * eyeX
+      const yaw = (pose === 1 ? 0.085 : 0) - Math.sign(x) * 0.017
+      const pitch = pose === 2 ? 0.042 : 0
+      return [x + yaw * (z - 76), y + pitch * (z - 76), z + 1.7 - yaw * dx - pitch * (y - 47)]
     },
     true,
+    ['gazeX', 'gazeY'],
   )
   piece(
     'Brows' + i,
-    proxy('eyebrows/eyebrow' + browNames[i], [neutral]),
+    proxy('eyebrows/eyebrow' + browNames[i], poses),
     (p) => {
       const v = fit(p)
-      v[1] += [3.25, 1.8, 3.4, 2.55][i] * (1 - T.MathUtils.smoothstep(Math.abs(v[0]), 10, 40))
-      v[2] += 0.35
+      const arch = Math.exp(-(((Math.abs(v[0]) - 37) / 12) ** 2))
+      v[1] += (v[1] - 57) * [0.38, 0.12, 0.22, 0.19][i]
+      v[1] += [2.75, 1.5, 3.4, 2.55][i] * (1 - T.MathUtils.smoothstep(Math.abs(v[0]), 10, 40))
+      v[1] += arch * [1.3, 0.4, 1.5, 1.7][i]
+      v[2] += 0.62
       return v
     },
     true,
+    expressions,
   )
-  piece('Lashes' + i, proxy('eyelashes/eyelashes01', poses), fit, false, true)
+  piece('Lashes' + i, proxy('eyelashes/eyelashes01', poses), fit, false, expressions)
 }
 for (const id of browNames)
   fs.copyFileSync(

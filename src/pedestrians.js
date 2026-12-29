@@ -396,7 +396,8 @@ function makeActor(scene, walker) {
       this.person = p
       const look = p.contact?.look ?? (p.volunteer ? 2 : p.index % 3)
       const face = p.contact?.face ?? (p.volunteer ? 2 : (look === 2 ? 2 : 0) + (Math.floor(p.index / 3) % 2))
-      dress(root, look, { npc: true, face, shirt: p.shirt, gear: p.gear })
+      const build = p.contact || p.volunteer ? look : (p.index + Math.floor(p.index / 6)) % 3
+      dress(root, look, { npc: true, face, build, shirt: p.shirt, gear: p.gear })
       root.scale.set(p.width, p.height, p.width)
     }
     root.visible = true

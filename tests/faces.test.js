@@ -44,6 +44,18 @@ test('四套头部网格可独立更换，表情不会串到预览或其他人�
     assert(mesh.attributes.position.count > 10000)
     assert.equal(mesh, person.getObjectByName('Skin').geometry)
     assert.deepEqual(skin.morphTargetDictionary, { blink: 0, smile: 1 })
+    const eyes = player.getObjectByName('Eyes')
+    const brows = player.getObjectByName('Brows')
+    assert.deepEqual(eyes.morphTargetDictionary, { gazeX: 0, gazeY: 1 })
+    assert.deepEqual(brows.morphTargetDictionary, skin.morphTargetDictionary)
+    for (const part of player.children) {
+      assert.equal(part.geometry.morphTargetsRelative, true)
+      for (const target of part.geometry.morphAttributes.normal) {
+        assert.equal(target.count, part.geometry.attributes.normal.count)
+        assert(target.array.every(Number.isFinite))
+        assert(target.array.some((x) => Math.abs(x) > 0.001))
+      }
+    }
     for (const target of mesh.morphAttributes.position) {
       assert.equal(target.count, mesh.attributes.position.count)
       assert(target.array.every(Number.isFinite))
@@ -57,7 +69,19 @@ test('四套头部网格可独立更换，表情不会串到预览或其他人�
     }
     assert(blink > 0.95)
     assert(skin.morphTargetInfluences[1] > 0.99)
+    assert.deepEqual(brows.morphTargetInfluences, skin.morphTargetInfluences)
+    assert.deepEqual(eyes.morphTargetInfluences, [0, 0])
     assert.deepEqual(person.getObjectByName('Skin').morphTargetInfluences, [0, 0])
+    let glance = 0
+    for (let frame = 0; frame < 270; frame++) {
+      updatePortrait(player, 1 / 60)
+      glance = Math.max(glance, Math.abs(eyes.morphTargetInfluences[0]))
+      assert(eyes.morphTargetInfluences.every((x) => Math.abs(x) <= 1))
+    }
+    assert(glance > 0.4)
+    assert.deepEqual(person.getObjectByName('Eyes').morphTargetInfluences, [0, 0])
+    for (let frame = 0; frame < 30; frame++) updatePortrait(player, 1 / 60, true)
+    assert(eyes.morphTargetInfluences.every((x) => Math.abs(x) < 0.001))
     for (let frame = 0; frame < 60; frame++) updatePortrait(player, 1 / 60)
     assert(skin.morphTargetInfluences[1] < 0.01)
   }
