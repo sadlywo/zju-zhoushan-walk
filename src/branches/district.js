@@ -48,7 +48,7 @@ function fits(edge, b, campus) {
   return true
 }
 
-export function buildDistrict(kit, scene, campus) {
+export function buildDistrict(kit, scene, campus, detailed = false) {
   const rand = random(107)
   const { box, roof, glass, brick, stone, obstacle } = kit
   const entries = []
@@ -183,6 +183,6 @@ export function buildDistrict(kit, scene, campus) {
       }
     }
   }
-  campus.build(kit, scene)
+  campus.build(kit, scene, detailed)
   return entries
 }

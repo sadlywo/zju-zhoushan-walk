@@ -467,12 +467,13 @@ export function driving(kit, data, surfaceHeight, available, roadside) {
 export function createTraffic(scene, kit, data, surfaceHeight, routes) {
   // Short paved return lane just behind the south approach's zebra crossing.
   if (!routes) kit.box(-3, 0.021, 326.5, 51, 0.036, 2.75, 0x65686a, 0, 0xffffff, false)
+  const spec = (type) => routes?.models?.[type] ?? models[type]
   const cars = [],
     available = []
   const roadside = createRoadside(surfaceHeight, createImpactFX(scene))
   const controls = driving(kit, data, surfaceHeight, available, roadside)
   function add(type, paint, x, z, rot, moving) {
-    const model = models[type]
+    const model = spec(type)
     const body = {
       x,
       z,
@@ -502,7 +503,7 @@ export function createTraffic(scene, kit, data, surfaceHeight, routes) {
     return car
   }
   function park(name, type, color, x, z, yaw) {
-    const m = models[type],
+    const m = spec(type),
       rot = PI - yaw
     if (controls.blocked({ x, z, w: m.w + 0.21, d: m.d + 0.17, rot }, null, [])) return
     const car = add(type, color, x, z, rot, false)
@@ -530,7 +531,7 @@ export function createTraffic(scene, kit, data, surfaceHeight, routes) {
     const lane = route(line)
     const convoy = line.fleet.map(([fraction, type, color], i) => {
       const car = add(type, color, 0, 0, 0, true)
-      const label = type === 'bus' ? '巴士' : type === 'suv' ? 'SUV' : '轿车'
+      const label = car.model.label ?? (type === 'bus' ? '巴士' : type === 'suv' ? 'SUV' : '轿车')
       Object.assign(car, {
         name: line.name + ' · ' + label + ' ' + (i + 1),
         lane,
@@ -1337,7 +1338,10 @@ function contactShade() {
 }
 
 function vehicleMeshes(scene, kit, cars, surfaceHeight, slope) {
-  const featured = cars.find((c) => c.type === 'm4')
+  for (const car of cars) {
+    if (car.model.create) car.drawModel = car.model.create(scene, kit, car)
+  }
+  const featured = cars.find((c) => c.type === 'm4' && !c.drawModel)
   const coupe = featured && createM4(scene, kit, featured)
   for (const car of cars) if (exoticModels[car.type]) car.drawExotic = createExotic(scene, kit, car)
   const metal = new T.MeshPhongMaterial({
@@ -1410,9 +1414,17 @@ function vehicleMeshes(scene, kit, cars, surfaceHeight, slope) {
     local = new T.Object3D(),
     matrix = new T.Matrix4(),
     color = new T.Color()
+  // Distant traffic shares one instanced silhouette per design. Keep the
+  // articulated Blender meshes for close views, including every cockpit.
+  for (const model of new Set(cars.filter((c) => c.drawModel).map((c) => c.model))) {
+    const group = cars.filter((c) => c.model === model)
+    const far = batch(model.badge + '-far', distantVehicle(model), metal, group.length, false)
+    for (const car of group) car.distant = far
+  }
   for (const type of Object.keys(models)) {
     if (type === 'm4' || exoticModels[type]) continue
     const group = cars.filter((c) => c.type === type)
+    if (!group.length) continue
     const [shell, trim] = coachwork(type)
     const body = batch(type, shell, metal, group.length),
       chrome = batch(type + '-trim', trim, metal, group.length)
@@ -1451,7 +1463,12 @@ function vehicleMeshes(scene, kit, cars, surfaceHeight, slope) {
         else car.drawExotic(time, camera)
         continue
       }
-      if (camera?.position && camera.position.distanceToSquared(car.position) > 95 ** 2) {
+      const far = camera?.position && camera.position.distanceToSquared(car.position) > 95 ** 2
+      if (car.drawModel) {
+        car.drawModel(time, camera, far)
+        if (!far) continue
+      }
+      if (far) {
         car.distant.setColorAt(car.distant.count, color.set(car.paint))
         car.distant.setMatrixAt(car.distant.count++, transform.matrix)
         continue

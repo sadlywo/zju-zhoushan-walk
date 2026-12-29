@@ -11,12 +11,15 @@ export function labelCampus(campus) {
   $('.brand small').textContent = 'ZJU  /  ' + english
   $('.studioTitle small').textContent = english
   $('#loading small').textContent = 'ZJU · ' + english
+  $('#fleetPanel p').textContent = '选车后按 E 上车，按 2 看驾驶舱。行驶车辆会临停 10 秒。'
   const activity = campus.id === 'xixi' ? '连字成诗' : '蜻蜓点水'
   for (const dt of document.querySelectorAll('#guide dt')) {
     const dd = dt.nextElementSibling
     if (['新增区域', '皮划艇', '启真湖垂钓', '进出与登塔'].includes(dt.textContent)) {
       dt.remove()
       dd.remove()
+    } else if (dt.textContent === '主车与车流') {
+      dd.textContent = '按 M 打开「找车」，按车型选择停放的汽车或接管校内车流。按 E 上车，按 2 进入驾驶舱，按 1 回到跟随视角。'
     } else if (dt.textContent === '迎新向导') {
       dd.textContent = '靠近校门旁的红衣志愿者小潮，按 E 打开校区手记。'
     } else if (dt.textContent === '舟山委托') {

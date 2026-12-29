@@ -77,6 +77,7 @@ export function transport(traffic, cycles, walls, paddling) {
       if (!canEnter()) return ''
       if (nearby.kayak) return '上艇 · 0' + nearby.number
       if (nearby.bike) return nearby.body.fallen ? '扶起骑行' : '骑单车'
+      if (nearby.model?.label) return (nearby.body.autonomous ? '接管 ' : '驾驶 ') + nearby.model.label
       if (nearby.body.autonomous) return nearby.type === 'bus' ? '接管巴士' : '接管车辆'
       if (nearby.drawExotic) return '驾驶 ' + grandTourers[nearby.type].label
       return nearby.type === 'm4' ? '驾驶 M4' : nearby.type === 'bus' ? '驾驶巴士' : '驾驶汽车'

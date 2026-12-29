@@ -1,3 +1,4 @@
+import { parkingTypes } from './cars.js'
 import { local, random } from '../kit.js'
 import { clearPath } from '../encounters.js'
 import { inside } from '../grounds.js'
@@ -13,7 +14,7 @@ const tourers = [
 
 // Player vehicles face along the adjacent road. Bike meshes, unlike cars,
 // take their chassis rotation directly, measured from local +Z.
-export function branchTraffic({ id, data }) {
+export function branchTraffic({ id, data }, models = null) {
   const xixi = id === 'xixi'
   const bays = xixi
     ? [
@@ -32,7 +33,8 @@ export function branchTraffic({ id, data }) {
         [100, 16, 3.11],
         [219.2, -13, 0],
       ]
-  const parking = bays.map((bay, i) => [...tourers[i], ...bay])
+  const parked = models ? parkingTypes(id) : tourers
+  const parking = bays.map((bay, i) => [...parked[i], ...bay])
   const bikes = xixi
     ? [
         ['南门', 36, 375, 0],
@@ -46,7 +48,7 @@ export function branchTraffic({ id, data }) {
         ['紫藤长廊', -316, -190, 1.258],
         ['西大楼', -112, -250, 1.54],
         ['华池东路', 70, -167, 3],
-        ['奋进广场', 172, -17, 0],
+        ['东南广场', 172, -17, 0],
       ]
   const path = xixi
     ? data.roads.find((r) => r.id === 29724361).points.slice(0, -1)
@@ -73,7 +75,12 @@ export function branchTraffic({ id, data }) {
       if (data.drivable(...p)) boosts.push(p)
     }
   }
-  const fleet = [
+  const fleet = models ? [
+    [0.02, 'su7', 0xedeae6],
+    [0.29, 'g63', 0x1a3647],
+    [0.58, 'mini', 0xf2bc39],
+    [0.81, 'carrera', 0x96263c],
+  ] : [
     [0.02, 'sedan', 0xefecea],
     [0.29, 'suv', 0x215575],
     [0.58, 'sedan', 0xb0b8bc],
@@ -81,6 +88,7 @@ export function branchTraffic({ id, data }) {
   ]
   return {
     parking,
+    models,
     boosts,
     bikes: bikes.map(([name, x, z, yaw], i) => [
       name + (i ? ' · 青蓝单车' : ' · 明黄单车'),

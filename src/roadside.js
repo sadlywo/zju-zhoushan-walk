@@ -7,7 +7,7 @@ function offset(car, probe, b) {
 }
 
 export function canTopple(car, probe, b) {
-  const mass = car.type === 'bus' ? 3.5 : car.type === 'suv' ? 1.32 : 1
+  const mass = car.type === 'bus' ? 3.5 : (car.type === 'suv' || car.type === 'g63') ? 1.32 : 1
   const { kind, height } = b.roadside
   const threshold = kind === 'lamp' ? 4.6 : kind === 'pole' ? 10.5 : 4.1 + 0.42 * height
   const normal = 1 - 0.47 * offset(car, probe, b) ** 2
