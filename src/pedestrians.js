@@ -8,6 +8,7 @@ import { fieldPoint, runningLane } from './stadium.js'
 import { advanceFlight, createFallPose, launch, shortRecoil } from './knockback.js'
 import { clearPath } from './encounters.js'
 import { moveWithCollisions, strideLength } from './walker.js'
+import { contacts } from './contacts.js'
 
 const { PI } = Math
 const { smoothstep, clamp } = THREE.MathUtils
@@ -258,6 +259,12 @@ function population(entries, walks) {
   Object.assign(people.at(-1), {
     volunteer: true, name: '小潮', gear: 'cap', shirt: new THREE.Color(0xe84132), height: 0.966,
   })
+  for (const contact of contacts) {
+    stand(contact.x, contact.z, contact.yaw)
+    Object.assign(people.at(-1), {
+      contact, name: contact.name, gear: contact.gear, shirt: new THREE.Color(contact.shirt),
+    })
+  }
   return people
 }
 
@@ -387,8 +394,8 @@ function makeActor(scene, walker) {
   function pose(p, dt) {
     if (this.person !== p) {
       this.person = p
-      const look = p.volunteer ? 2 : p.index % 3
-      const face = p.volunteer ? 2 : (look === 2 ? 2 : 0) + (Math.floor(p.index / 3) % 2)
+      const look = p.contact?.look ?? (p.volunteer ? 2 : p.index % 3)
+      const face = p.contact?.face ?? (p.volunteer ? 2 : (look === 2 ? 2 : 0) + (Math.floor(p.index / 3) % 2))
       dress(root, look, { npc: true, face, shirt: p.shirt, gear: p.gear })
       root.scale.set(p.width, p.height, p.width)
     }
@@ -421,7 +428,7 @@ function makeActor(scene, walker) {
 export function createPedestrians(scene, walker, colliders, surfaceHeight, entries, walks) {
   const people = population(entries, walks)
   const volunteer = people.find((p) => p.volunteer)
-  let greeted = false
+  const hosts = people.filter((p) => p.volunteer || p.contact)
   for (const p of people) {
     if (p.floor === undefined) p.position.y = surfaceHeight(p.position.x, p.position.z) + 0.004
     p.carImpact = (car, probe) => launch(p, probe, car, colliders, surfaceHeight)
@@ -454,19 +461,36 @@ export function createPedestrians(scene, walker, colliders, surfaceHeight, entri
     return true
   }
 
-  function canTalk(pos) {
-    return !volunteer.airborne && !volunteer.rejoin.length &&
-      (!volunteer.action || volunteer.action.kind === 'wave') &&
-      Math.abs(pos.y - volunteer.position.y) < 0.85 &&
-      volunteer.position.distanceToSquared(pos) <= 3.6 ** 2 &&
-      clearPath(pos, volunteer.position, colliders)
+  function speaker(pos, range = 3.6) {
+    let best = null, distance = range ** 2
+    for (const p of hosts) {
+      const d = p.position.distanceToSquared(pos)
+      if (d > distance || p.airborne || p.rejoin.length || (p.action && p.action.kind !== 'wave')) continue
+      if (Math.abs(pos.y - p.position.y) >= 0.85 || !clearPath(pos, p.position, colliders)) continue
+      best = p
+      distance = d
+    }
+    return best
   }
+  const canTalk = (pos) => !!speaker(pos)
   function update(dt, camera) {
     const playerPos = walker.root.position
-    if (volunteer.position.distanceToSquared(playerPos) > 7 ** 2) greeted = false
-    if (!greeted && canTalk(playerPos)) {
-      greeted = true
-      react(volunteer, 'wave', playerPos)
+    const host = speaker(playerPos)
+    for (const p of hosts) {
+      if (p.position.distanceToSquared(playerPos) > 7 ** 2) {
+        p.greeted = false
+        if (p.contact) p.heading = p.contact.yaw
+      }
+    }
+    if (host) {
+      if (!host.greeted) {
+        host.greeted = true
+        react(host, 'wave', playerPos)
+      }
+      if (host.contact) {
+        host.heading = Math.atan2(playerPos.x - host.position.x, playerPos.z - host.position.z)
+        if (host.action) host.action.yaw = host.heading
+      }
     }
     camera.updateMatrixWorld()
     view.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
@@ -509,5 +533,5 @@ export function createPedestrians(scene, walker, colliders, surfaceHeight, entri
       p.rendered = true
     }
   }
-  return { people, update, react, volunteer, canTalk }
+  return { people, update, react, volunteer, canTalk, speaker }
 }

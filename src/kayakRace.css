@@ -1,0 +1,147 @@
+#hud #boatCard {
+  padding: 13px 14px;
+  width: 232px;
+  border-radius: 17px;
+  background: linear-gradient(125deg, #0d3347f5, #062b3be6);
+}
+#boatCard .boatRow {
+  white-space: nowrap;
+}
+#boatCard #waterHint {
+  margin: 7px 0 9px;
+  line-height: 1.4;
+}
+#waterHint[data-state='warn'] {
+  color: #ffcb73;
+}
+#waterHint[data-state='boost'] {
+  color: #6efde8;
+}
+#kayakCourses {
+  display: flex;
+  gap: 3px;
+  margin-top: 10px;
+  background: #0318248a;
+  padding: 3px;
+  border-radius: 10px;
+}
+#kayakCourses button {
+  flex: 1;
+  height: 29px;
+  font-size: 13px;
+  border-radius: 7px;
+  color: #cee5ef;
+}
+#kayakCourses button:hover {
+  background: #c5e2ec25;
+}
+#kayakCourses button[aria-pressed='true'] {
+  font-weight: 650;
+  color: #e9ffff;
+  background: #216c79;
+  box-shadow: inset 0 0 0 1px #acf6f961;
+}
+#kayakProgress {
+  display: flex;
+  gap: 3px;
+  margin-top: 12px;
+}
+#kayakProgress span {
+  height: 5px;
+  flex: 1;
+  background: #7192a388;
+  border-radius: 4px;
+}
+#kayakProgress .passed {
+  background: #6ee2cf;
+}
+#kayakProgress .target {
+  background: #ffd480;
+}
+#hud #boatCard:not([hidden]) ~ #missionHub {
+  top: calc(var(--edge) + 248px);
+}
+@media (max-width: 1030px), (pointer: coarse) {
+  #hud #boatCard {
+    top: 74px;
+    left: auto;
+    right: 14px;
+    width: 176px;
+    padding: 10px;
+  }
+  #hud #boatCard:not([hidden]) ~ #missionHub {
+    top: calc(var(--edge) + 72px);
+  }
+  #kayakCourses {
+    margin-top: 6px;
+  }
+  #kayakCourses button {
+    font-size: 12px;
+    height: 30px;
+  }
+  #boatCard #waterHint {
+    margin: 5px 0 7px;
+  }
+}
+@media (min-width: 841px) and (max-width: 1030px) and (pointer: fine) {
+  #hud #boatCard {
+    left: var(--edge);
+    right: auto;
+  }
+  #hud #boatCard:not([hidden]) ~ #missionHub {
+    top: 226px;
+  }
+}
+@media (max-width: 840px), (pointer: coarse) {
+  #hud #boatCard:not([hidden]) ~ #missionHub {
+    top: 216px;
+  }
+  #hud:has(#boatCard:not([hidden])) #openMap {
+    top: 228px;
+  }
+  #hud:has(#boatCard:not([hidden])) #buildings {
+    top: 272px;
+  }
+}
+@media (max-width: 352px) {
+  #hud #boatCard {
+    width: 157px;
+    padding: 9px 7px;
+    right: 7px;
+  }
+  #hud:has(#boatCard:not([hidden])) .mini {
+    width: 130px;
+    left: 9px;
+  }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  #hud #boatCard {
+    top: 63px;
+    padding: 6px 9px;
+    right: 14px;
+    left: auto;
+  }
+  #hud #boatCard #waterHint {
+    display: block;
+    margin: 3px 0;
+  }
+  #hud #boatCard #challenge {
+    margin-top: 2px;
+    padding: 7px;
+  }
+  #hud #boatCard:not([hidden]) ~ #missionHub {
+    top: 66px;
+  }
+  #hud:has(#boatCard:not([hidden])) #rideStatus {
+    top: 189px;
+    padding: 4px 5px 4px 10px;
+  }
+  #hud:has(#boatCard:not([hidden])) #openMap {
+    top: auto;
+    bottom: 14px;
+  }
+  #hud:has(#boatCard:not([hidden])) #buildings {
+    top: auto;
+    bottom: 58px;
+  }
+}

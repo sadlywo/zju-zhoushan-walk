@@ -4,6 +4,7 @@ import { trailStart } from './towerTrail.js'
 import { icon } from './ui.js'
 import { faces } from './faces.js'
 import './missions.css'
+import './contacts.css'
 
 function clock(seconds) {
   const tenths = Math.round(seconds * 10)
@@ -42,7 +43,10 @@ function createMarker(scene, surfaceHeight) {
   }
 }
 
-export function createMissions({ hud, travelTo, setPosition, rides, kayaking, notify, scene, surfaceHeight, setNight, setBeacon }) {
+export function createMissions({
+  hud, travelTo, setPosition, rides, kayaking, notify, scene, surfaceHeight,
+  setNight, setBeacon, startFishing, startPaddling,
+}) {
   const journal = createJournal(
     () => localStorage.getItem(missionKey),
     (value) => localStorage.setItem(missionKey, value),
@@ -77,10 +81,42 @@ export function createMissions({ hud, travelTo, setPosition, rides, kayaking, no
   }
   showHub()
 
-  function open(welcome = false) {
+  function contactPage(person) {
+    const job = missions.find((job) => job.id === person.mission)
+    const best = job && journal.best[job.id]
+    const run = journal.run
+    return `
+      <div class="bar">
+        <div><small>${person.place}</small><h2 id="missionTitle">${person.role} · ${person.name}</h2></div>
+        <button class="close" aria-label="结束对话"><i>${icon('close')}</i></button>
+      </div>
+      <section class="contact-greeting">
+        <img alt="" src="${faces[person.face].thumb(person.look)}">
+        <p>${person.greeting}</p>
+      </section>
+      <details>
+        <summary>${person.question}</summary>
+        <p>${person.reply}</p>
+      </details>
+      ${job ? `<div class="contact-job">
+        <h3><i>${icon(job.icon)}</i>${job.title}</h3>
+        <p>${job.detail}</p>
+        <div class="mission-reward">${best ? '已获 ' + job.reward + ' 分 · 最快 ' + clock(best) : '首次完成 +' + job.reward + ' 积分'}</div>
+      </div>` : ''}
+      ${run ? `<p>正在进行「${run.job.title}」。完成或放弃这项委托后再来找我吧！</p>` : ''}
+      <div class="contact-actions">
+        ${run ? '<button>继续当前委托</button>' : `
+          ${job ? `<button data-mission="${job.id}">${best ? '再来一次' : '接取' + job.title}</button>` : ''}
+          ${person.activity ? `<button data-activity="${person.activity}">${person.action}</button>` : ''}`}
+        <button data-board>全部委托</button>
+      </div>`
+  }
+
+  function open(welcome = false, contact) {
     if (hud.inert || document.querySelector('dialog[open]')) return
     const run = journal.run
-    board.innerHTML = `
+    board.classList.toggle('contact-page', !!contact)
+    board.innerHTML = contact ? contactPage(contact) : `
       <div class="bar">
         <div><small>${welcome ? '南门广场' : 'ZHOUSHAN'}</small><h2 id="missionTitle">${welcome ? '迎新志愿者 · 小潮' : '舟山委托'}</h2></div>
         <strong>${Object.keys(journal.best).length} / ${missions.length} 完成 · ${journal.score} 积分</strong>
@@ -118,6 +154,12 @@ export function createMissions({ hud, travelTo, setPosition, rides, kayaking, no
     const btn = e.target.closest('button')
     if (!btn || btn.disabled || hud.inert) return
     board.close()
+    if (btn.hasAttribute('data-board')) return open()
+    if (btn.dataset.activity && !journal.run) {
+      if (btn.dataset.activity === 'fishing') return startFishing()
+      if (btn.dataset.activity === 'paddling') return startPaddling()
+      if (btn.dataset.activity === 'basketball') return travelTo(10)
+    }
     if (btn.id === 'missionAbort') {
       if (journal.run?.job.id === 'regatta' && rides.vehicle?.kayak &&
           kayaking.race.next >= 0 && kayaking.race.next < journal.run.job.route.length)
@@ -208,8 +250,9 @@ export function createMissions({ hud, travelTo, setPosition, rides, kayaking, no
     showHub()
   }
   return {
-    update, reset, welcome: () => open(true), startBeacon, ignite,
+    update, reset, welcome: (person) => open(true, person?.contact), startBeacon, ignite,
     get beaconActive() { return journal.run?.job.id === 'beacon' },
+    get regattaActive() { return journal.run?.job.id === 'regatta' },
     get beaconReady() { return journal.beaconReady },
   }
 }

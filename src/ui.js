@@ -2,6 +2,9 @@ import { donghaiFootprints } from './donghai.js'
 import { zhihaiDoor } from './libraryBase.js'
 import { programs, roomName } from './rooms.js'
 import { trailPath } from './towerTrail.js'
+import { contacts } from './contacts.js'
+import { faces } from './faces.js'
+import sites from './lakeSites.json' with { type: 'json' }
 const icons = {
   moon: '<path d="M20 15a9 9 0 0 1-11-11A9 9 0 1 0 20 15Zm-2-13v6m-3-3h6"/>',
   beacon: '<path d="M5 21h14M8 21l1-10h6l1 10M7 11h10M9 10V6h6v4M8 6l4-4 4 4M2 6l4 2-4 2m20-4-4 2 4 2M9 16l6-2"/>',
@@ -45,7 +48,7 @@ export function notify(msg) {
 }
 import { stops as homeStops, STONE } from './locations.js'
 const buildingName = (s) => s === '医务楼' ? '校医院' : s.replace('舟山校区', '')
-export function setupMap(data, jump, entries, visit, vehicles, locateVehicle, campus) {
+export function setupMap(data, jump, entries, visit, vehicles, locateVehicle, campus, meet) {
   const stops = campus?.stops ?? homeStops
   const buildings = campus ? data.buildings : [...data.buildings, ...donghaiFootprints]
   const frame = campus?.frame ?? { x: 72, z: 0, size: 1056 }
@@ -296,6 +299,7 @@ export function setupMap(data, jump, entries, visit, vehicles, locateVehicle, ca
     else render(mini, x, z, heading, false)
     if (atlas.open) render(big, x, z, heading, true)
     const nearest = stops.map(([name, u, v]) => [name, Math.hypot(u - x, v - z)])
+    if (!campus) for (const site of sites) nearest.push([site.name,Math.hypot(x-site.x,z-site.z)])
     for (const b of buildings)
       if (b.name && b.w > 22) nearest.push([buildingName(b.name), Math.hypot(b.x - x, b.z - z)])
     if (room) $('#place').textContent = buildingName(room.e.name) + ' · ' + roomName(room.e, room.x, room.z, deck)
@@ -343,15 +347,39 @@ export function setupMap(data, jump, entries, visit, vehicles, locateVehicle, ca
     $('#fleetPins').append(dot)
     return { row, dot, v }
   })
+  function populatePeople() {
+    if ($('#personList').childElementCount) return
+    for (const person of contacts) {
+      const row = document.createElement('button'), pin = document.createElement('button')
+      const { x, z, face, look, role, name, place } = person
+      const image = faces[face].thumb(look)
+      pin.title = name + ' · ' + place
+      pin.innerHTML = '<img alt="" src="'+image+'">'
+      placePin(pin,x,z)
+      row.innerHTML = pin.innerHTML + '<span><b>'+name+' · '+role+'</b><small>'+place+'</small></span>'
+      row.onmouseenter = () => pin.classList.add('selected')
+      row.onmouseleave = () => pin.classList.remove('selected')
+      pin.onclick = row.onclick = () => {
+        atlas.close()
+        meet({x, z:z+2.35, yaw:0, name:place+' · '+name})
+      }
+      $('#personPins').append(pin)
+      $('#personList').append(row)
+    }
+  }
   function chooseTab(which) {
     const show = which === true,
-      cars = which === 'cars'
+      cars = which === 'cars',
+      people = which === 'people'
+    if (people) populatePeople()
+    $('#peopleTab').setAttribute('aria-pressed', people)
+    $('#personPins').hidden = $('#personPanel').hidden = !people
     $('#fleetTab').setAttribute('aria-pressed', cars)
     $('#buildingTab').setAttribute('aria-pressed', show)
-    $('#landmarkTab').setAttribute('aria-pressed', !show && !cars)
+    $('#landmarkTab').setAttribute('aria-pressed', !show && !cars && !people)
     $('#fleetPanel').hidden = $('#fleetPins').hidden = !cars
     $('#entryPanel').hidden = $('#entryDots').hidden = !show
-    $('#landmarkList').hidden = $('#dots').hidden = show || cars
+    $('#landmarkList').hidden = $('#dots').hidden = show || cars || people
     if (cars) {
       fleet.forEach(({ row, dot, v }) => {
         const { x, z } = v.position
@@ -384,6 +412,8 @@ export function setupMap(data, jump, entries, visit, vehicles, locateVehicle, ca
   }
   $('#findEntry').oninput = filterEntries
   $('#fleetTab').onclick = () => chooseTab('cars')
+  $('#peopleTab').hidden = !!campus
+  $('#peopleTab').onclick = () => chooseTab('people')
   $('#buildingTab').onclick = () => chooseTab(true)
   $('#landmarkTab').onclick = () => chooseTab(false)
   entries.forEach((e, i) => {

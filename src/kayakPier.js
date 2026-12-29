@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { PI, canvasMap, local, random } from './kit.js'
+import { halfGate } from './kayakCourses.js'
 
 const steel = 0x324756,
   alloy = 0xc7d5d6,
@@ -200,13 +201,14 @@ function buoy(color) {
   return mergeGeometries(shapes)
 }
 
-export function createGates(scene, gates) {
+export function createGates(scene, capacity) {
   const markers = []
   const mat = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })
   const dummy = new T.Object3D()
   for (const side of [-1, 1]) {
-    const group = new T.InstancedMesh(buoy(side < 0 ? 0xff542b : 0x00cdb3), mat, gates.length)
+    const group = new T.InstancedMesh(buoy(side < 0 ? 0xff542b : 0x00cdb3), mat, capacity)
     group.instanceMatrix.setUsage(T.DynamicDrawUsage)
+    group.frustumCulled = false
     group.name = side < 0 ? '航门左浮标' : '航门右浮标'
     scene.add(group)
     markers.push(group)
@@ -219,13 +221,13 @@ export function createGates(scene, gates) {
   // The two luminous rings jump to a new pair as the paddler clears a gate.
   ripple.frustumCulled = false
   scene.add(ripple)
-  function update(time, activeIndex) {
+  function update(time, activeIndex, gates) {
     ripple.visible = activeIndex >= 0 && activeIndex < gates.length
     const radius = 0.92 + 0.24 * Math.sin(time * 4)
     for (let i = 0; i < gates.length; i++) {
       const { x, z, yaw } = gates[i]
       for (let j = 0; j < 2; j++) {
-        const d = j === 0 ? -3.8 : 3.8
+        const d = j === 0 ? -halfGate : halfGate
         const phase = time * 2.9 + i * 2.7 + j * 1.1
         dummy.position.set(x + d * Math.cos(yaw), 0.072 + 0.023 * Math.sin(phase), z + d * Math.sin(yaw))
         dummy.rotation.set(0.064 * Math.sin(phase), -yaw + (j === 0 ? PI : 0), 0.053 * Math.cos(phase))
@@ -241,9 +243,11 @@ export function createGates(scene, gates) {
         }
       }
     }
-    for (const group of markers) group.instanceMatrix.needsUpdate = true
+    for (const group of markers) {
+      group.count = gates.length
+      group.instanceMatrix.needsUpdate = true
+    }
     if (ripple.visible) ripple.instanceMatrix.needsUpdate = true
   }
-  update(0, -1)
   return update
 }

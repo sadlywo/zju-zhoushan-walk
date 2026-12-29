@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { canvasMap, local, PI, random } from './kit.js'
+import sites from './lakeSites.json' with { type: 'json' }
 
 const steel = 0x354955,
   aluminum = 0xb1bec0,
@@ -343,6 +344,7 @@ function waterside(place, flush, lake, rand, ground) {
         pz = z + dz * j
       // Keep the steps and the lake viewpoint unobstructed.
       if (
+        sites.some(s => Math.hypot(px-s.x,pz-s.z) < 3.35) ||
         (pz < 135 && px > 208 && px < 242) ||
         Math.hypot(px - 241, pz - 231) < 9 ||
         (px > 229.3 && px < 239.4 && pz > 227 && pz < 230)

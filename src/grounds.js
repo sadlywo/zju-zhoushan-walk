@@ -3,6 +3,8 @@ import { Reflector } from 'three/addons/objects/Reflector.js'
 import { texture, random, PI, local, canvasMap } from './kit.js'
 import { createForest } from './forest.js'
 import { createLandscape } from './landscape.js'
+import { placeLake, shadeLake } from './qizhenLake.js'
+import sites from './lakeSites.json' with { type: 'json' }
 import { buildGarage, rampHole, garageHeight } from './garage.js'
 import { donghaiGround, plantDonghai } from './donghai.js'
 import { buildPier } from './kayakPier.js'
@@ -112,7 +114,7 @@ export function makeSurfaceIndex(terrainHeight = ground) {
   }
   return { add, height }
 }
-export function grounds(scene, kit, data) {
+export function grounds(scene, kit, data, model = null) {
   const surfaces = makeSurfaceIndex()
   const { mesh, box, grouped, obstacle, cylinder } = kit
   const rand = random(107)
@@ -344,7 +346,7 @@ export function grounds(scene, kit, data) {
     true,
   )
   const lake = data.water[0].points
-  const water = createWater(scene, kit, lake)
+  const water = createWater(scene, kit, lake, { surface: placeLake(scene, kit, surfaces, model) })
   buildPier(kit, surfaces)
   function blocked(x, z, padding) {
     if (insideStadium(x, z, padding + 2) || inNorthPlaza(x, z)) return true
@@ -624,15 +626,15 @@ function mountains(scene, kit, map, boundary) {
 export function createWater(scene, kit, outline, options = {}) {
   const { elevation = 0.072, shores = [outline], close } = options
   const shapes = shores.map(ring => new T.Shape(ring.map(([x, z]) => new T.Vector2(x, -z))))
-  const geo = new T.ShapeGeometry(shapes)
+  const geo = options.surface || new T.ShapeGeometry(shapes)
   const lake = new Reflector(geo, { textureWidth: 726, textureHeight: 456, multisample: 0, clipBias: 0.001 })
   lake.rotation.x = -PI / 2
   lake.position.y = elevation
   lake.material.uniforms.t = { value: 0 }
   lake.material.uniforms.isNight = kit.waterNight ??= { value: 0 }
-  lake.material.fragmentShader =
-    'uniform float t;\nuniform float isNight;\n' +
-    lake.material.fragmentShader
+  lake.material.fragmentShader = 'uniform float t;\nuniform float isNight;\n' + lake.material.fragmentShader
+  if (options.surface) shadeLake(lake)
+  else lake.material.fragmentShader = lake.material.fragmentShader
       .replace(
         'vec4 base = texture2DProj( tDiffuse, vUv );',
         `
@@ -655,7 +657,7 @@ export function createWater(scene, kit, outline, options = {}) {
       [u, v] = points[(i + 1) % points.length]
     const a = Math.atan2(x - u, z - v),
       length = Math.hypot(u - x, v - z)
-    kit.box((x + u) / 2, elevation - 0.01, (z + v) / 2, 0.26, 0.21, length + 0.13, 0x837865, a)
+    if (!options.surface) kit.box((x + u) / 2, elevation - 0.01, (z + v) / 2, 0.26, 0.21, length + 0.13, 0x837865, a)
     kit.obstacle((x + u) / 2, (z + v) / 2, 0.21, length + 0.17, a, 0.2)
   }
   return (time, camera) => {
@@ -701,6 +703,7 @@ function flowers(scene, lake) {
     const x = gate ? -15 + rand() * 24 : 186 + rand() * 44
     let z = gate ? 290.29 + rand() * 1.84 : 217 + rand() * 47
     if (!gate && inside(x, z, lake)) z = 261 + rand() * 2
+    if (!gate && sites.some(s => Math.hypot(x-s.x,z-s.z) < 3.65)) z += 6.2
     dummy.position.set(x, gate ? 0.31 : 0, z)
     dummy.rotation.y = rand() * PI
     const scale = 0.34 + rand() * 0.35

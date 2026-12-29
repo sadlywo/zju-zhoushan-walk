@@ -14,7 +14,7 @@ export function labelCampus(campus) {
   const activity = campus.id === 'xixi' ? '连字成诗' : '蜻蜓点水'
   for (const dt of document.querySelectorAll('#guide dt')) {
     const dd = dt.nextElementSibling
-    if (['新增区域', '皮划艇', '进出与登塔'].includes(dt.textContent)) {
+    if (['新增区域', '皮划艇', '启真湖垂钓', '进出与登塔'].includes(dt.textContent)) {
       dt.remove()
       dd.remove()
     } else if (dt.textContent === '迎新向导') {

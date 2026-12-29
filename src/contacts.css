@@ -1,0 +1,142 @@
+#personPins {
+  position: absolute;
+  inset: 0;
+}
+#personPins button {
+  position: absolute;
+  width: 34px;
+  height: 34px;
+  transform: translate(-50%, -50%);
+  background: #08786f;
+  border-radius: 50%;
+  box-shadow: 0 2px 5px #0b283f57;
+  border: 2px solid white;
+}
+#personPins button.selected, #personPins button:hover {
+  background: #e7ae4c;
+  z-index: 1;
+}
+#personPins img { width: 100%; border-radius: 50% }
+#personPanel {
+  max-height: min(55vw,66vh,620px);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+#personPanel p { font-size: 13px; margin: 7px 0 }
+#personList button {
+  width: 100%;
+  gap: 12px;
+  padding: 9px 6px;
+  justify-content: flex-start;
+  text-align: left;
+  border-bottom: 1px solid #183e501c;
+}
+#personList button:hover { background: #d2edea }
+#personList img { width: 40px; background: #e5ddca; border-radius: 50% }
+#personList small { display: block; margin-top: 3px; color: #356276 }
+@media (max-width: 840px), (pointer:coarse) {
+  #personPanel { max-height: min(49vw,62vh) }
+  #personPins button { width: 23px; height: 23px }
+  #personList button { font-size: 12px; gap: 7px; padding: 6px }
+  #personList img { width: 30px }
+}
+@media (max-width: 570px) {
+  #personPanel { max-height: 31dvh }
+  #personList { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)) }
+  #personList button { padding: 7px 1px; font-size: 11px; white-space: normal }
+  #personList small { font-size: 11px }
+  #atlas .tabs { gap: 12px }
+}
+
+#missionBoard.contact-page {
+  width: min(530px, 94vw);
+  background: #f6faf9;
+}
+
+.contact-page .contact-greeting {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px;
+  border-radius: 16px;
+  background: linear-gradient(120deg, #133c50, #11665e);
+}
+
+.contact-greeting img {
+  width: 74px;
+  height: 74px;
+  flex-shrink: 0;
+  object-fit: cover;
+  border-radius: 50%;
+  border: 3px solid #ffda58;
+}
+
+.contact-greeting p {
+  font-size: 15px;
+  color: #fff;
+}
+
+.contact-page details {
+  margin: 12px 0 18px;
+  border-bottom: 1px solid #d7e6e6;
+}
+
+.contact-page summary {
+  cursor: pointer;
+  padding: 7px 0 13px;
+  color: #166168;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.contact-page details p {
+  padding: 0 0 14px;
+}
+
+.contact-job {
+  display: grid;
+  gap: 8px;
+  padding-bottom: 14px;
+}
+
+.contact-actions {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.contact-actions button {
+  padding: 10px 14px;
+  min-height: 42px;
+  background: #e3eeef;
+  color: #194354;
+  font-size: 14px;
+  font-weight: 700;
+  border-radius: 10px;
+}
+
+.contact-actions button:first-child {
+  flex: 1;
+  background: #ffda58;
+}
+
+.contact-actions button:hover {
+  filter: brightness(0.95);
+}
+
+@media (max-width: 500px) {
+  .contact-greeting img {
+    width: 52px;
+    height: 52px;
+  }
+  .contact-page .contact-greeting {
+    gap: 10px;
+    padding: 12px;
+  }
+  .contact-greeting p {
+    font-size: 13px;
+  }
+  .contact-actions button:first-child {
+    flex-basis: 100%;
+  }
+}

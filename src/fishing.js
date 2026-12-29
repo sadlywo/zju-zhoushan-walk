@@ -1,0 +1,277 @@
+import * as T from 'three'
+import { createAngling, baits } from './angling.js'
+import { fishSpecies } from './fishSpecies.js'
+import { createFishModel } from './fishModel.js'
+import { fishingRig } from './fishingRig.js'
+import sites from './lakeSites.json' with { type: 'json' }
+import './fishing.css'
+
+const mass = kg => kg < 1 ? Math.round(kg * 1000) + ' g' : kg.toFixed(2) + ' kg'
+const idle = p => ['ready','caught','lost'].includes(p)
+const buttons = items => items.map((name,i)=>'<button data-i="'+i+'">'+name+'</button>').join('')
+const icon = '<svg viewBox="0 0 36 26" width="34" height="25" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M3 5l8 6Q22 -3 33 13Q21 28 11 15L3 21l2-8Z"/><circle cx="26" cy="11" r="1"/><path d="M21 6q-5 6 0 14"/></svg>'
+
+// Use a separate small viewing tank only when a fish is being inspected.
+// No additional renderer is allocated during free roaming or paddling.
+function makeTank(canvas) {
+  const renderer = new T.WebGLRenderer({ canvas, alpha:true, antialias:true })
+  const scene = new T.Scene()
+  const key = new T.DirectionalLight(0xfff3df,2.1)
+  key.position.set(2,4,3)
+  const rim = new T.DirectionalLight(0xc7fff0,1.5)
+  rim.position.set(-2,1,-2)
+  scene.add(key,rim,new T.HemisphereLight(0xf2ffff,0xc3dbff,1.32))
+  const camera = new T.PerspectiveCamera(32,1,.01,12)
+  let model, previous, angle=0, drag
+  canvas.onpointerdown = e => {
+    canvas.setPointerCapture(e.pointerId)
+    drag=e.clientX
+  }
+  canvas.onlostpointercapture = () => { drag = null }
+  canvas.onpointermove = e => {
+    if (drag==null) return
+    angle += (e.clientX-drag)*.013
+    drag=e.clientX
+  }
+  return {
+    show(species) {
+      if (previous===species) return
+      if (model) {
+        scene.remove(model)
+        model.userData.dispose()
+      }
+      previous=species
+      angle=0
+      model=createFishModel(species)
+      scene.add(model)
+    },
+    draw(time) {
+      const w=canvas.clientWidth, h=canvas.clientHeight
+      if (!w || !h) return
+      if (canvas.width!==w*2 || canvas.height!==h*2) {
+        renderer.setSize(w*2,h*2,false)
+        camera.aspect=w/h
+        camera.position.z=Math.max(1.16,2.24/camera.aspect)
+        camera.updateProjectionMatrix()
+      }
+      model.rotation.y = angle + .18*Math.sin(time*1.04)
+      model.userData.swim(time*3,.52)
+      renderer.render(scene,camera)
+    },
+  }
+}
+
+export function createFishing(scene, move, leave) {
+  const game = createAngling()
+  const { state: s, records }=game
+  const rig = fishingRig(scene)
+  const ui=document.createElement('section')
+  ui.id='fishUI'
+  ui.hidden=true
+  ui.setAttribute('aria-label','启真湖垂钓')
+  ui.innerHTML=`
+    <div class="fishTop">
+      <div class="fishBrand">${icon}<div>启真湖垂钓<small>QIZHEN LAKE</small></div></div>
+      <div id="zones" class="fishTabs">${buttons(sites.map(v=>v.zone))}</div>
+      <div class="fishTools"><button id="fishBook"></button><button id="leaveFish">离开 <kbd>E</kbd></button></div>
+    </div>
+    <div id="fishCentre"><b id="fishCue"></b><span id="fishRange"></span></div>
+    <div class="fishBottom">
+      <div id="fishBait"><div class="fishTabs">${buttons(baits)}</div><small></small></div>
+      <div class="fishPanel">
+        <div id="fishHint" role="status"></div>
+        <div id="fishPower" hidden><i></i></div>
+        <div id="fightBars" hidden>
+          <label>线张力 <span class="dragBar"><i></i></span><b></b></label>
+          <label>鱼体力 <span class="lifeBar"><i></i></span><b></b></label>
+        </div>
+        <div class="fishActions"><button id="reel"><span></span><kbd>空格</kbd></button><button id="pullBack">收竿</button></div>
+      </div>
+    </div>
+    <div id="fishModal" hidden>
+      <div class="fishSheet">
+        <div class="fishHeading"><b></b><button id="closeBook" aria-label="关闭">×</button></div>
+        <div class="fishContent">
+          <div id="fishKinds"></div>
+          <div class="fishInfo">
+            <canvas id="fishTank" aria-label="可拖动旋转的三维鱼模型"></canvas>
+            <small>拖动鱼身旋转查看</small>
+            <div id="fishName"></div><div id="fishNumbers"></div><div id="fishRecord"></div>
+            <button id="nextCast">放流 · 继续垂钓</button>
+          </div>
+        </div>
+      </div>
+    </div>`
+  document.body.append(ui)
+  const $ = q => ui.querySelector(q)
+  const reel=$('#reel'), modal=$('#fishModal'), tabs=$('#zones')
+  const text = (q,v) => {
+    const target=$(q)
+    if (target.textContent!==v) target.textContent=v
+  }
+  let tank, site, phase, input, result=false
+  const bookCount = () => Object.keys(records).length + ' / ' + fishSpecies.length
+  function info(species, caught) {
+    tank ??= makeTank($('#fishTank'))
+    tank.show(species)
+    const r=records[species.id]
+    text('#fishName',species.name+'　'+'★'.repeat(species.difficulty)+'☆'.repeat(5-species.difficulty))
+    text('#fishNumbers',caught ? s.fish.length+' cm　'+mass(s.fish.weight) :
+      species.zone+'　·　'+species.bait+'　·　'+species.length.join('–')+' cm')
+    text('#fishRecord',r ? '已钓获 '+r.count+' 尾　最大 '+mass(r.weight)+' / '+r.length+' cm' : '尚未钓获')
+    for (const el of $('#fishKinds').children)
+      el.setAttribute('aria-pressed',el.dataset.id===species.id)
+  }
+  function book(caught) {
+    if (!idle(s.phase)) return
+    result=caught
+    modal.hidden=false
+    modal.classList.toggle('trophy',caught)
+    $('#fishKinds').hidden=caught
+    $('#nextCast').hidden=!caught
+    text('.fishHeading b', caught ? (s.first ? '首次钓获' : s.record ? '新的重量纪录' : '成功上鱼') : '鱼类图鉴　'+bookCount())
+    if (!caught) {
+      $('#fishKinds').replaceChildren(...fishSpecies.map(f=>{
+        const button=document.createElement('button')
+        button.dataset.id=f.id
+        button.textContent=(records[f.id] ? '✓ ' : '· ')+f.name
+        button.onclick=()=>info(f,false)
+        return button
+      }))
+      $('#fishKinds').scrollTop=0
+    }
+    info(caught ? s.fish.species : fishSpecies.find(f=>f.zone===s.zone && f.bait===s.bait),caught)
+  }
+  function closeBook() {
+    modal.hidden=true
+    if (result) game.reset()
+    result=false
+  }
+  function refreshTabs() {
+    for (const el of tabs.children) el.setAttribute('aria-pressed',sites[el.dataset.i]===site)
+    for (const el of $('#fishBait .fishTabs').children) el.setAttribute('aria-pressed',el.textContent===s.bait)
+    const names=fishSpecies.filter(f=>f.zone===s.zone && f.bait===s.bait).map(f=>f.name)
+    text('#fishBait small','偏好这款饵　'+names.join('、'))
+    text('#fishBook','图鉴 '+bookCount())
+  }
+  function start(where=sites[0]) {
+    site=where
+    game.reset(site.zone)
+    move(site)
+    input=phase=null
+    ui.hidden=false
+    document.body.classList.add('angling')
+    rig.place(site)
+    refreshTabs()
+    drawHud()
+  }
+  function stop() {
+    if (ui.hidden) return
+    closeBook()
+    rig.hide()
+    game.reset()
+    ui.hidden=true
+    document.body.classList.remove('angling')
+    leave(site)
+  }
+  function down(id) {
+    if (input!=null || !modal.hidden) return
+    input=id
+    game.press()
+  }
+  function up(id) {
+    if (input!==id) return
+    input=null
+    game.release()
+  }
+  reel.onpointerdown=e=>{
+    if (e.button!==0) return
+    reel.setPointerCapture(e.pointerId)
+    down(e.pointerId)
+  }
+  reel.onlostpointercapture=e=>up(e.pointerId)
+  reel.onpointerup=e=>up(e.pointerId)
+  $('#leaveFish').onclick=stop
+  $('#fishBook').onclick=()=>book(false)
+  $('#closeBook').onclick=$('#nextCast').onclick=closeBook
+  $('#pullBack').onclick=()=>{ game.reset(); input=null }
+  tabs.onclick=e=>{
+    if (idle(s.phase) && e.target.dataset.i) start(sites[e.target.dataset.i])
+  }
+  $('#fishBait').onclick=e=>{
+    if (game.select(e.target.textContent)) refreshTabs()
+  }
+  function keyboard(e) {
+    if (ui.hidden || e.ctrlKey || e.altKey || e.metaKey) return
+    e.stopImmediatePropagation()
+    if (e.code==='Space') e.preventDefault()
+    if (e.type==='keyup') {
+      if (e.code==='Space') up('key')
+      return
+    }
+    if (e.repeat) return
+    if (!modal.hidden) {
+      if (['Escape','KeyE','Space'].includes(e.code)) closeBook()
+    } else if (e.code==='KeyE' || e.code==='Escape') stop()
+    else if (e.code==='KeyI') book(false)
+    else if (e.code==='Space') down('key')
+  }
+  window.addEventListener('keydown',keyboard,true)
+  window.addEventListener('keyup',keyboard,true)
+  window.addEventListener('blur',()=>up(input))
+  function drawHud() {
+    const p=s.phase, fight=p==='fight', waiting=p==='wait' || p==='nibble'
+    const percent=Math.round(s.tension*100)
+    if (phase!==p) {
+      phase=p
+      ui.dataset.phase=p
+      tabs.hidden=$('#fishBait').hidden=!idle(p)
+      $('#fishBook').disabled=!idle(p)
+      $('#pullBack').hidden=idle(p) || p==='charge'
+      $('#fightBars').hidden=!fight
+      $('#fishPower').hidden=p!=='charge' && p!=='bite'
+      $('#fishCentre').hidden=!(fight || waiting || p==='bite')
+      if (p==='caught') {
+        refreshTabs()
+        book(true)
+      }
+      text('#fishCue',fight ? '遛鱼' : p==='bite' ? '黑漂！' : p==='nibble' ? '试探咬饵' : '等候咬口')
+    }
+    const action = {ready:'按住蓄力', charge:'松开抛竿',cast:'抛竿中',wait:'提竿',nibble:'提竿',
+      bite:'立即提竿',fight:s.held?'松开卸力':'按住收线',lost:'按住再抛',caught:'继续垂钓'}
+    const hint = {
+      ready:'按住空格或下方按钮蓄力，松开抛竿',
+      charge:'预计落点 '+(4.5+10.5*s.power).toFixed(1)+' 米',
+      cast:'鱼饵入水后，留意红色浮漂',
+      wait:'等浮漂完全沉下再提竿', nibble:'鱼在试饵，先别提竿',
+      bite:'浮漂沉没！立即按住提竿',
+      fight: s.tension>.8 ? '快断线了！松手卸力' : s.slack>.1 ? '线太松了，立即收线' :
+        s.surge && s.tension>.6 ? '鱼在冲刺，松手卸力' : '保持绿色张力，按住收线，松手卸力',
+      lost:s.reason, caught:'已记录鱼获',
+    }
+    text('#fishHint',hint[p])
+    text('#reel span',action[p])
+    text('#fishRange',s.distance.toFixed(1)+' m')
+    $('#fishPower i').style.width=100*(p==='bite' ? Math.max(0,1-s.age/s.window) : s.power)+'%'
+    if (fight) {
+      text('#fishCue',s.surge?'鱼在冲刺':'遛鱼')
+      for (const [k,n] of [['.dragBar',percent],['.lifeBar',Math.round(s.stamina*100)]]) {
+        $(k+' i').style.left=n+'%'
+        text(k+' + b',n+'%')
+      }
+      ui.classList.toggle('risk',s.tension>.8 || s.slack>.1)
+    }
+    reel.classList.toggle('held',s.held)
+  }
+  return {
+    start, stop,
+    get active() { return !ui.hidden },
+    update(dt,time,camera) {
+      if (ui.hidden) return
+      if (modal.hidden) game.update(dt)
+      drawHud()
+      rig.update(s,dt,time,camera)
+      if (!modal.hidden) tank.draw(time)
+    },
+  }
+}

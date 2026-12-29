@@ -1,4 +1,5 @@
 import { garageSpawn } from './garage.js'
+import sites from './lakeSites.json' with { type: 'json' }
 export const PIER = { x: 234.6, z: 229.82, yaw: 0, name: '皮划艇码头' }
 // Approximate site on the western lawn at the foot of the tower hill.
 export const STONE = { x: 30.8, z: 150.8, name: '大学精神石' }
@@ -23,7 +24,8 @@ export const stops = [
   ['遵义北楼', -14.887, -399.482, 2.371394],
   ['校医院', -10.966, -407.334, -0.794871],
   [STONE.name, STONE.x - 5.45, STONE.z, Math.PI / 2],
+  [sites[0].name, sites[0].x, sites[0].z, sites[0].yaw],
 ]
 
 // Keep saved numeric spawn IDs stable as new destinations are appended.
-export const starts = { tower: '启真塔', kayak: PIER.name, stone: STONE.name, hospital: '校医院', zunyi: '遵义北楼', library: '图书馆' }
+export const starts = { tower: '启真塔', kayak: PIER.name, fishing: sites[0].name, stone: STONE.name, hospital: '校医院', zunyi: '遵义北楼', library: '图书馆' }

@@ -15,6 +15,9 @@ import { createSpawn } from './spawn.js'
 import { createTraffic } from './traffic.js'
 import { createBikes } from './bikes.js'
 import { createKayaking } from './kayakHud.js'
+import { loadLake } from './qizhenLake.js'
+import { createFishing } from './fishing.js'
+import sites from './lakeSites.json' with { type: 'json' }
 import { transport } from './ride.js'
 import { grandTourers } from './drivetrain.js'
 import { hallViews } from './halls.js'
@@ -74,6 +77,7 @@ async function start() {
   canvas.addEventListener('webglcontextrestored', () => location.reload())
   const walker = createWalker(scene)
   const model = !campus && loadLighthouse()
+  const lakeModel = !campus && loadLake()
   const loader = loadCampus(loading, [walker.ready, loadPortraits()])
   const sky = new T.TextureLoader().load(asset('textures/sky.jpg'))
   sky.colorSpace = T.SRGBColorSpace
@@ -137,7 +141,7 @@ async function start() {
   const routes = campus && branchTraffic(campus)
   const { waterUpdate, surfaceHeight } = campus
     ? branchGrounds(scene, kit, campus, entries, routes)
-    : grounds(scene, kit, data)
+    : grounds(scene, kit, data, await lakeModel)
   if (!campus) {
     addCampusDetails(scene, kit, data, ground)
     buildSpiritStone(kit)
@@ -278,7 +282,7 @@ async function start() {
     distance = i === 0 ? 6.55 : 6.15
     pitch = campus ? stops[i][5] ?? -0.08 : [
       -0.064, 0.068, -0.025, -0.255, 0.027, -0.267, 0, 0.04, 0.02, -0.048, -0.112, 0.025, 0.09, -0.09, -0.126,
-      0.023, 0.023, -0.09,
+      0.023, 0.023, -0.09, -0.19,
     ][i]
     if (!campus && i === 3 && camera.aspect < 0.85) {
       pitch = -0.23
@@ -343,7 +347,7 @@ async function start() {
     const point = rides.getPoint(vehicle.bike, vehicle)
     if (point) setPosition(point)
     else notify('车旁空间不足，请选择其他车辆')
-  }, campus)
+  }, campus, setPosition)
   function setPosition(p) {
     clearTraveller()
     room = near = null
@@ -407,6 +411,33 @@ async function start() {
     }
     showTower()
   }
+  const fishing = !campus && createFishing(scene, (site) => {
+    clearTraveller()
+    near = room = null
+    deck = false
+    setMode(1)
+    normalFov = camera.fov = camera.aspect < .85 ? 67 : 52
+    camera.near = .08
+    camera.updateProjectionMatrix()
+    pos.set(site.x, surfaceHeight(site.x, site.z) + .005, site.z)
+    yaw = bodyAngle = site.yaw
+    pitch = -.2
+  }, (site) => {
+    setMode(0)
+    yaw = bodyAngle = site.yaw
+    pitch = -.25
+    distance = 4.7
+    keys.clear()
+  })
+  function fishingSpot() {
+    if (!campus && !room && !deck && !rides.vehicle && mode !== 2)
+      return sites.find(site => Math.hypot(pos.x-site.x,pos.z-site.z) < 2.55)
+  }
+  function startPaddling() {
+    travelTo(3)
+    rides.refresh(pos, 0, false)
+    interact()
+  }
   function interact() {
     if (mode === 2 || leap.airborne || !active()) return
     if (!rides.vehicle && (basketball.playing || basketball.label) && basketball.interact()) {
@@ -438,13 +469,16 @@ async function start() {
       lastDrag = 0
       return
     }
-    if (pedestrians.canTalk(pos)) {
+    const site = fishingSpot()
+    if (site) return fishing.start(site)
+    const speaker = pedestrians.speaker(pos)
+    if (speaker) {
       keys.clear()
       velocity.set(0, 0)
       endPortrait()
       social.cancel()
-      pedestrians.react(pedestrians.volunteer, 'wave', pos)
-      missions.welcome()
+      pedestrians.react(speaker, 'wave', pos)
+      missions.welcome(speaker)
       return
     }
     if (deck) useDeck()
@@ -455,7 +489,7 @@ async function start() {
   action.onclick = interact
   $('#hostPin').onclick = () => {
     if (pedestrians.canTalk(pos) && !rides.label) interact()
-    else notify('走近红衣志愿者小潮，按 E 或点「和小潮聊聊」')
+    else notify('走近后按 E 或点对话按钮')
   }
   const rooms = [$('#leftRoom'), $('#rightRoom')]
   function visitSide(i) {
@@ -467,7 +501,8 @@ async function start() {
     let label = ''
     if (mode !== 2 && !basketball.playing && !leap.airborne) {
       if (basketball.label || rides.label) label = basketball.label || rides.label
-      else if (pedestrians.canTalk(pos)) label = '和小潮聊聊'
+      else if (fishingSpot()) label = '开始垂钓'
+      else if (pedestrians.canTalk(pos)) label = '和' + pedestrians.speaker(pos).name + '聊聊'
       else if (deck) label = deckAction()
       else if (room?.e.kind === 'tower') label = '登上观景台'
       else if (room) label = '回到楼外'
@@ -483,7 +518,7 @@ async function start() {
     const key = label + (room?.e.kind || '') + side
     if (key === actionKey) return
     actionKey = key
-    action.classList.toggle('hostAction', label === '和小潮聊聊')
+    action.classList.toggle('hostAction', label.endsWith('聊聊'))
     action.classList.toggle('lightAction', label === '点亮灯塔')
     $('#descend').hidden = !deck || label === '返回塔内'
     $('#towerView').hidden = !deck || label !== '返回塔内'
@@ -868,7 +903,7 @@ async function start() {
       pos.y = Math.abs(pos.x + 4) < 5 && Math.abs(pos.z - 126) < 3.5 ? 0.36 : 0.264
     if (!campus && Math.abs(pos.x - 226) < 13 && pos.z > 123.04 && pos.z < 126.3)
       pos.y = 0.11 + 0.06 * Math.round((126 - pos.z) / 0.54)
-    kayaking.update(dt, time, mode)
+    kayaking.update(dt, time, mode, missions.regattaActive)
     if (vehicle) pos.copy(vehicle.position)
     const basement = below(pos.x, pos.z, pos.y)
     if (playing) leap.step(dt, pos.y, room || near)
@@ -1051,6 +1086,7 @@ async function start() {
       lighthouse.view(camera, t)
       if (vista.time > 6) endVista()
     }
+    if (fishing.active) fishing.update(dt, time, camera)
     lighthouse?.update(dt, camera)
     scene.fog.density = (evening ? 0.00185 : 0.00146) * (mode === 2 ? clamp(300 / drone, 0.36, 1) : 1)
     waterUpdate(time, camera)
@@ -1064,6 +1100,7 @@ async function start() {
         cramped ||
         !!vehicle ||
         !!rides.label ||
+        !!fishingSpot() ||
         pedestrians.canTalk(pos) ||
         !!basketball.label ||
         basketball.playing,
@@ -1112,6 +1149,7 @@ async function start() {
   const missionFactory = campus ? createAdventures : createMissions
   const missions = missionFactory({
     hud, travelTo, setPosition, rides, kayaking, notify, scene, surfaceHeight, campus,
+    startFishing: () => fishing.start(), startPaddling,
     setNight, setBeacon: lighthouse?.setBeacon,
   })
   const params = new URLSearchParams(location.search)
@@ -1150,7 +1188,7 @@ async function start() {
     }
     if (!hud.inert) sample(now, delta)
     elapsed += dt
-    update(dt, elapsed, !hud.inert && !vista)
+    update(dt, elapsed, !hud.inert && !vista && !fishing.active)
     render()
     if (photo) {
       photo = false
@@ -1174,6 +1212,7 @@ async function start() {
       if (index !== -1) {
         spawn.startAt(index)
         if (beacon) missions.startBeacon()
+        if (!campus && start === 'fishing') fishing.start()
         if (car || bike) {
           const point = rides.getPoint(!!bike, car || bike)
           if (point) {

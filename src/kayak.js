@@ -3,6 +3,9 @@ import campus from './osm.json' with { type: 'json' }
 import { inside } from './grounds.js'
 
 import { PIER } from './locations.js'
+import { courses, halfGate } from './kayakCourses.js'
+import { createRaceWater } from './kayakRace.js'
+export { gates } from './kayakCourses.js'
 
 const shore = campus.water[0].points
 export const WATER = 0.072
@@ -12,22 +15,6 @@ const moorings = [
   [-2.9, 0x13afc5, '青蓝'],
   [2.9, 0xffc328, '明黄'],
 ]
-
-// Each heading is the normal to the line between the two buoys.
-export const gates = [
-  { x: 234.6, z: 205, yaw: 0 },
-  { x: 234.6, z: 166, yaw: -0.16 },
-  { x: 224, z: 144, yaw: -Math.PI / 2 },
-  { x: 212, z: 166, yaw: Math.PI },
-  { x: 210, z: 207, yaw: Math.PI },
-  { x: 204, z: 240, yaw: Math.PI + 0.14 },
-]
-const posts = gates.flatMap((g) =>
-  [-3.8, 3.8].map((d) => ({
-    x: g.x + Math.cos(g.yaw) * d,
-    z: g.z + Math.sin(g.yaw) * d,
-  })),
-)
 
 function moor(boat) {
   boat.position.set(boat.berth, WATER, 225.47)
@@ -88,7 +75,7 @@ function clear(x, z, boat, fleet) {
 // A 4.36 m hull has a 3.62 m centreline with rounded ends. The hull's
 // half-beam plus the radius of the buoy leaves a small running clearance.
 // Project the whole boat off a post as it pivots, even without forward speed.
-function clearBuoys(p, s, c) {
+function clearBuoys(p, s, c, posts) {
   for (const post of posts) {
     const dx = p.x - post.x,
       dz = p.z - post.z
@@ -111,7 +98,7 @@ function clearBuoys(p, s, c) {
   return false
 }
 
-function advance(boat, dt, throttle, steer, brake, fleet) {
+function advance(boat, dt, throttle, steer, brake, fleet, posts, water) {
   const input = brake ? 0 : clamp(throttle, -1, 1)
   const power = Math.max(Math.abs(input), Math.abs(steer) * 0.85)
   boat.steer = damp(boat.steer, clamp(steer, -1, 1), 7, dt)
@@ -121,7 +108,7 @@ function advance(boat, dt, throttle, steer, brake, fleet) {
   boat.phase += dt * direction * boat.effort * (3.26 + 0.37 * Math.abs(boat.speed))
   // A left/right cycle produces two accelerations, followed by glide.
   const stroke = 0.78 + 0.44 * Math.sin(boat.phase) ** 2
-  const thrust = (input < 0 ? 1.26 : 2.35) * input * stroke
+  const thrust = (input < 0 ? 1.26 : water?.boost ? 5.8 : 2.35) * input * stroke
   const drag = 0.25 + 0.067 * Math.abs(boat.speed) + (brake ? 3.8 : 0)
   boat.speed = (boat.speed + dt * thrust) / (1 + dt * drag)
   if (!input && Math.abs(boat.speed) < 0.042) boat.speed = 0
@@ -129,31 +116,32 @@ function advance(boat, dt, throttle, steer, brake, fleet) {
   boat.yaw += boat.steer * dt * (1.62 - 0.126 * Math.abs(boat.speed))
   const p = boat.position,
     ds = boat.speed * dt
-  if (!ds && oldYaw === boat.yaw) return
+  if (!ds && oldYaw === boat.yaw && !water?.flow) return
   const s = Math.sin(boat.yaw),
     c = Math.cos(boat.yaw)
   const oldX = p.x,
     oldZ = p.z,
-    x = p.x + s * ds,
-    z = p.z - c * ds
+    x = p.x + s * ds + (water?.dx ?? 0) * dt,
+    z = p.z - c * ds + (water?.dz ?? 0) * dt
   // Preserve tangential motion along the bank and moored boats.
-  if (ds && clear(x, z, boat, fleet)) {
+  if (clear(x, z, boat, fleet)) {
     p.x = x
     p.z = z
-  } else if (ds) {
+  } else {
     if (clear(x, p.z, boat, fleet)) p.x = x
     else if (clear(p.x, z, boat, fleet)) p.z = z
   }
-  if (clearBuoys(p, s, c) && !clear(p.x, p.z, boat, fleet)) {
+  if (clearBuoys(p, s, c, posts) && !clear(p.x, p.z, boat, fleet)) {
     // A narrow gap between a rock and a post may prevent a turn.
     p.x = oldX
     p.z = oldZ
     boat.yaw = oldYaw
   }
-  if (!ds) return
+  if (!ds && !water?.flow) return
   const moved = Math.hypot(p.x - oldX, p.z - oldZ)
+  const travel = water?.flow ? Math.hypot(x - oldX, z - oldZ) : Math.abs(ds)
   boat.distance += moved
-  if (moved < Math.abs(ds) - 1e-9) boat.speed *= moved / Math.abs(ds)
+  if (moved < travel - 1e-9) boat.speed *= moved / travel
 }
 
 // Return a substep crossing time. Approaching a gate along its line or going
@@ -166,17 +154,31 @@ export function crossed(g, x, z, p) {
   if (a === b || a * b > 0) return null
   const t = a / (a - b)
   const side = (x + (p.x - x) * t - g.x) * c + (z + (p.z - z) * t - g.z) * s
-  return Math.abs(side) < 3.8 ? t : null
+  return Math.abs(side) < halfGate ? t : null
 }
 
 export function createPaddling() {
   const boats = createBoats()
   let current = null
+  let selected = courses[0]
+  const water = createRaceWater()
   const race = { next: -1, elapsed: 0, started: false }
-  const reset = (next = -1) => Object.assign(race, { next, elapsed: 0, started: false })
+  function reset(next = -1) {
+    Object.assign(race, { next, elapsed: 0, started: false })
+    water.reset(next < 0 ? null : selected)
+  }
+  function selectCourse(id) {
+    if (!current || selected.gates[race.next]) return false
+    const choice = courses.find((c) => c.id === id)
+    if (!choice) return false
+    selected = choice
+    reset()
+    return true
+  }
   function enter(boat) {
     if (current || !boats.includes(boat)) return false
     current = boat
+    selected = courses[0]
     reset()
     return true
   }
@@ -191,7 +193,7 @@ export function createPaddling() {
   }
   function challenge() {
     if (!current) return
-    if (gates[race.next]) reset()
+    if (selected.gates[race.next]) reset()
     else {
       moor(current)
       reset(0)
@@ -205,14 +207,16 @@ export function createPaddling() {
     for (let i = 0; i < steps; i++) {
       const x = p.x,
         z = p.z
-      advance(boat, dt, v, u, brake, boats)
-      const target = gates[race.next]
+      const target = selected.gates[race.next]
+      if (target && race.started) water.advance(boat, race.elapsed, dt)
+      const posts = race.next < 0 ? courses[0].posts : selected.posts
+      advance(boat, dt, v, u, brake, boats, posts, target ? water : null)
       if (!target) continue
       if (!race.started && (boat.distance > 0 || Math.abs(boat.steer) > 0.02)) race.started = true
       if (!race.started) continue
       const at = crossed(target, x, z, p)
       if (at !== null) race.next++
-      race.elapsed += dt * (race.next === gates.length ? at : 1)
+      race.elapsed += dt * (race.next === selected.gates.length ? at : 1)
     }
   }
   return {
@@ -221,6 +225,11 @@ export function createPaddling() {
     exit,
     drive,
     race,
+    water,
+    selectCourse,
+    get course() {
+      return selected
+    },
     challenge,
     get current() {
       return current
