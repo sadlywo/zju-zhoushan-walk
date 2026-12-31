@@ -60,7 +60,10 @@ function colony(random = () => 0) {
 
 function porch(entry, u, v) {
   const [x, z] = pointAt(entry, u, v)
-  return new Vector3(x, entry.base, z)
+  // Top of the porch slab in architecture.js and the matching shop apron
+  // in market.js. Indoor tile elevation would leave the paws suspended.
+  const y = entry.kind === 'market' ? entry.base - 0.057 + 0.09 / 2 : entry.base - 0.064 + 0.052
+  return new Vector3(x, y, z)
 }
 
 test('舟山的十二只猫有独立身份，六只在四座宿舍，三只在教超，另有常驻教学楼和巡游猫', () => {
@@ -71,6 +74,8 @@ test('舟山的十二只猫有独立身份，六只在四座宿舍，三只在�
   assert.equal(new Set(cats.map((c) => c.root.userData.breed)).size, 4)
   assert.equal(new Set(cats.map((c) => c.root.userData.coat)).size, 5)
   assert.ok(cats.every((c) => c.root.parent === scene))
+  for (const c of cats)
+    assert.ok(c.root.position.distanceTo(porch(c.entry, c.centre, c.depth)) < 0.001, c.name)
   const counts = ['dorm', 'dorm2', 'dorm3', 'dorm4', 'market', 'teaching'].map(
     (kind) => cats.filter((c) => c.kind === kind).length,
   )

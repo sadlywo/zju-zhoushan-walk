@@ -41,7 +41,7 @@ export function createCrewNetwork({ onEvent, onChange, notify = () => {} }) {
       <p id="crewCopied" role="status"></p>
       <div class="crewTop"><b>队伍成员</b><span id="crewCount"></span></div>
       <ul id="crewPeople"></ul>
-      <p class="crewNote">按 M 选体育馆或网球场，两人进入同一球类后点「匹配队友」。去体育场可赛跑、散步和踢球。也能到 23 号码头按 E 登船，各自加入科考，或按 N 同接健身、撸猫主线。房主离开会解散队伍。</p>
+      <p class="crewNote">汽车停稳后，队友在车旁按 Y 申请搭乘，司机按 Y 同意或 U 拒绝，乘客按 E 下车。按 M 选体育馆或网球场，两人进入同一球类后点「匹配队友」。去体育场可赛跑、散步和踢球。也能到 23 号码头按 E 登船，各自加入科考，或按 N 同接健身、撸猫主线。房主离开会解散队伍。</p>
       <button id="crewPlay" class="crewPrimary">回到游戏</button>
     </div>
     <button id="crewLeave" hidden>离开房间</button>

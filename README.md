@@ -16,6 +16,27 @@
 
 ## 舟山校区
 
+### v4.6.0 校园卡、单人静室与联机搭乘
+
+[打开校园卡](https://sadlywo.github.io/zju-zhoushan-walk/?start=term&v=46)　·　[归架赚餐费](https://sadlywo.github.io/zju-zhoushan-walk/?start=books&v=46)　·　[东海实验室单人静室](https://sadlywo.github.io/zju-zhoushan-walk/?start=quiet&v=46)　·　[骑电瓶车](https://sadlywo.github.io/zju-zhoushan-walk/?start=scooter&v=46)　·　[驾驶蓝色 M4](https://sadlywo.github.io/zju-zhoushan-walk/?start=m4&v=46)
+
+在舟山按 **Z** 或点「校园卡」。选 **7 天**或 **15 天**可参加考核，报名当天算第 1 天。也可以继续自由漫游。游戏以回寝确认过夜划分日期，离线不会扣状态，切换昼夜只改变光照。
+
+| 校园卡与每日目标 | 东海实验室 · 单人静室 |
+| --- | --- |
+| ![余额、状态与学习目标](docs/activities/student-card.jpg) | ![资料室旁的单人自习位](docs/activities/quiet-study.jpg) |
+| ![M4 驾驶员视角看副驾同学](docs/activities/passenger.jpg) | ![骑电瓶车经过南门](docs/activities/electric-scooter.jpg) |
+
+1. **赚钱吃饭**　开局有 ¥50。到图书馆中央走廊按 **E**，依照索书号首字母把三本书放回对应书架。每天第一轮 ¥20，后续每轮 ¥6。按 **N** 接舟山委托，每次完成能赚 ¥12–36。知味馆按下单金额扣款，吃一口恢复一部分饱腹度。到教超鲜食区或左侧远端收银台买食品，库迪咖啡能提神、减轻疲劳。离开时剩余的餐食和咖啡会放进「餐袋与账单」。全部使用游戏币。
+2. **学习运动**　从东海实验室主楼穿过门厅，到长桌按 **E** 选座，或在交流室前左转走进单人静室。阅读时累计时长，暂停或切到后台停止计时。跑步、骑单车、划艇、球类和力量训练都会计入有效运动，强度影响进度。运动消耗饱腹、增加疲劳，体力充足时提升精神。过饿或过劳会降低奔跑速度。
+3. **回寝结算**　按 **Z** 办理入住，选择床位，之后可回寝查看今天的成绩。确认过夜后疲劳归零，精神增加 14，饱腹减少 12。每天学习 30 秒占 40 分、运动 45 秒占 15 分、收入 ¥20 占 10 分。睡前饱腹 65、精神 80、疲劳不高于 55 分别可得 15、10、10 分，未达标按比例给分。最后一天过夜时显示每日记录和平均分。考核结束仍可继续游玩，保留 15 项成就的解锁记录。
+4. **载同学**　按 **O** 组队，司机把汽车停稳。队友走到车旁按 **Y** 申请，司机按 **Y** 同意或 **U** 拒绝。每车有一个乘客位，按 **E** 离开。蓝色 M4 和五款跑车支持 **V** 切换副驾和追车视角，轿车与 SUV 使用跟车视角。司机下车或离线后会结束搭乘。
+5. **充电**　按 **M** 选「找车」。南门、图书馆、学生宿舍、教学楼、体育馆、东海实验室、惠民桥码头、圆池馆各有一辆电瓶车和一处充电站。绿色闪电标记表示充电桩。骑行时仪表显示剩余电量、方向和距离。满电约跑 2.8 公里，没电能推行。距桩 3.5 米内停稳自动充电，下车后继续充电，车位和电量只在当局保留。
+
+这版也修正了猫咪落脚高度、眨眼和短耳在抚摸时的穿模。慢网下可以先和简化模型互动，精细模型加载完成后会自动替换。
+
+个人校园卡保存在本浏览器的 `zhoushan.student.1`，与宿舍、委托、藏品等既有存档并存。不同浏览器、设备和离线文件各自保存，联机不会共享钱包或考核成绩。同一浏览器的同源标签页共用一张卡，建议同一时间只操作一页。
+
 ### v4.5.0 和同学打球、跑步、吃饭与自习
 
 **约同学比赛**　点下表中的链接直接进场。点「联机组队」或按 **O** 创建房间，等跨设备连接就绪后再复制邀请链接。从球馆发出的邀请会带队友进相同项目，在操场比赛中发出的邀请会带队友加入活动。房间最多 6 人，球拍类每场两人。房主请保持网页打开。
@@ -437,7 +458,7 @@ npm run dev
 | `npm run offline` | 重新构建，并生成可直接双击的 `dist/ZJU-Zhoushan.html` |
 | `npm run zhijiang` | 生成常规离线版和根目录的 `浙江大学四校区漫游.html` 之江直达版 |
 
-在线版由 GitHub Pages 发布，使用 `gh-pages` 分支根目录。v4.5 源码在 [codex/zhoushan-student-models](https://github.com/sadlywo/zju-zhoushan-walk/tree/codex/zhoushan-student-models)。更新在线版时运行 `npm run build`，用 `dist` 中的静态文件更新发布分支，保留 `.nojekyll` 和 Three.js 许可。离线单文件 `ZJU-Zhoushan.html` 无需复制到发布分支。
+在线版由 GitHub Pages 发布，使用 `gh-pages` 分支根目录。v4.6 源码在 [codex/zhoushan-student-models](https://github.com/sadlywo/zju-zhoushan-walk/tree/codex/zhoushan-student-models)。更新在线版时运行 `npm run build`，用 `dist` 中的静态文件更新发布分支，保留 `.nojekyll` 和 Three.js 许可。离线单文件 `ZJU-Zhoushan.html` 无需复制到发布分支。
 
 ## 还原范围
 

@@ -54,6 +54,7 @@ import { stations, closestStation } from './gymFloor.js'
 import { createPingPong } from './pingPong.js'
 import { createFieldGames } from './fieldGames.js'
 import { createDining } from './dining.js'
+import { createStudentCard } from './studentCard.js'
 import { createServices, serviceStarts } from './services.js'
 import { createTraining } from './training.js'
 import { createChoir, choirStage } from './choir.js'
@@ -550,7 +551,7 @@ async function start() {
     rides.refresh(pos, 0, false)
     interact()
   }
-  let activity, pingPong, training, choir, snakes, voyage, team, field, dining, services
+  let activity, pingPong, training, choir, snakes, voyage, team, field, dining, services, card
   function goToAction(id) {
     if (oceanRoute.includes(id)) return travelTo(stops.indexOf(harbor))
     if (id === 'stroke') return life.go('cat', life.firstCat)
@@ -578,11 +579,12 @@ async function start() {
     if (activity || !spot) return
     if (spot.id==='instructor') return missions.welcome({contact:instructor})
     if (spot.point) return visit(room.e,spot)
+    if (spot.id==='books'||spot.id==='shop') return card.open(spot.id)
     clearTraveller()
     endPortrait()
     touches.clear()
     stick.onlostpointercapture()
-    activity = spot.id === 'zijin' ? voyage : spot.id === 'choir' ? choir : spot.id === 'pingpong' ? pingPong
+    activity = spot.id === 'carpool' ? team.carpool : spot.id === 'zijin' ? voyage : spot.id === 'choir' ? choir : spot.id === 'pingpong' ? pingPong
       : spot.id === 'canteen' ? dining : spot.service ? services : training
     hud.inert = true
     document.body.classList.add('activity')
@@ -802,6 +804,9 @@ async function start() {
       case 'KeyC':
         spawn.open()
         break
+      case 'KeyZ':
+        if (card && !basketball.playing && !rides.vehicle?.kayak) card.open()
+        break
       case 'KeyI':
         if (life && !basketball.playing && !rides.vehicle?.kayak) $('#lifeToggle').click()
         break
@@ -1018,7 +1023,7 @@ async function start() {
         sun.position.add(sun.target.position)
         fill.intensity = 0
         waterUpdate(time,camera)
-      } else if (activity === choir) {
+      } else if (activity === choir || activity === team?.carpool) {
         waterUpdate(time, camera)
         pedestrians.update(dt, camera)
         traffic.update(dt, pos, camera, pedestrians.people)
@@ -1063,7 +1068,7 @@ async function start() {
     )
     const fast = keys.has('ShiftLeft') || keys.has('ShiftRight') || run || boosted
     const maxSpeed = mode === 2 ? (fast ? 175 : 78) : !fast ? 2.05 : room ? 5.25 : boosted ? 15.5 : 8.2
-    const t = maxSpeed / Math.max(1, n)
+    const t = maxSpeed * (fast && !vehicle && mode !== 2 ? card?.model.stamina ?? 1 : 1) / Math.max(1, n)
     const stride = field?.update(dt,{enabled:playing&&!vehicle&&!room&&!deck&&mode!==2&&!basketball.playing&&!selfie,forward:v,fast,yaw,speed})
     desired.set((u * c + v * s) * t, (u * s - v * c) * t)
     // Short acceleration and braking phases avoid instantaneous changes in stride.
@@ -1417,24 +1422,52 @@ async function start() {
   const missions = missionFactory({
     hud, travelTo, setPosition, rides, kayaking, notify, scene, surfaceHeight, campus,
     startFishing: () => fishing.start(), startPaddling, goToAction, actionGoal,
-    setNight, setBeacon: lighthouse?.setBeacon,
+    setNight, setBeacon: lighthouse?.setBeacon, pay: job => card.model.mission(job),
   })
   if (!campus) {
     const options = {scene, entry:gym, walker, notify, onExit:endActivity}
     team = teamPlay({scene,walker,spawn,map,missions,notify})
+    team.carpool.attach({
+      pos, rides, traffic, walls:kit.colliders, setPosition, surfaceHeight,
+      canBoard:()=>active()&&!vista&&!room&&!deck&&!leap.airborne&&!basketball.playing&&!rides.vehicle&&mode!==2&&!tennis.active&&!fishing.active&&!activity,
+      onBoard:()=>startActivity({id:'carpool'}),onExit:endActivity,
+    })
     voyage = createVoyage({...options, wash:terrain.wash,team,missions})
     pingPong = createPingPong(options)
     tennis.setDuels(team.duels)
     pingPong.setDuels(team.duels)
     field=createFieldGames({scene,walker,net:team.net,pos,setPosition,notify,hud})
     team.attachField(field)
-    dining=createDining({scene,entries,walker,camera,pos,notify,end:endActivity,getOutfit:()=>spawn.outfit})
-    services=createServices({scene,walker,notify,end:endActivity})
-    training = createTraining({...options, onComplete:missions.completeAction, completed:missions.completed})
+    card=createStudentCard({
+      hud,notify,home:()=>life?.home,
+      sunrise(){ isNight=evening=false; light() },
+      travel(id){
+        if(id==='jobs') return $('#missionHub').click()
+        if(id==='sport') return goToAction('bench')
+        if(id==='bed'){
+          if(life.home){
+            life.go('home',life.home)
+            return card.open('sleep')
+          }
+          life.go('desk',entries.find(e=>e.kind==='dorm'))
+          ;({room,near}=interiors.update(pos,0,false))
+          life.update(0,room,true,true)
+          return life.open('home')
+        }
+        const [kind,...point]=serviceStarts[id]
+        visit(entries.find(e=>e.kind===kind),{point})
+        const target = nearbyActivity()
+        if(target) notify('按 E · '+target.name)
+      }
+    })
+    const student=card.model
+    dining=createDining({student,scene,entries,walker,camera,pos,notify,end:endActivity,getOutfit:()=>spawn.outfit})
+    services=createServices({student,scene,walker,notify,end:endActivity})
+    training = createTraining({...options, onComplete(id){student.exercise(12);student.flush();return missions.completeAction(id)}, completed:missions.completed})
     choir = createChoir({...options, surfaceHeight})
     snakes = createSnakes(scene,surfaceHeight)
     life = createCampusLife({
-      onPet: () => missions.completeAction('stroke'),
+      onPet: () => {student.pet();return missions.completeAction('stroke')},
       scene, camera, hud, pos, entries, makeCat: await catsReady, setPosition, visit, notify,
       prepare() {
         keys.clear()
@@ -1443,10 +1476,7 @@ async function start() {
         endPortrait()
         social.cancel()
       },
-      rest() {
-        $('#time').click()
-        notify('休息好了 · ' + (isNight ? '夜间' : evening ? '黄昏' : '晴昼'))
-      },
+      rest() { card.open('sleep') },
     })
   }
   const params = new URLSearchParams(search)
@@ -1469,6 +1499,20 @@ async function start() {
     velocity.set(0, 0)
     basketball.cancel()
   })
+  function dailyEffort(v){
+    if(tennis.rally || pingPong.rally)return 1.3
+    if(activity)return activity===training && training.exerting ? 1.6 : 0
+    if(mode===2||vista||fishing.active||tennis.active)return 0
+    if(v) return !v.scooter && (v.bike || v.kayak) ? Math.min(1.2,Math.abs(v.speed)/4) : 0
+    if(field.gesture||leap.airborne||basketball.aiming)return 1
+    return speed>2.3 ? Math.min(1.55,.66+speed/20) : speed>.45 ? .23 : 0
+  }
+  function updateCrew(dt,paused=false){
+    team?.update(dt,camera,voyage,{
+      vehicle:rides.vehicle,pos,yaw:bodyAngle,speed,gesture:social.action||field?.gesture,leap,
+      inside:!!room,quiet:services?.privateReading,paused
+    })
+  }
   function frame(now) {
     if (stopped) return
     const delta = (now - previous) / 1000
@@ -1479,6 +1523,7 @@ async function start() {
       basketball.cancel()
       keys.clear()
       velocity.set(0, 0)
+      if (!document.hidden && team?.carpool.guest) updateCrew(dt,true)
       if (!document.hidden && $('#start').open) spawn.draw(dt)
       if (!document.hidden && $('#atlas').open) drawMap()
       requestAnimationFrame(frame)
@@ -1487,7 +1532,12 @@ async function start() {
     if (!hud.inert) sample(now, delta)
     elapsed += dt
     update(dt, elapsed, !hud.inert && !vista && !fishing.active && !tennis.active)
-    team?.update(dt,camera,voyage,{vehicle:rides.vehicle,pos,yaw:bodyAngle,speed,gesture:social.action||field?.gesture,leap,inside:!!room})
+    if(card){
+      const v=rides.vehicle
+      card.model.tick(dt,dailyEffort(v),v?.scooter && mode!==2?Math.abs(v.speed)*3.6:0,team.carpool.sharing)
+      card.refresh()
+    }
+    updateCrew(dt)
     render()
     if (photo) {
       photo = false
@@ -1504,7 +1554,7 @@ async function start() {
       const start = params.get('start')
       const carType = campus ? branchStart(start, routes.models) : start
       const car = traffic.cars.find((v) => v.type === carType && driverSeat(v))
-      const bike = campus && start === 'bike' && cycles.bikes[0]
+      const bike = campus ? start === 'bike' && cycles.bikes[0] : start === 'scooter' && cycles.scooters[0]
       const beacon = !campus && start === 'beacon'
       const living = life && ['cats','dorm','album','home'].includes(start)
       const index = beacon || car || bike || living || start === 'south' || start === 'gate' || start === campus?.id ? 0 :
@@ -1541,6 +1591,7 @@ async function start() {
           missions.startMain('ocean',true)
           startActivity(nearbyActivity())
         }
+        if (!campus && start==='term') card.open()
         if (!campus && start==='crew') team.net.open()
         if (!campus && (start === 'choir' || start === 'zijin')) startActivity(nearbyActivity())
         if (!campus && start === 'snake') {

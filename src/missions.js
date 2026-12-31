@@ -43,7 +43,10 @@ function createMarker(scene, surfaceHeight) {
   }
 }
 
+import {wage} from './studentLife.js'
+
 export function createMissions({
+  pay,
   hud, travelTo, setPosition, rides, kayaking, notify, scene, surfaceHeight,
   setNight, setBeacon, startFishing, startPaddling, goToAction, actionGoal,
 }) {
@@ -82,9 +85,10 @@ export function createMissions({
   showHub()
 
   function rewardText(job, best) {
-    if (!best) return '首次完成 +' + job.reward + ' 积分'
+    const cash = ' · 每次 +¥' + wage(job)
+    if (!best) return '首次完成 +' + job.reward + ' 积分' + cash
     const label = job.id === 'fitness' && journal.legacyFitness ? '原三项最快' : '最快'
-    return '已获 ' + job.reward + ' 分 · ' + label + ' ' + clock(best)
+    return '已获 ' + job.reward + ' 分 · ' + label + ' ' + clock(best) + cash
   }
 
   function contactPage(person) {
@@ -224,7 +228,8 @@ export function createMissions({
     showHub()
     if (result.job.id === 'beacon') setBeacon(true)
     const prize = result.reward ? ' +' + result.reward + ' 分' : result.record ? ' 新纪录' : ' 完成'
-    notify(result.job.title + prize + ' · ' + clock(result.elapsed) + (result.saved ? '' : ' · 本次未存档'))
+    const paid = pay?.(result.job)
+    notify(result.job.title + prize + (paid?' +¥'+paid:'') + ' · ' + clock(result.elapsed) + (result.saved ? '' : ' · 本次未存档'))
   }
   function ignite() {
     if (hud.inert) return false

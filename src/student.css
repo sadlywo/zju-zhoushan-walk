@@ -1,0 +1,417 @@
+#studentToggle {
+  position: absolute;
+  left: var(--edge);
+  top: calc(var(--edge) + 173px);
+  padding: 10px 13px;
+  display: grid;
+  gap: 6px;
+  width: 152px;
+  border-radius: 5px 14px 14px 5px;
+  border-left: 4px solid #f6ba62;
+  background: #102e40ea;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+#studentToggle > span {
+  display: flex;
+  justify-content: space-between;
+  gap: 5px;
+  align-items: center;
+  width: 122px;
+}
+#studentToggle small {
+  color: #deeaf0;
+  text-align: left;
+  font-size: 11px;
+  width: 122px;
+  letter-spacing: 0;
+}
+#missionHub.tracking ~ #studentToggle {
+  margin-top: 19px;
+}
+#studentToggle i,
+#studentCard i {
+  display: block;
+  flex: 1;
+  height: 5px;
+  border-radius: 6px;
+  background: linear-gradient(to right, var(--tone) var(--percent), #ffffff42 var(--percent));
+}
+#hud:has(#boatCard:not([hidden])) #studentToggle,
+#hud.fieldActive #studentToggle,
+#hud:has(#courtHUD:not([hidden])) #studentToggle {
+  display: none;
+}
+#badgeNotice {
+  position: fixed;
+  top: 14%;
+  left: 50%;
+  transform: translateX(-50%);
+  border-radius: 30px;
+  background: #122d3af2;
+  color: #ffe3a3;
+  padding: 11px 20px;
+  box-shadow: 0 6px 22px #05182845;
+  pointer-events: none;
+  white-space: nowrap;
+  font-size: 14px;
+  z-index: 61;
+}
+#studentCard {
+  --ink: #163d4a;
+  --sea: #0b7069;
+  --muted: #597078;
+  width: 605px;
+  max-width: 95vw;
+  padding: 0;
+  color: var(--ink);
+  background: #fafaf6;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+#studentCard .scHead {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 20px 24px;
+  color: white;
+  background:
+    repeating-radial-gradient(ellipse 50% 200% at 103% 175%, transparent 0 15px, #8de6cf26 16px 17px),
+    linear-gradient(120deg, #113647, #0c6866);
+}
+#studentCard .scHead small {
+  color: #ace3cf;
+  font-size: 11px;
+  letter-spacing: 2px;
+}
+#studentCard .scHead h2 {
+  font-size: 21px;
+  margin-top: 3px;
+}
+#studentCard .scHead span {
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0.3px;
+}
+#studentCard .scHead > b {
+  font-size: 24px;
+  margin-left: auto;
+  color: #ffdc9a;
+}
+#studentCard button {
+  font-size: 14px;
+  border-radius: 10px;
+  background: #e5efec;
+  padding: 10px 14px;
+  color: #145d5b;
+  font-weight: 600;
+  line-height: 1.4;
+}
+#studentCard button:hover {
+  filter: brightness(0.94);
+}
+#studentCard .scClose {
+  border-radius: 50%;
+  width: 32px;
+  height: 32px;
+  background: #ffffff26;
+  color: white;
+  font-size: 22px;
+}
+#studentCard .scNav {
+  display: flex;
+  gap: 3px;
+  padding: 6px 14px 0;
+  border-bottom: 1px solid #dee6e3;
+}
+#studentCard .scNav button {
+  flex: 1;
+  color: var(--muted);
+  border-radius: 0;
+  background: none;
+  padding: 10px 1px;
+  border-bottom: 3px solid transparent;
+}
+#studentCard .scNav .current {
+  color: var(--sea);
+  border-bottom-color: var(--sea);
+}
+.scSheet {
+  padding: 18px 23px 0;
+}
+#studentCard p {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.65;
+  margin: 9px 0;
+}
+#studentCard h3 {
+  margin: 0 0 9px;
+  font-size: 16px;
+}
+#studentCard section + section {
+  margin-top: 18px;
+}
+.scVitals,
+.scPoints {
+  display: flex;
+  gap: 12px;
+  margin: 0 0 14px;
+}
+.scVitals > div,
+.scPoints > div {
+  flex: 1;
+  font-size: 13px;
+  color: var(--muted);
+}
+.scVitals b,
+.scPoints b {
+  display: block;
+  font-size: 21px;
+  color: var(--ink);
+  margin: 3px 0;
+}
+#studentCard i {
+  background: linear-gradient(to right, var(--tone) var(--percent), #dfe9e6 var(--percent));
+}
+#studentCard .scWide {
+  width: 100%;
+  background: #fff0d4;
+  margin-bottom: 10px;
+  color: #834416;
+}
+#studentCard .scMain {
+  color: white;
+  background: var(--sea);
+}
+#studentCard small {
+  font-weight: 400;
+  font-size: 12px;
+  color: var(--muted);
+}
+.scLinks,
+.scAwards {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 8px;
+}
+#studentCard .scLink {
+  justify-content: space-between;
+  background: white;
+  color: var(--ink);
+  border: 1px solid #dae5e3;
+  text-align: left;
+}
+#studentCard .scLink small,
+.scLine small,
+.scAwards small {
+  display: block;
+  margin-top: 3px;
+}
+.scRow,
+.scRacks {
+  display: flex;
+  gap: 9px;
+  margin: 12px 0;
+}
+.scRow button,
+.scRacks button {
+  flex: 1;
+}
+.scChoice,
+.scLine {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.scChoice {
+  padding: 14px;
+  background: #f0ede2;
+  border-radius: 12px;
+}
+#studentCard .scChoice p {
+  margin: 3px 0 0;
+  font-size: 12px;
+}
+.scChoice > div + div {
+  display: flex;
+  gap: 7px;
+}
+#studentCard .scChoice button {
+  background: white;
+  padding-inline: 16px;
+  border: 1px solid #9fbab1;
+}
+.scLine {
+  padding: 10px 0;
+  border-bottom: 1px solid #dae4e1;
+}
+.scLine span {
+  flex: 1;
+}
+.scAwards {
+  grid-template-columns: 1fr 1fr;
+}
+.scAwards article {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  border-radius: 12px;
+  color: #5e7377;
+  background: #eaf0ee;
+}
+.scAwards article > b {
+  font-size: 24px;
+  margin-left: 4px;
+}
+.scAwards article.won {
+  color: #80430e;
+  background: #fbebce;
+}
+.scList > div {
+  display: grid;
+  text-align: center;
+  grid-template-columns: repeat(5, 1fr);
+  padding: 6px;
+  border-bottom: 1px solid #dbe5e1;
+  font-size: 13px;
+}
+.scList > div:first-child {
+  background: #eaf0ee;
+}
+#studentCard summary {
+  cursor: pointer;
+  margin: 8px 0;
+}
+.scBook {
+  width: 172px;
+  margin: 20px auto;
+  padding: 27px 14px 20px 25px;
+  border-left: 10px solid #0c464a;
+  border-radius: 4px 8px 8px 4px;
+  background: linear-gradient(125deg, #1c6560, #123447);
+  box-shadow:
+    inset 0 -5px #e4d4ba,
+    0 10px 20px #102e402b;
+  color: white;
+}
+#studentCard .scBook small {
+  color: #eee5ca;
+}
+.scBook h2 {
+  font-size: 18px;
+  margin: 12px 0 32px;
+}
+.scBook b {
+  display: inline-block;
+  background: #fff7e8;
+  color: #192e3a;
+  padding: 3px 9px;
+  letter-spacing: 2px;
+}
+#studentCard footer {
+  padding: 12px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 11px;
+}
+@media (max-width: 840px), (pointer: coarse) {
+  #studentToggle {
+    top: 216px;
+    left: calc(var(--edge) + 222px);
+    width: 104px;
+    min-height: 39px;
+    gap: 4px;
+    padding: 6px 8px;
+    font-size: 12px;
+  }
+  #studentToggle > span {
+    width: 84px;
+  }
+  #studentToggle small,
+  #studentToggle kbd {
+    display: none;
+  }
+  #missionHub.tracking ~ #studentToggle {
+    margin-top: 0;
+    top: 278px;
+    left: calc(var(--edge) + 110px);
+  }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  #studentToggle,
+  #missionHub.tracking ~ #studentToggle {
+    top: 108px;
+    left: max(159px, calc(50% - 52px));
+    margin-top: 0;
+    width: auto;
+    padding: 6px;
+  }
+  #studentToggle small {
+    display: none;
+  }
+}
+@media (max-width: 357px) {
+  #studentToggle {
+    top: 262px;
+    left: var(--edge);
+  }
+}
+@media (max-width: 525px) {
+  #studentCard .scHead {
+    padding: 15px;
+    gap: 10px;
+  }
+  #studentCard .scHead h2,
+  #studentCard .scHead > b {
+    font-size: 18px;
+  }
+  .scSheet {
+    padding: 13px 12px 0;
+  }
+  #studentCard .scNav {
+    padding-inline: 5px;
+  }
+  #studentCard button,
+  #studentCard .scNav button {
+    font-size: 12px;
+    padding-inline: 7px;
+  }
+  .scVitals,
+  .scPoints {
+    gap: 6px;
+  }
+  .scVitals > div,
+  .scPoints > div {
+    font-size: 12px;
+  }
+  .scVitals b {
+    font-size: 17px;
+    line-height: 1.3;
+  }
+  #studentCard .scVitals small {
+    font-size: 10px;
+  }
+  .scLinks {
+    grid-template-columns: 1fr 1fr;
+  }
+  .scAwards article {
+    gap: 6px;
+    padding: 6px;
+    font-size: 13px;
+  }
+  #studentCard .scAwards small {
+    font-size: 11px;
+  }
+  .scChoice {
+    padding: 10px;
+  }
+  #studentCard .scChoice button {
+    padding: 8px 10px;
+  }
+}

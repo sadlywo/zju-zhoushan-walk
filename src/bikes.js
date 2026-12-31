@@ -4,6 +4,8 @@ import { cycleShelters } from './campusDetails.js'
 import { local } from './kit.js'
 import { driving } from './traffic.js'
 import { createBikeImpacts } from './bikeImpact.js'
+import { bayOffset, chargingSites, updateCharge } from './scooter.js'
+import { chargerModel, moveScooter, scooterDimensions, scooterModel } from './scooterModel.js'
 
 const PI = Math.PI
 const alloy = 0xb9c7cb,
@@ -157,7 +159,7 @@ function cycleModel(scene, mat, wheelPrototype, paint, terrainHeight) {
 }
 
 export function createBikes(scene, kit, data, surfaceHeight, bays) {
-  const bikes = []
+  const bikes = [], scooters = [], chargers = [], available = []
   const mat = new T.MeshPhongMaterial({ vertexColors: true, shininess: 45 })
   const wheelPrototype = wheel(mat)
   function height(x, z, altitude) {
@@ -166,7 +168,7 @@ export function createBikes(scene, kit, data, surfaceHeight, bays) {
       if (Math.abs(x - cx) < 4.22 && Math.abs(z - cz) < 1.66) h = Math.max(h, 0.073)
     return h
   }
-  const controls = driving(kit, data, height, bikes)
+  const controls = driving(kit, data, height, available)
   const impacts = createBikeImpacts(controls, height)
   // The bikes in the first eight bays are lightweight instanced scenery.
   // Give them individual footprints without adding draw calls or map icons.
@@ -192,9 +194,10 @@ export function createBikes(scene, kit, data, surfaceHeight, bays) {
       })
     }
   }
-  function add(name, x, z, rot, paint) {
+  function add(name, x, z, rot, paint, electric = false) {
     const y = height(x, z)
     const body = { x, y, z, rot, w: 0.74, d: 1.86, h: 1.124, bike: true, vehicle: true, moving: false }
+    if (electric) Object.assign(body, { w: 0.8, d: 1.68, h: 1.282 })
     if (controls.blocked(body, null, [])) return
     kit.colliders.push(body)
     const bike = {
@@ -202,16 +205,28 @@ export function createBikes(scene, kit, data, surfaceHeight, bays) {
       bike: true,
       position: new T.Vector3(x, y, z),
       body,
-      model: { axle: 0.55, wheel: 0.345 },
+      model: electric ? scooterDimensions : { axle: 0.55, wheel: 0.345 },
       speed: 0,
       phase: 0,
       spin: 0,
       steer: 0,
       yaw: Math.atan2(Math.sin(rot), -Math.cos(rot)),
-      sync: cycleModel(scene, mat, wheelPrototype, paint, data.hillside && height),
+    }
+    if (electric) {
+      const group = scooterModel(paint)
+      scene.add(group)
+      Object.assign(bike, { scooter: true, paint, battery: 100 })
+      bike.sync = (v) => {
+        pose(group, v)
+        moveScooter(group, v)
+      }
+      scooters.push(bike)
+    } else {
+      bike.sync = cycleModel(scene, mat, wheelPrototype, paint, data.hillside && height)
+      bikes.push(bike)
     }
     impacts.attach(bike)
-    bikes.push(bike)
+    available.push(bike)
     const p = controls.exit(bike)
     if (p) bike.spawn = { x: p.x, z: p.z }
     bike.sync(bike)
@@ -222,9 +237,31 @@ export function createBikes(scene, kit, data, surfaceHeight, bays) {
     const [px, pz] = local(x, z, rot, 2.94, 0.04)
     add(name + ' · 青蓝单车', px, pz, rot, 0x13acba)
   }
+  if (!bays) {
+    const build = chargerModel()
+    const colors = [0x30d3c0, 0xf5d06d, 0xb99ade, 0x95cffa, 0xe75d54, 0xfff0ce, 0x5d8aca, 0xf59d67]
+    for (const [i, site] of chargingSites.entries()) {
+      const { name, x, z, rot } = site
+      const station = { ...site, y: height(x, z) }
+      const post = { ...station, w: 0.78, d: 0.49, h: 1.73 }
+      if (controls.blocked(post, null, [])) continue
+      kit.colliders.push(post)
+      station.indicate = build(scene, station)
+      chargers.push(station)
+      const [sx, sz] = local(x, z, rot, bayOffset, 1.6)
+      add(name + ' · 电瓶车', sx, sz, rot, colors[i % colors.length], true)
+    }
+    for (const scooter of scooters) updateCharge(scooter, chargers, 0)
+  }
   function update(dt, playerPos, camera, people = []) {
     controls.people(people)
     impacts.update(dt)
+    for (const scooter of scooters) {
+      if (scooter.body.driven || scooter.body.fallen || scooter.battery < 100)
+        updateCharge(scooter, chargers, dt)
+    }
+    for (const site of chargers)
+      site.indicate(scooters.some((s) => s.charging && s.charger === site))
     if (controls.active) controls.active.sync(controls.active)
   }
   function drive(bike, ...args) {
@@ -236,5 +273,5 @@ export function createBikes(scene, kit, data, surfaceHeight, bays) {
     if (p) bike.sync(bike)
     return p
   }
-  return { bikes, update, drive, exit, nearest: controls.nearest, enter: impacts.enter }
+  return { bikes, scooters, chargers, update, drive, exit, nearest: controls.nearest, enter: impacts.enter }
 }

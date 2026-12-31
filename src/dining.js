@@ -15,7 +15,9 @@ function button(op, text, style = '', other = '') {
   return '<button type="button" data-dine="' + op + '" class="' + style + '" ' + other + '>' + text + '</button>'
 }
 
-export function createDining({ walker, entries, end, onExit, notify, getOutfit }) {
+import { yuan } from './studentLife.js'
+
+export function createDining({ student, walker, entries, end, onExit, notify, getOutfit }) {
   const entry = entries.find((e) => e.kind === 'canteen')
   const floor = diningFloor(entry)
   if (!floor) return
@@ -31,7 +33,8 @@ export function createDining({ walker, entries, end, onExit, notify, getOutfit }
     '</div><div class="mealBox"></div>'
   document.body.append(root)
   const box = root.querySelector('.mealBox')
-  let offered,
+  let pack,
+    offered,
     cart = [],
     stall = 0,
     table = 0,
@@ -70,6 +73,8 @@ export function createDining({ walker, entries, end, onExit, notify, getOutfit }
       camera.fov = originalFov
       camera.updateProjectionMatrix()
     }
+    if (pack?.left) notify?.('剩余餐食已打包 · 按 Z 查看餐袋')
+    pack=null
     if (bites === 3) notify?.('光盘行动 · 用餐完成')
     mode = ''
     offered = camera = null
@@ -126,13 +131,15 @@ export function createDining({ walker, entries, end, onExit, notify, getOutfit }
         (ticket || '可跨窗口单点，最多三样') +
         '</div><div class="mealPay"><div>¥ ' +
         money(cart) +
-        ' <small>模拟点餐</small></div>' +
-        button('order', cart.length ? '下单就餐　→' : '请选择菜品', 'mealGo', cart.length ? '' : 'disabled') +
+        ' <small>余额 '+yuan(student.s.cash)+'</small></div>' +
+        button('order', !cart.length?'请选择菜品':student.s.bag.length>=8?'餐袋已满':money(cart)*100>student.s.cash?'余额不足':'下单就餐　→', 'mealGo', cart.length&&student.s.bag.length<8&&money(cart)*100<=student.s.cash ? '' : 'disabled') +
         '</div>',
     )
   }
   function order() {
     if (mode !== 'order' || !cart.length) return
+    pack=student.purchase('meal',cart.map(d=>d.name).join(' · '),money(cart),18+18*cart.length)
+    if(!pack)return
     tickets++
     mode = 'cook'
     time = 0
@@ -178,7 +185,7 @@ export function createDining({ walker, entries, end, onExit, notify, getOutfit }
         cart.map((d) => d.name).join(' · ') +
         '　¥ ' +
         money(cart) +
-        '</p><div class="mealTalk" aria-live="polite">' +
+        '　饱腹 '+Math.round(student.s.food)+'</p><div class="mealTalk" aria-live="polite">' +
         (conversation ? '<small>我　' + (conversation === 1 ? first : '一起吧！') + '</small>' : '') +
         '<p><b>' +
         name +
@@ -255,6 +262,7 @@ export function createDining({ walker, entries, end, onExit, notify, getOutfit }
     if (bite > 0) {
       bite += dt / 1.73
       if (bite >= 1) {
+        student.eat(pack)
         bites++
         bite = conversation = 0
         tableCard()

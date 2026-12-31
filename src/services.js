@@ -1,3 +1,4 @@
+import { studyGoal, yuan } from './studentLife.js'
 import { drinks, programs, serviceSpot, serviceData, serviceStarts } from './serviceSession.js'
 import { serviceScene } from './serviceScene.js'
 import './services.css'
@@ -18,7 +19,7 @@ const clock = (s) => String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(
 const caption = (t) => '<p>' + t + '</p>'
 const primary = (op, t) => button(op, t, 'svPrimary')
 const stageTime = { scan: 1.45, brew: 2.38, sip: 2.21 }
-export function createServices({ scene, walker, notify, end }) {
+export function createServices({ scene, walker, notify, end, student }) {
   const stage = serviceScene(scene, walker)
   let storage
   try {
@@ -26,6 +27,8 @@ export function createServices({ scene, walker, notify, end }) {
   } catch {}
   const data = serviceData(storage),
     counts = data.record
+  student.s.totalStudy = Math.max(student.s.totalStudy, counts.study)
+  student.s.cups = Math.max(student.s.cups, counts.coffee)
   const panel = document.createElement('section')
   panel.id = 'campusService'
   panel.hidden = true
@@ -59,6 +62,9 @@ export function createServices({ scene, walker, notify, end }) {
     panel.hidden = false
     draw()
   }
+  document.addEventListener('visibilitychange', () => {
+    if (m?.stage === 'reading') m.tick = performance.now()
+  })
   function change(next) {
     if (next === 'reading') m.tick = performance.now()
     m.stage = next
@@ -67,23 +73,32 @@ export function createServices({ scene, walker, notify, end }) {
   }
   function draw() {
     const { id, index, stage: step, parcel, drink, iced, program } = m
-    const [place, title] = meta[id]
+    const [place, title] = id === 'study' && index === 5 ? ['东海实验室　/　资料室', '单人静室'] : meta[id]
     let body = ''
     const finish = primary('out', '完成')
     const progress = '<progress max="1"></progress>'
     if (id === 'study') {
       if (step === 'menu')
         body =
-          caption('选一把椅子，坐下来做一段海洋观测笔记。') +
+          caption(index === 5 ? '单人位 · 静下心整理潮位观测数据。' : '选一把椅子，坐下来做一段海洋观测笔记。') +
           choices('chair', ['01', '02', '03', '04', '05'], index) +
+          '<div class="svChoice">' +
+          button('chair5', '单人静室 · 06', index === 5 ? 'chosen' : '') +
+          '</div>' +
           primary('read', '开始自习') +
-          caption('已累计自习　' + clock(counts.study))
+          caption(
+            '今日 ' + Math.floor(student.s.study) + ' / ' + studyGoal + ' 秒　·　累计 ' + clock(student.s.totalStudy),
+          )
       else if (step === 'reading' || step === 'pause') {
         body =
-          caption('座位 0' + (index + 1) + '　/　海洋观测笔记') +
+          caption((index === 5 ? '静室 06' : '座位 0' + (index + 1)) + '　/　海洋观测笔记') +
           '<output>' +
           clock(m.study) +
-          '</output>' +
+          '</output><small id="todayStudy">今日学习 ' +
+          Math.floor(student.s.study) +
+          ' / ' +
+          studyGoal +
+          ' 秒</small>' +
           caption(
             [
               '整理温盐剖面的变化趋势。',
@@ -94,7 +109,7 @@ export function createServices({ scene, walker, notify, end }) {
           ) +
           button(step === 'reading' ? 'pause' : 'read', step === 'reading' ? '暂停' : '继续') +
           primary('save', '结束自习')
-      } else body = caption('本次自习　' + clock(m.study) + '　·　累计　' + clock(counts.study)) + finish
+      } else body = caption('本次自习　' + clock(m.study) + '　·　累计　' + clock(student.s.totalStudy)) + finish
     } else if (id === 'coffee') {
       const label = (iced ? '冰' : '热') + drinks[drink][0]
       if (step === 'menu') {
@@ -106,11 +121,12 @@ export function createServices({ scene, walker, notify, end }) {
           ) +
           choices('temp', ['热饮', '加冰'], Number(iced)) +
           primary('order', '购买' + label + '　¥ ' + drinks[drink][1].toFixed(1)) +
-          caption('游戏内模拟点单，不会真实扣款。')
+          caption('校园卡 ' + yuan(student.s.cash) + '　·　精神 +16　疲劳 −9') +
+          caption(m.error || '中途离开，咖啡将保存在校园卡餐袋。')
       } else if (step === 'brew') body = caption('正在制作' + label + '，请稍候。') + progress
       else if (step === 'ready') body = caption('你的' + label + '好了，请取杯。') + primary('sip', '喝咖啡')
       else if (step === 'sip') body = caption('慢慢喝一口……') + progress
-      else body = caption(label + '　·　已享用　/　累计 ' + counts.coffee + ' 杯') + finish
+      else body = caption(label + '　·　已享用　/　累计 ' + student.s.cups + ' 杯') + finish
     } else if (id === 'parcel') {
       if (step !== 'done') body = '<output>' + parcel + '</output>'
       if (step === 'menu')
@@ -161,7 +177,8 @@ export function createServices({ scene, walker, notify, end }) {
       body
   }
   function saveStudy() {
-    counts.study += Math.floor(m.study)
+    student.flush()
+    counts.study = Math.floor(student.s.totalStudy)
     data.save()
   }
   function act(op) {
@@ -177,7 +194,13 @@ export function createServices({ scene, walker, notify, end }) {
     }
     if (op === 'take' && data.collect(Date.now())) return change('done')
     if (op === 'order') {
-      m.drink = Number(m.drink)
+      if (m.stage !== 'menu') return
+      const [name, price] = drinks[m.drink]
+      m.pack = student.purchase('coffee', (m.iced ? '冰' : '热') + name, price, 4)
+      if (!m.pack) {
+        m.error = student.s.bag.length >= 8 ? '餐袋已满，请离开后按 Z 打开餐袋。' : '余额不足，去图书馆归架可赚取报酬。'
+        return draw()
+      }
       return change('brew')
     }
     const next = { locate: 'shelf', pick: 'counter', scan: 'scan', read: 'reading', pause: 'pause', sip: 'sip' }
@@ -207,7 +230,10 @@ export function createServices({ scene, walker, notify, end }) {
       if (m.blend >= 1) {
         if (m.stage === 'brew') change('ready')
         else {
-          counts[m.id]++
+          if (m.stage === 'sip') {
+            student.eat(m.pack)
+            counts.coffee = student.s.cups
+          } else counts[m.id]++
           data.save()
           change(m.stage === 'scan' ? 'done' : 'finish')
         }
@@ -223,8 +249,15 @@ export function createServices({ scene, walker, notify, end }) {
       }
     } else if (m.stage === 'reading') {
       const prev = Math.floor(m.study / 30)
-      m.study += (performance.now() - m.tick) / 1000
+      const seconds = Math.max(0, Math.min(0.5, (performance.now() - m.tick) / 1000))
+      m.study += seconds
+      student.study(seconds, m.index === 5)
       if (Math.floor(m.study / 30) !== prev) draw()
+      const daily = panel.querySelector('#todayStudy')
+      daily.textContent =
+        student.s.study >= studyGoal
+          ? '今日已达标 · ' + Math.floor(student.s.study) + ' 秒'
+          : '今日学习 ' + Math.floor(student.s.study) + ' / ' + studyGoal + ' 秒'
       panel.querySelector('output').textContent = clock(m.study)
     }
     m.tick = performance.now()
@@ -234,6 +267,7 @@ export function createServices({ scene, walker, notify, end }) {
   }
   function stop() {
     if (m.stage === 'reading' || m.stage === 'pause') saveStudy()
+    if (m.id === 'coffee' && m.pack?.left) notify('咖啡已打包 · 按 Z 查看餐袋')
     if (m.id === 'laundry' && counts.wash) notify('0' + (m.index + 1) + ' 号机 · 稍后回洗衣房取衣')
     panel.hidden = true
     m = null
@@ -246,5 +280,15 @@ export function createServices({ scene, walker, notify, end }) {
     lastNotice = w.ends
     notify('0' + (w.index + 1) + ' 号机已完成 · M 选自助洗衣房取衣')
   }
-  return { start, key, update, stop, spot, remind }
+  return {
+    start,
+    key,
+    update,
+    stop,
+    spot,
+    remind,
+    get privateReading() {
+      return m?.id === 'study' && m.index === 5
+    },
+  }
 }

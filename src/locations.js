@@ -48,5 +48,6 @@ export const starts = {
   squat: '体育馆', harbor: harbor[0], zijin: harbor[0],
   expedition: harbor[0], crew: harbor[0],
   football: '体育场', race:'体育场', walk:'体育场', seafood:'知味馆', coffee:'教育超市',
+  books:'图书馆', quiet:'东海实验室', shop:'教育超市', term:'南门广场',
   parcel:'菜鸟驿站', laundry:'自助洗衣房', study:'东海实验室', twin:'遵义南楼', twinNorth:'遵义北楼',
 }

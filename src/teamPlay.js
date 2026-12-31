@@ -3,6 +3,7 @@ import { createCrewActors } from './crewActors.js'
 import { createShipSession } from './shipSession.js'
 import { createDuels } from './duels.js'
 import { worldPoint } from './harbor.js'
+import { createCarpool } from './carpool.js'
 import './crew.css'
 
 const shared = { stroke: 'pet', bench: 'fitness', deadlift: 'fitness', row: 'fitness', squat: 'fitness' }
@@ -13,6 +14,7 @@ export function teamPlay({ scene, walker, spawn, map, missions, notify }) {
     jobs = new Map()
   const net = createCrewNetwork({ onEvent, onChange, notify })
   const session = createShipSession(net)
+  const carpool = createCarpool({ net, actors, notify })
   const duels = createDuels(net, { notify, getOutfit: () => spawn.outfit })
   let field
   let elapsed = 0,
@@ -20,6 +22,7 @@ export function teamPlay({ scene, walker, spawn, map, missions, notify }) {
   function onChange() {
     session.change()
     actors.sync(net.peers)
+    carpool.sync()
     for (const id of positions.keys())
       if (!net.peers.includes(id)) {
         positions.delete(id)
@@ -29,10 +32,12 @@ export function teamPlay({ scene, walker, spawn, map, missions, notify }) {
   }
   function onEvent(id, msg) {
     if (!msg || !net.peers.includes(id)) return
+    if (msg.kind === 'carpool') return carpool.receive(id, msg)
     if (msg.kind === 'duel') return duels.receive(id, msg)
     if (msg.kind === 'field') return field?.receive(id, msg)
     if (msg.kind === 'avatar') {
       if (!actors.push(id, { ...msg.person, name: net.names.get(id) })) return
+      carpool.avatar(id, msg.person)
       const job = typeof msg.job === 'string' && Object.hasOwn(titles, msg.job) ? msg.job : ''
       if (job && jobs.get(id) !== job && !missions.current && !session.aboard)
         notify('队友正在进行「' + titles[job] + '」· 按 N 接同一主线')
@@ -59,23 +64,26 @@ export function teamPlay({ scene, walker, spawn, map, missions, notify }) {
   function update(dt, camera, voyage, frame) {
     const { vehicle, pos, yaw, speed, gesture, leap, inside } = frame
     const onboard = session.aboard
-    actors.update(dt, camera, voyage.root, voyage.immersed, onboard, net.id, duels.opponent)
+    actors.update(dt, camera, voyage.root, voyage.immersed || frame.quiet, onboard, net.id, duels.opponent)
+    carpool.frame(dt, frame, camera)
     if (!net.connected || !net.peers.length) return
     elapsed += dt
     if ((step += dt) < 0.095) return
     step = 0
-    const mode = onboard
-      ? 'lab'
-      : vehicle
-        ? 'ride'
-        : leap.airborne
-          ? 'jump'
-          : inside
-            ? 'inside'
-            : ['kick', 'punch', 'wave', 'football'].includes(gesture?.kind)
-              ? gesture.kind
-              : 'walk'
-    const person = actors.pack(pos, vehicle?.yaw ?? yaw, vehicle?.speed ?? speed, {
+    const mode = carpool.passenger
+      ? 'passenger'
+      : onboard
+        ? 'lab'
+        : vehicle
+          ? 'ride'
+          : leap.airborne
+            ? 'jump'
+            : inside
+              ? 'inside'
+              : ['kick', 'punch', 'wave', 'football'].includes(gesture?.kind)
+                ? gesture.kind
+                : 'walk'
+    const person = actors.pack(pos, vehicle?.yaw ?? yaw, frame.paused ? 0 : (vehicle?.speed ?? speed), {
       mode,
       aboard: onboard,
       name: net.nickname,
@@ -84,7 +92,8 @@ export function teamPlay({ scene, walker, spawn, map, missions, notify }) {
       lift: leap.lift,
       tuck: leap.tuck,
       compression: leap.compression,
-      ride: vehicle?.bike ? 'bike' : vehicle?.kayak ? 'kayak' : vehicle?.type,
+      guest: carpool.guest,
+      ride: vehicle?.scooter ? 'scooter' : vehicle?.bike ? 'bike' : vehicle?.kayak ? 'kayak' : vehicle?.type,
       phase: vehicle?.phase ?? elapsed,
       steer: vehicle?.steer,
       effort: vehicle?.effort,
@@ -97,6 +106,7 @@ export function teamPlay({ scene, walker, spawn, map, missions, notify }) {
     session,
     update,
     duels,
+    carpool,
     attachField(games) {
       field = games
     },

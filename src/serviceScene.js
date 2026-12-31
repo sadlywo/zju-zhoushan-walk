@@ -2,6 +2,7 @@ import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { createRiderRig } from './cycling.js'
+import { privateSeat } from './quietRoom.js'
 import { chairs, machines } from './serviceRooms.js'
 import { drinks } from './serviceSession.js'
 import { updatePortrait } from './faces.js'
@@ -164,6 +165,11 @@ export function serviceScene(scene, walker) {
     cup = coffeeCup(),
     box = packageBox(),
     load = drum()
+  const screen = new T.Group()
+  root.add(screen)
+  part(screen,new T.BoxGeometry(1.32,2.31,.043),0x416866,0,1.166,0)
+  for(let j=-6;j<=6;j++) part(screen,new T.BoxGeometry(.027,2.29,.062),0xb68756,j*.097,1.166,0)
+  part(screen,new T.BoxGeometry(.031,.354,.104),0x344451,-.55,1.09,0)
   const ray = part(root, new T.BoxGeometry(0.371, 0.004, 0.006), 0xff151e, 0, 0, 0)
   const stream = part(root, new T.CylinderGeometry(0.004, 0.006, 0.12, 9), 0x673411, 0, 0, 0)
   root.add(cup.root, box, load)
@@ -194,6 +200,8 @@ export function serviceScene(scene, walker) {
   }
   function render(camera, model) {
     const { id, index, stage, time, phase, blend, drink, parcel } = model
+    screen.visible=id==='study'&&index===5
+    if(screen.visible)screen.position.set(-8.633+1.34*(1-T.MathUtils.smoothstep(time,0,.65)),0,-18.242)
     box.visible = ray.visible = load.visible = cup.root.visible = stream.visible = false
     if (actor) actor.body.visible = false
     if (!previous) previous = { camera, fov: camera.fov }
@@ -209,7 +217,7 @@ export function serviceScene(scene, walker) {
       }
       actor.body.visible = true
       const study = id === 'study'
-      const [x, z, a] = study ? chairs[index] : [3.46, -14.523, 0.21]
+      const [x, z, a] = study ? (chairs[index] || privateSeat) : [3.46, -14.523, 0.21]
       actor.body.position.set(x, study ? 0.027 : 0, z)
       actor.body.rotation.y = a
       const lift = Math.sin(Math.PI * blend) ** 2
@@ -219,7 +227,10 @@ export function serviceScene(scene, walker) {
         actor.body.add(cup.root)
       }
       actor.pose(time, study, lift, cup.root)
-      if (study) {
+      if (study && index===5) {
+        const tall=camera.aspect<.94
+        view(camera,x+(tall?.85:1.12),1.84,z+(tall?.92:1.02),x-.08,1.13,z-.41)
+      } else if (study) {
         const side = index % 2 === 0 ? 1 : -1
         view(
           camera,

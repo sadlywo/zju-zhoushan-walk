@@ -24,7 +24,7 @@ const kit = {
 }
 const entries = architecture(kit, data, ground)
 const entry = (kind) => entries.find((e) => e.kind === kind)
-for (const kind of ['dhData', 'laundry', 'market', 'parcel']) {
+for (const kind of ['dhData', 'laundry', 'market', 'parcel', 'library']) {
   const e = entry(kind)
   fitRoom(
     {
@@ -70,6 +70,36 @@ test('从遵义南楼前各地图锚点进门，走到扫码台、洗衣机、�
     walk(-4, -9.32)
     walk(0, -9.32)
     walk(0, 4.2)
+  }
+})
+test('从交流室左转可进入单人静室，旁边留有前往资料架的通道', () => {
+  const e = entry('dhData'),
+    walk = walkFrom(e)
+  const [, x, z] = serviceStarts.quiet
+  walk(0, -16.88)
+  walk(x, -16.88)
+  const seat = walk(x, z)
+  assert.equal(roomName(e, x, z), '单人静室')
+  assert.equal(serviceSpot(seat).index, 5)
+  walk(x, -16.88)
+  walk(-5.98, -16.88)
+  walk(-5.98, -24.3)
+  walk(-8.9, -24.3)
+  walk(-5.98, -24.3)
+  walk(-5.98, -16.88)
+  walk(0, -16.88)
+  walk(0, 3.8)
+})
+test('教超收银台和图书馆归架点可从门口走到且可返回', () => {
+  // Keep the paw sticker on the left register accessible.
+  assert.equal(serviceSpot({ e: entry('market'), x: -3.653, z: -1.48 }), undefined)
+  for (const id of ['shop', 'books']) {
+    const [kind, x, z] = serviceStarts[id],
+      walk = walkFrom(entry(kind))
+    walk(0, z)
+    assert.equal(serviceSpot(walk(x, z)).id, id)
+    walk(0, z)
+    walk(0, 3.8)
   }
 })
 test('穿过东海实验室原门厅沿中央通道进入交流室，五个座位和资料室、茶歇区均可达', () => {

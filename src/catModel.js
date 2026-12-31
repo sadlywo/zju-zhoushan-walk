@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
+import { previewCat } from './catPreview.js'
 import { asset } from './assets.js'
 import { random } from './kit.js'
 
@@ -22,7 +23,7 @@ function shadow() {
   g.setAttribute('color', new T.Float32BufferAttribute(colors, 4))
   const m = new T.MeshBasicMaterial({ transparent: true, depthWrite: false, vertexColors: true })
   const mesh = new T.Mesh(g, m)
-  mesh.position.y = 0.013
+  mesh.position.y = 0.0015
   return mesh
 }
 
@@ -54,11 +55,25 @@ function sculpt(position, build) {
   }
 }
 
+// Breed keys move the paws independently of the bind skeleton. Sample the
+// full pads once; slim/round variants leave everything below 4 cm untouched.
+function pawCenters(position) {
+  const boxes = Array.from({ length: 4 }, () => new T.Box3())
+  const p = new T.Vector3()
+  for (let i = 0; i < position.count; i++) {
+    if (position.getY(i) > 0.003) continue
+    p.fromBufferAttribute(position, i)
+    boxes[(p.z > 0 ? 2 : 0) + Number(p.x < 0)].expandByPoint(p)
+  }
+  return boxes.map((b) => b.getCenter(new T.Vector3()))
+}
+
 // Resolve the static breed and build once per combination and share the positions,
 // normals and weights between coats. Only bones move during play.
 function variants(mesh) {
   const forms = new Map()
   const skins = new Map()
+  const pads = []
   const base = mesh.geometry
   for (let i = 1; i < coats.length; i++)
     if (!base.getAttribute('color_' + i)) throw Error('缺少猫咪花色')
@@ -87,6 +102,8 @@ function variants(mesh) {
       }
     }
     const form = forms.get(formKey)
+    pads[breed] ??= pawCenters(form.position)
+    g.userData.pads = pads[breed]
     g.setAttribute('position', form.position)
     g.setAttribute('normal', form.normal)
     g.setAttribute('uv', base.attributes.uv)
@@ -98,10 +115,11 @@ function variants(mesh) {
   }
 }
 
-function leg(nodes, name, side, hind) {
+function leg(nodes, name, side, hind, pawShadow, pad) {
   const chain = ['', 'Bend', 'Wrist', 'Paw'].map((suffix) => nodes[name + suffix])
   const links = chain.slice(1).map((b) => b.position)
   const rest = chain[0].position.clone()
+  pawShadow.position.x = pad.x
   const offset = (side ? 0.5 : 0) + (hind ? 0.24 : 0)
   return (phase, pace, bounce) => {
     // Feet slide backwards relative to the shoulder while in contact with
@@ -123,7 +141,12 @@ function leg(nodes, name, side, hind) {
     const shoulder = chain[0].position.copy(rest)
     shoulder.y += 0.033 * lift - bounce
     // At a walking pace of .68 and 61% ground contact, this gives .42 m/s.
-    shoulder.z += 0.067 * (pace > 0 ? stride / Math.sqrt(pace) : 0)
+    const travel = pace > 0 ? (0.067 * stride) / Math.sqrt(pace) : 0
+    shoulder.z += travel
+    if (pawShadow.visible) {
+      pawShadow.position.z = pad.z + travel
+      pawShadow.material.opacity = 1 - lift
+    }
     for (let i = 0; i < 3; i++) {
       const angle = i === 0 ? a : i === 1 ? b : c
       const { y, z } = links[i]
@@ -181,7 +204,9 @@ function groom(body, breed) {
     flow.addScaledVector(face, -face.dot(flow)).normalize()
     across.crossVectors(flow, face).normalize()
     // Offset the root over the local tangent plane to break up sampling rows.
-    start.addScaledVector(across, (rand() - 0.5) * 0.003).addScaledVector(flow, (rand() - 0.5) * 0.002)
+    start
+      .addScaledVector(across, (rand() - 0.5) * 0.003)
+      .addScaledVector(flow, (rand() - 0.5) * 0.002)
     const length =
       coatLength * (0.42 + rand()) * (chest || tail ? 1.26 : y > 0.32 && z < -0.14 ? 0.56 : 1)
     tip
@@ -232,7 +257,7 @@ function groom(body, breed) {
 }
 
 // Distinguish the moist cornea from the surrounding fur in the same draw.
-function coatMaterial(material) {
+function coatMaterial(material, eyeIndex) {
   material.onBeforeCompile = (shader) => {
     const vary = 'varying float vEye;\n'
     shader.vertexShader =
@@ -240,8 +265,7 @@ function coatMaterial(material) {
       shader.vertexShader.replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
-      vEye = float(distance(uv,vec2(.0078125,.9921875)) < .00001
-        && position.y > .283 && position.y < .339 && abs(position.x) < .054);`,
+      vEye = float(skinIndex.x == ${eyeIndex}.0);`,
       )
     shader.fragmentShader =
       vary +
@@ -272,7 +296,17 @@ function rig(scene, skin, shade, breed, build) {
   const bones = Object.fromEntries(body.skeleton.bones.map((b) => [b.name, b]))
   const { Spine, Head, EarL, EarR, Eyes } = bones
   const tail = Array.from({ length: 8 }, (_, i) => bones['Tail' + i])
-  const legs = ['FrontL', 'FrontR', 'HindL', 'HindR'].map((n, i) => leg(bones, n, i % 2, i >= 2))
+  const limbNames = ['FrontL', 'FrontR', 'HindL', 'HindR']
+  const paws = limbNames.map((name) => {
+    const patch = shade.clone()
+    patch.name = '足底阴影 · ' + name
+    patch.scale.set(0.23, 1, 0.16)
+    patch.material = shade.material.clone()
+    patch.visible = false
+    root.add(patch)
+    return patch
+  })
+  const legs = limbNames.map((n, i) => leg(bones, n, i % 2, i >= 2, paws[i], skin.userData.pads[i]))
   const chest = Spine.position.y
   const neck = Head.position.clone()
   let time = Math.random() * 12
@@ -280,6 +314,7 @@ function rig(scene, skin, shade, breed, build) {
   let touch = 0
   let guard = null
   function portrait(show) {
+    for (const patch of paws) patch.visible = show
     if (show && !guard) guard = groom(body, breed)
     if (!show && guard) {
       guard.removeFromParent()
@@ -310,12 +345,16 @@ function rig(scene, skin, shade, breed, build) {
     // The cornea recedes under a fixed curved lash line. Each breed has a
     // different brow height, so compensate for that relative to the eye bone.
     const close = Math.max(touch, T.MathUtils.smoothstep(cos(time * 1.92), 0.964, 0.998))
-    Eyes.scale.set(1, 1 - 0.97 * close, 1 - 0.79 * close)
-    Eyes.position.y = 0.034 + close * (breed === 3 ? 0.019 : breed === 2 ? 0.009 : 0)
+    // Flatten the irises against the lash line before retracting. Pulling
+    // them into the skull throughout a blink cut through the pupils.
+    const retract = T.MathUtils.smoothstep(close, 0.75, 0.94)
+    Eyes.scale.set(1, 1 - 0.97 * close, 1 - 0.79 * retract)
+    Eyes.position.y = 0.034 + close * [0.002, 0.0024, 0.011, 0.021][breed]
     const flick = Math.max(0, cos(time * 1.79)) ** 32
-    const fold = touch * (0.25 + 0.08 * cos(time * 7.3))
-    EarL.rotation.set(fold - 0.24 * flick, 0.13 * sin(time * 1.96), -0.34 * touch)
-    EarR.rotation.set(fold, -0.14 * cos(time * 1.57), 0.34 * touch + 0.19 * flick)
+    const fold = touch * (0.1 + 0.035 * cos(time * 7.3))
+    const tilt = (breed === 1 ? 0.094 : 0.18) * touch
+    EarL.rotation.set(fold - 0.19 * flick, 0.13 * sin(time * 1.96), -tilt)
+    EarR.rotation.set(fold, -0.14 * cos(time * 1.57), tilt + 0.11 * flick)
     for (let i = 0; i < tail.length; i++) {
       const t = time * (1.66 + 0.55 * touch) - i * 0.42
       tail[i].rotation.set(
@@ -328,69 +367,62 @@ function rig(scene, skin, shade, breed, build) {
   return { root, animate, portrait }
 }
 
-// A failed optional download must not prevent a cat encounter or its save.
-function fallback(breed, coat, shade, build) {
-  const root = new T.Group()
-  const sphere = new T.SphereGeometry(1, 14, 10)
-  const color = [0xd18a45, 0x908a83, 0x292830, 0xb97547, 0xe3cba8][coat]
-  const mask = coat === 4 ? 0x55433e : color
-  function part(parent, x, y, z, w, h, d, c, geo = sphere) {
-    const mesh = new T.Mesh(geo, new T.MeshLambertMaterial({ color: c }))
-    mesh.position.set(x, y, z)
-    mesh.scale.set(w, h, d)
-    parent.add(mesh)
-    return mesh
-  }
-  root.add(shade.clone())
-  const fullness = fullnessByBuild[build]
-  const width = 0.076 + 0.034 * fullness
-  part(root, 0, 0.19 - 0.015 * fullness, 0, width, 0.087 + 0.026 * fullness, 0.19, color)
-  part(root, 0, 0.216, -0.135, 0.061 + 0.014 * fullness, 0.091, 0.063, 0xf7efe2)
-  const head = new T.Group()
-  head.position.set(0, 0.292, -0.211)
-  root.add(head)
-  part(head, 0, 0, 0, 0.078, 0.066, 0.067, mask)
-  part(head, 0, -0.021, -0.056, 0.038, 0.022, 0.023, 0xf9ebda)
-  part(head, 0, -0.013, -0.079, 0.008, 0.006, 0.004, 0xc66a77)
-  const paws = []
-  for (const s of [-1, 1]) {
-    part(head, s * 0.029, 0.005, -0.061, 0.013, 0.012, 0.007, 0x182526)
-    part(head, s * 0.045, 0.064, 0, 0.027, 0.076, 0.025, mask, new T.ConeGeometry(1, 1, 6))
-    for (const v of [-1, 1])
-      paws.push(part(root, s * 0.043, 0.09, v * 0.123, 0.023, 0.098, 0.026, color))
-  }
-  const brush = part(root, 0, 0.284, 0.226, 0.022, 0.156, 0.022, mask)
-  brush.rotation.x = 0.78
-  if (breed === 3) head.scale.setScalar(1.12)
-  let time = 0
-  function animate(dt, pace = 0, pet = 0) {
-    time += dt
-    head.rotation.set(0.24 * pet, 0.12 * sin(time), 0.22 * pet * sin(time * 4))
-    brush.rotation.z = 0.46 * sin(time * 2)
-    paws.forEach((paw, i) => {
-      paw.rotation.x = 0.33 * pace * sin(time * 10 + i * 1.57)
-    })
-  }
-  return { root, animate }
+async function downloadCats(shade) {
+  const response = await fetch(asset('models/campus-cats.glb'))
+  if (!response.ok) throw Error(response.statusText)
+  const loader = new GLTFLoader(new T.LoadingManager())
+  const { scene } = await loader.parseAsync(await response.arrayBuffer(), '')
+  const mesh = scene.getObjectByName('CampusCat')
+  if (!mesh?.isSkinnedMesh || mesh.skeleton.bones.length !== 29) throw Error('猫咪骨架不完整')
+  if (mesh.material.map) mesh.material.map.anisotropy = 4
+  coatMaterial(
+    mesh.material,
+    mesh.skeleton.bones.findIndex((b) => b.name === 'Eyes'),
+  )
+  const getSkin = variants(mesh)
+  return (breed = 0, coat = 0, build = 1) =>
+    rig(scene, getSkin(breed, coat, build), shade, breed, build)
 }
 
-export async function loadCats() {
+// Give the model a head start alongside the rest of the campus. On a slow
+// link let play begin, but keep the transfer alive and swap only the visual
+// child, preserving the cat's patrol, petting hand, identity and bonds.
+export async function loadCats({ previewDelay = 2500 } = {}) {
   const shade = shadow()
-  try {
-    const response = await fetch(asset('models/campus-cats.glb'), {
-      signal: AbortSignal.timeout(20000),
+  let timer
+  let make
+  const loading = downloadCats(shade)
+    .then((create) => {
+      make = create
     })
-    if (!response.ok) throw Error(response.statusText)
-    const loader = new GLTFLoader(new T.LoadingManager())
-    const { scene } = await loader.parseAsync(await response.arrayBuffer(), '')
-    const mesh = scene.getObjectByName('CampusCat')
-    if (!mesh?.isSkinnedMesh || mesh.skeleton.bones.length !== 29) throw Error('猫咪骨架不完整')
-    if (mesh.material.map) mesh.material.map.anisotropy = 4
-    coatMaterial(mesh.material)
-    const getSkin = variants(mesh)
-    return (breed = 0, coat = 0, build = 1) => rig(scene, getSkin(breed, coat, build), shade, breed, build)
-  } catch (error) {
-    console.warn('校园猫模型加载失败，使用备用外观', error)
-    return (breed = 0, coat = 0, build = 1) => fallback(breed, coat, shade, build)
+    .catch((error) => console.warn('校园猫模型加载失败，使用备用外观', error))
+  const preview = new Promise((resolve) => {
+    timer = setTimeout(resolve, previewDelay)
+  })
+  await Promise.race([loading, preview])
+  clearTimeout(timer)
+  if (make) return make
+  return (breed = 0, coat = 0, build = 1) => {
+    if (make) return make(breed, coat, build)
+    const root = new T.Group()
+    let draft = previewCat(breed, coat, fullnessByBuild[build], shade)
+    let model = draft
+    let closeUp = false
+    root.add(model.root)
+    function portrait(show) {
+      closeUp = show
+      model.portrait?.(show)
+    }
+    function animate(dt, pace, pet) {
+      if (make && draft) {
+        draft.dispose()
+        draft = null
+        model = make(breed, coat, build)
+        root.add(model.root)
+        if (closeUp) model.portrait(true)
+      }
+      model.animate(dt, pace, pet)
+    }
+    return { root, portrait, animate }
   }
 }

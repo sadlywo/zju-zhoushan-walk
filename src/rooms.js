@@ -78,6 +78,7 @@ export function roomName(e, x, z, deck = false) {
     if (Math.abs(x) <= 2.22 && z < -gym.foot) return '通往二楼的楼梯'
   }
   if (e.kind === 'engineeringSide') return programs.engineeringSide[0]
+  if (e.studyDepth && x < -6.6 && z < -17.98 && z > -23.19) return '单人静室'
   if (e.studyDepth && z < -15.2) return x < -5.2 ? '资料室' : x > 5.2 ? '茶歇区' : '学生休息交流室'
   if (e.kind === 'parcel' || e.kind === 'laundry') return programs[e.kind][Number(x>0)]
   if (e.kind === 'market') {

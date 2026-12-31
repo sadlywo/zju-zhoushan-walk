@@ -228,5 +228,5 @@ export function createPingPong({scene,entry,walker,onExit}) {
     rig.render(game.state,dt,camera)
     refresh()
   }
-  return {start,stop,update,setDuels,get active(){return !ui.hidden}}
+  return {start,stop,update,setDuels,get rally(){return !ui.hidden && game.state.stage==='live'},get active(){return !ui.hidden}}
 }

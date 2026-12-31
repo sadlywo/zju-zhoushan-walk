@@ -96,7 +96,7 @@ export function createLifeBook({ items, cats, save, dorms, current, go, track, r
                 : '<button class="ls-primary" data-checkin>' + (h ? '换到此床' : '确认入住') + '</button>'
           }
           </div>
-          ${taken && onsite ? '<small>休息会推进到下一时段。</small>' : ''}
+          ${taken && onsite ? '<small>回床可查看今日分数，确认过夜才会进入下一天。</small>' : ''}
         </div>
       </div>`
   }

@@ -7,6 +7,9 @@ export const serviceStarts = {
   parcel: ['parcel', -3.58, -3.12, -0.26],
   twin: ['dorm3'],
   twinNorth: ['dorm4'],
+  shop: ['market', -5.93, -1.23, 0],
+  books: ['library', 0, -3.15, 0],
+  quiet: ['dhData', -8.55, -19.18, 0],
   study: ['dhData', 0, -17.94, 0],
 }
 export const drinks = [
@@ -28,7 +31,9 @@ export function serviceSpot(room) {
   const { e, x, z } = room
   const offer = (id, name, index = 0) => ({ id, service: true, name, index, e })
   const go = (id, name) => ({ id, name, point: serviceStarts[id].slice(1) })
+  if (e.kind === 'library' && Math.abs(x) < 2.1 && z < -1.46 && z > -13.5) return offer('books', '勤工助学 · 图书归架')
   if (e.kind === 'market') {
+    if (z > -3.96 && z < -0.65 && (x > 2 || x < -5.18)) return offer('shop', '购买食品')
     if (x > 0 && z < -13.45 && z >= -16.21) return offer('coffee', '库迪小站 · 点咖啡')
     if (Math.abs(x) < 1.95 && z >= -13.45) return go('coffee', '前往库迪小站')
   }
@@ -47,6 +52,7 @@ export function serviceSpot(room) {
     )
   }
   if (e.studyDepth) {
+    if (x < -6.6 && z < -17.98 && z > -23.19) return offer('study', '单人静室 · 自习', 5)
     if (z < -15.2 && Math.abs(x) < 5.3) return offer('study', '选座自习', nearest(chairs, x, z))
     if (Math.abs(x) < 2.12 || z < -15.2) return go('study', '前往学生交流室')
   }

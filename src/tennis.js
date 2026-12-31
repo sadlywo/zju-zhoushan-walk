@@ -209,6 +209,7 @@ export function createTennis(scene, sports, walker, enter, leave) {
   return {
     start,stop,setDuels,
     near:pos=>courts.find(c=>c.near(pos)),
+    get rally(){return !ui.hidden && game.state.stage==='live'},
     get active(){return !ui.hidden},
     update(dt,time,camera){
       if (ui.hidden) return

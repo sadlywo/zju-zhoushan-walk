@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { privateSeat, quietRoom } from './quietRoom.js'
 import { local } from './kit.js'
 
 const iron = 0x273d48,
@@ -290,8 +291,8 @@ export function fitStudy(k, m) {
     }
     k.obstacle(x, -25.64, 2.44, 0.66, 0, 2.28)
   }
-  // A small reading alcove and a water dispenser on opposite sides.
-  for (const x of [-9.22, 9.22]) {
+  quietRoom(k,m,board)
+  for (const x of [9.22]) {
     const s = Math.sign(x)
     B(x, 0.26, -20.7, 1.234, 0.52, 4.912, iron)
     B(x + s * 0.491, 0.78, -20.7, 0.268, 0.831, 4.92, jade)
@@ -351,7 +352,7 @@ export function fitStudy(k, m) {
   B(0, 0.709, -20.8, 3.972, 0.046, 1.392, wood)
   for (const x of sides) for (const s of sides) B(x * 1.55, 0.381, -20.8 + s * 0.495, 0.104, 0.724, 0.103, iron)
   k.obstacle(0, -20.8, 4.12, 1.51, 0, 0.812)
-  for (const [j, [x, z, a]] of chairs.entries()) {
+  for (const [j, [x, z, a]] of [...chairs, privateSeat].entries()) {
     function b(u, y, v, w, h, d, c) {
       const [X, Z] = local(x, z, a, u, v)
       B(X, y, Z, w, h, d, c, a)
@@ -368,7 +369,7 @@ export function fitStudy(k, m) {
     for (let i = 0; i < 7; i++) b(-0.017, 0.84, 0.513 + 0.027 * i, 0.247, 0.001, 0.005, gray)
     b(0.215, 0.844, 0.633, 0.018, 0.016, 0.138, sky)
     const [X, Z] = local(x, z, a, -0.308, 0.728)
-    C(X, 0.882, Z, 0.063, 0.049, 0.142, colors[j], 16)
+    C(X, 0.882, Z, 0.063, 0.049, 0.142, colors[j]??jade, 16)
     C(X, 0.956, Z, 0.057, 0.057, 0.005, 0x49382d, 16)
     k.obstacle(x, z, 0.58, 0.574, 0, 1.06)
   }

@@ -187,5 +187,5 @@ export function createTraining({ scene, entry, walker, onComplete, completed, on
     lens.lookAt(target)
     draw()
   }
-  return { start, stop, update, get active() { return !!set } }
+  return { start, stop, update, get exerting(){ return set?.phase==='work'||set?.phase==='recovery' }, get active() { return !!set } }
 }

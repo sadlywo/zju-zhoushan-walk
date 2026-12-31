@@ -139,12 +139,28 @@ test('Real GLB crew interpolate across ±π, equip independent outfits, board, h
   assert.equal(actors.teacher.parent, scene)
   assert(actors.teacher.position.equals(home))
   assert(!player.getObjectByName('甲板救生衣').visible)
-  for (const ride of ['bike', 'kayak']) {
+  for (const ride of ['bike', 'scooter', 'kayak']) {
     actors.push('a', { ...sample, mode: 'ride', ride, steer: 0.22, phase: 0.3, effort: 0.76 })
     tick()
     player.updateMatrixWorld(true)
     assert(player.getObjectByName('hand_L').matrixWorld.elements.every(Number.isFinite))
   }
+  // Seated passengers use the student's current rig; no standing avatar is
+  // left behind, and the pose overlay releases the bones on disembarkation.
+  actors.push('a', { ...sample, mode: 'passenger' })
+  tick()
+  assert(!player.visible)
+  const vehicle = { type: 'm4', position: new T.Vector3(3, 0.06, 40), body: { rot: 0 } }
+  actors.seats(1 / 30, camera, 'z', vehicle, 'a')
+  assert(player.visible)
+  const relative = (name) => player.getObjectByName(name).getWorldPosition(new T.Vector3()).sub(vehicle.position)
+  const head = relative('head')
+  assert(Math.abs(head.x + 0.37) < 0.06 && head.y > 0.88 && head.y < 1.26, head.toArray())
+  assert(relative('foot_L').z > head.z + 0.45)
+  assert(relative('hand_R').z > head.z)
+  actors.push('a', sample)
+  tick()
+  assert(relative('head').y > 1.3)
   actors.sync([])
   assert(!player.parent)
   assert(!actors.push('a', sample))

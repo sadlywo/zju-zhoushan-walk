@@ -3,6 +3,40 @@ import { clearPath } from './encounters.js'
 import { boardingRange } from './traffic.js'
 import { gearFor, grandTourers } from './drivetrain.js'
 import { $, notify } from './ui.js'
+import { chargeRadius } from './scooter.js'
+import './scooter.css'
+
+function chargeMeter(status) {
+  const panel = document.createElement('div')
+  panel.id = 'chargeMeter'
+  panel.hidden = true
+  panel.innerHTML = '<b></b><small></small>'
+  status.append(panel)
+  const percent = panel.firstElementChild
+  const label = panel.lastElementChild
+  let previous
+  return (bike) => {
+    panel.hidden = !bike?.scooter
+    if (panel.hidden) return
+    const remaining = Math.ceil(bike.battery * 10) / 10
+    const distance = Math.ceil(bike.distanceToCharger)
+    let route
+    if (bike.charging) route = '正在充电'
+    else if (bike.docked) route = remaining === 100 ? '电量充足' : '停稳充电'
+    else {
+      const { x, z } = bike.charger
+      const bearing = Math.atan2(x - bike.body.x, z - bike.body.z)
+      const arrow = '↑↗→↘↓↙←↖'[Math.round((bike.body.rot - bearing) * 4 / Math.PI) & 7]
+      route = arrow + ' ' + bike.charger.name + ' ' + distance + ' m'
+    }
+    const title = remaining ? '⚡ ' + remaining + '%' : '没电 · 推行'
+    if (previous === title + route) return
+    previous = title + route
+    percent.textContent = title
+    label.textContent = route
+    panel.classList.toggle('empty', remaining <= 15 && !bike.charging)
+  }
+}
 
 export function transport(traffic, cycles, walls, paddling) {
   let mount = null,
@@ -12,6 +46,7 @@ export function transport(traffic, cycles, walls, paddling) {
   const status = $('#rideStatus'),
     gear = $('#gear'),
     stop = $('#brake')
+  const showCharge = chargeMeter(status)
   const controls = (v) => (v.kayak ? paddling : v.bike ? cycles : traffic)
   const range = (v) => (v.kayak ? 5.34 : boardingRange(v))
   // Keep the original parking and cycle numbers stable. A takeover changes
@@ -20,6 +55,7 @@ export function transport(traffic, cycles, walls, paddling) {
     ...traffic.cars.filter((v) => !v.body.autonomous),
     ...cycles.bikes,
     ...traffic.cars.filter((v) => v.body.autonomous),
+    ...cycles.scooters,
   ]
   const boardable = [...vehicles, ...paddling.boats]
   stop.onpointerdown = (e) => {
@@ -29,6 +65,7 @@ export function transport(traffic, cycles, walls, paddling) {
   stop.onlostpointercapture = () => (brake = false)
   function refresh(pos, mode, indoor) {
     status.hidden = !mount || mode === 2
+    showCharge(mount)
     $('#social').hidden = !!mount || mode === 2
     $('#run').hidden = !!mount
     nearby = null
@@ -76,6 +113,7 @@ export function transport(traffic, cycles, walls, paddling) {
       if (mount) return mount.kayak ? '返岸下艇' : '下车'
       if (!canEnter()) return ''
       if (nearby.kayak) return '上艇 · 0' + nearby.number
+      if (nearby.scooter) return nearby.body.fallen ? '扶起电瓶车' : '骑电瓶车'
       if (nearby.bike) return nearby.body.fallen ? '扶起骑行' : '骑单车'
       if (nearby.model?.label) return (nearby.body.autonomous ? '接管 ' : '驾驶 ') + nearby.model.label
       if (nearby.body.autonomous) return nearby.type === 'bus' ? '接管巴士' : '接管车辆'
@@ -105,7 +143,7 @@ export function transport(traffic, cycles, walls, paddling) {
       if (!canEnter() || !clearPath(current, nearby.position, walls, nearby.body)) return false
       const takeover = nearby.body?.autonomous
       if (!controls(nearby).enter(nearby)) {
-        if (nearby.body?.fallen) notify('请等单车停稳、周围腾出空间再扶起')
+        if (nearby.body?.fallen) notify('请等车辆停稳、周围腾出空间再扶起')
         return false
       }
       preferred = null
@@ -113,7 +151,8 @@ export function transport(traffic, cycles, walls, paddling) {
       nearby = null
       stop.querySelector('span').textContent = mount.kayak ? '停艇' : '刹车'
       const nearGate = mount.type === 'm4' && mount.position.distanceToSquared({ x: -9.2, y: 0, z: 316.2 }) < 4
-      if (!mount.kayak) notify((takeover ? '已接管 ' : '') + mount.name +
+      if (mount.scooter) notify(mount.name + ' · 充电桩 ' + chargeRadius + ' 米内停稳自动充电')
+      else if (!mount.kayak) notify((takeover ? '已接管 ' : '') + mount.name +
         (nearGate ? ' · 先向左转，从石墙左侧入校' : ' · 前后移动，左右转向'))
       return true
     },

@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { vesselKit } from './zijinVesselKit.js'
+import { scooterModel, moveScooter } from './scooterModel.js'
 
 // Float panels, reflective tape, straps and a radio are rigid in chest space.
 // Bake both colourways once and reuse the same geometry for all crew members.
@@ -121,6 +122,7 @@ function car(scene, type) {
   return group
 }
 export function copyVehicle(scene, type) {
+  if (type === 'scooter') return scooterModel(0x30d3c0)
   if (Object.hasOwn(carSize, type)) return car(scene, type)
   const name =
     type === 'bike'
@@ -145,7 +147,15 @@ export function copyVehicle(scene, type) {
 
 export function moveVehicle(model, state) {
   const { ride, spin, phase, steer, paint } = state
-  if (ride === 'bike') {
+  if (ride === 'scooter') {
+    moveScooter(model, state)
+    if (model.userData.paint !== paint) {
+      model.traverse((mesh) => {
+        if (mesh.name === '烤漆') mesh.material.color.setHex(paint)
+      })
+      model.userData.paint = paint
+    }
+  } else if (ride === 'bike') {
     const [, front, rear, crank] = model.children
     front.rotation.y = steer
     front.children[1].rotation.x = rear.rotation.x = spin

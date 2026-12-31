@@ -1,5 +1,6 @@
 import { donghaiFootprints } from './donghai.js'
 import { portRoads, portRoadAt, seaOpening, quays, worldPoint, harbor, islands, quayAngle } from './harbor.js'
+import { chargingSites } from './scooter.js'
 import { pavilionX, zhihaiDoor } from './libraryBase.js'
 import { programs, roomName } from './rooms.js'
 import { dormRooms } from './dorms.js'
@@ -253,6 +254,19 @@ export function setupMap(data, jump, entries, visit, vehicles, locateVehicle, ca
       g.lineWidth = 2
       g.stroke()
     }
+    if (!campus) for (const {x,z} of chargingSites) {
+      g.save()
+      g.translate(x,z)
+      g.scale(1/scale,1/scale)
+      g.fillStyle='#066b59'
+      g.beginPath()
+      g.arc(0,0,isBig?8:5,0,2*Math.PI)
+      g.fill()
+      g.fillStyle='#fff9b8'
+      g.beginPath()
+      g.moveTo(1,-5);g.lineTo(-3,1);g.lineTo(0,1);g.lineTo(-1,5);g.lineTo(3,-1);g.lineTo(0,-1);g.fill()
+      g.restore()
+    }
     if (crewPins && heading!==null)for(const {x,z,name} of crewPins.values()){
       g.save()
       g.translate(x,z)
@@ -452,7 +466,7 @@ export function setupMap(data, jump, entries, visit, vehicles, locateVehicle, ca
         const { x, z } = v.position
         if (!campus && v.drawExotic) dot.classList.toggle('atGate', Math.abs(x) < 27 && z > 296 && z < 330)
         placePin(dot, x, z)
-        const tag = v.body.fallen ? '已倒地' : v.type === 'm4' ? '主车' : v.drawExotic ? '超跑' : v.body.autonomous ? '可接管' : v.bike ? '单车' : '停放'
+        const tag = v.body.fallen ? '已倒地' : v.scooter ? '电瓶车 '+Math.round(v.battery)+'%' : v.type === 'm4' ? '主车' : v.drawExotic ? '超跑' : v.body.autonomous ? '可接管' : v.bike ? '单车' : '停放'
         row.dataset.status = dot.dataset.status = v.body.driven ? '驾驶中' : tag
         row.querySelector('b').textContent =
           row.dataset.status + ' · ' + Math.round(Math.hypot(cx - x, cz - z)) + ' m'
@@ -470,8 +484,9 @@ export function setupMap(data, jump, entries, visit, vehicles, locateVehicle, ca
     let found = 0
     entries.forEach((e, i) => {
       const aliases = [e.name, buildingName(e.name), ...programs[e.kind].slice(0, 3)]
-      if(e.kind==='market') aliases.push('教超','库迪小站','咖啡','COTTI')
-      if(e.studyDepth) aliases.push('自习','学生休息交流室','会议桌')
+      if(e.kind==='library')aliases.push('归架','勤工助学')
+      if(e.kind==='market') aliases.push('食品','教超','库迪小站','咖啡','COTTI')
+      if(e.studyDepth) aliases.push('自习','学生休息交流室','单人静室','私密自习室','会议桌')
       if(e.kind==='canteen') aliases.push('食堂','点菜','海鲜小炒')
       if(e.kind==='parcel') aliases.push('取件','包裹','快递')
       if (e.residence) aliases.push('宿舍', '两人间', '三人间', ...dormRooms(e.kind).map(r => r.name))
@@ -493,7 +508,8 @@ export function setupMap(data, jump, entries, visit, vehicles, locateVehicle, ca
     const row = document.createElement('div')
     const dot = document.createElement('button')
     const label = e.twinDepth ? '入住登记 · 101–106 · 103–106 双人间' : e.residence ? '入住登记 · 101–104 · 两人间 / 三人间' :
-      e.studyDepth ? '观测数据 · 海洋浮标 · 学生交流室自习' : e.kind==='market' ? '库迪小站 · 鲜食 · 文具日用' :
+      !campus && e.kind==='library' ? '勤工助学 · 图书归架 · 开架书库' :
+      e.studyDepth ? '观测数据 · 交流室 · 单人静室' : e.kind==='market' ? '库迪小站 · 鲜食 · 文具日用' :
       e.kind==='canteen' ? '学生食堂 · 入口左侧海鲜小炒' :
       programs[e.kind].slice(0, 2).filter(Boolean).join(' · ') + (e.gym ? ' · 二楼篮球场' : '')
     const name = !campus && e.kind === 'medical' ? '校医院（医务楼）' : e.name
@@ -725,7 +741,7 @@ function floorPlan(canvas, { e, x, z }, heading, deck) {
       g.fillRect(-5,-26,10,10)
       g.fillStyle='#142d41'
       g.fillText('交流室 · 自习',0,-20,9.5)
-      g.fillText('资料',-7.7,-20,4)
+      g.fillText('静室',-7.7,-20,4)
       g.fillText('茶歇',7.7,-20,4)
     }
   } else {

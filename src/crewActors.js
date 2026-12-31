@@ -5,14 +5,16 @@ import { defaultFace, faces, updatePortrait } from './faces.js'
 import { strideLength } from './walker.js'
 import { createJumpPose } from './jump.js'
 import { createGesture } from './gestures.js'
-import { createCyclist } from './cycling.js'
+import { createCyclist, createRiderRig } from './cycling.js'
 import { createPaddler } from './paddling.js'
+import { driverSeat } from './drivetrain.js'
+import { grade } from './garage.js'
 import { worldPoint } from './harbor.js'
 import { cleanName, crewLimit } from './crewLink.js'
 import { crewTag, copyVehicle, issueVest, moveVehicle } from './crewActorGear.js'
 
-const modes = new Set(['walk', 'ride', 'jump', 'wave', 'punch', 'kick', 'football', 'lab', 'inside'])
-const rides = new Set(['bike', 'kayak', 'bus', 'sedan', 'suv', 'm4', 'veloce', 'fulmine', 'brezza', 'ombra', 'lunga'])
+const modes = new Set(['walk', 'ride', 'passenger', 'jump', 'wave', 'punch', 'kick', 'football', 'lab', 'inside'])
+const rides = new Set(['bike', 'scooter', 'kayak', 'bus', 'sedan', 'suv', 'm4', 'veloce', 'fulmine', 'brezza', 'ombra', 'lunga'])
 const gestures = new Set(['wave', 'punch', 'kick', 'football'])
 const { clamp, damp, smoothstep } = T.MathUtils
 const { atan2, sin, cos, PI } = Math
@@ -58,6 +60,7 @@ export function crewSnapshot(p) {
     state.steer = limit(p.steer, -1, 1)
     state.effort = limit(p.effort, 0, 1)
     state.paint = Math.round(limit(p.paint, 0, 0xffffff, 0x366996))
+    if (typeof p.guest === 'string' && p.guest.length > 0 && p.guest.length <= 128) state.guest = p.guest
   } else if (p.mode === 'jump') {
     state.lift = limit(p.lift, 0, 4)
     state.tuck = limit(p.tuck, 0, 1)
@@ -87,6 +90,35 @@ const instructor = {
   aboard: false,
 }
 
+// Solve in the same +Z frame as the cockpit. Mirror only the seat anchor
+// across the centre console; the passenger rests both hands on their lap.
+function frontSeat(body) {
+  const { start, reset, torso, bones, aim, reach } = createRiderRig(body)
+  const goal = new T.Vector3(), pole = new T.Vector3(), side = new T.Vector3(-1, 0, 0)
+  function apply([x, eye, z], clock) {
+    const h = eye - 0.685
+    start(-x, h, z + 0.044)
+    torso('hips', -0.12, 0, 0)
+    torso('spine', -0.16, 0, 0)
+    torso('spine1', -0.14, 0, 0)
+    torso('chest', -0.09, 0, 0)
+    torso('neck', 0.08, 0, 0)
+    torso('head', 0.04, 0.12 * sin(clock * 0.85), 0)
+    for (const s of [-1, 1]) {
+      const part = (name) => bones.get(name + (s > 0 ? '_L' : '_R'))
+      const hand = part('hand'), foot = part('foot')
+      goal.set(-x + s * 0.13, Math.max(0.205, h - 0.33), z + 0.68)
+      reach(part('thigh'), part('calf'), foot, goal, pole.set(0.17 * s, 1, 0.25), side)
+      aim(foot, pole.set(0, -0.49, 1), side)
+      aim(part('toe'), pole.set(0, -0.05, 1), side)
+      goal.set(-x + s * 0.116, h + 0.14, z + 0.34)
+      reach(part('upperarm'), part('forearm'), hand, goal, pole.set(0.5 * s, -1, -0.65), side)
+      aim(hand, pole.set(-0.14 * s, -0.23, 1), side)
+    }
+  }
+  return { apply, reset }
+}
+
 function actor(scene, base, clips, teacher = false) {
   const root = new T.Group(),
     body = clone(base)
@@ -112,7 +144,7 @@ function actor(scene, base, clips, teacher = false) {
     jump = createJumpPose(body.children[0]),
     cycle = createCyclist(body)
   const models = new Map()
-  let paddle,
+  let paddle, seat,
     extras,
     vehicle,
     uniform,
@@ -131,21 +163,23 @@ function actor(scene, base, clips, teacher = false) {
     height = tuck = motion = gestureAge = phase = spin = stride = 0
     previousMode = null
   }
-  function animate(dt, s, name, onDeck) {
+  function animate(dt, s, name, onDeck, chair) {
     const ride = onDeck ? null : s.ride
-    const car = ride && ride !== 'bike' && ride !== 'kayak'
+    const car = ride && ride !== 'bike' && ride !== 'scooter' && ride !== 'kayak'
     if (vehicle) vehicle.visible = false
     if (ride) {
       if (!models.has(ride)) {
         const obj = copyVehicle(scene, ride)
         if (obj) {
+          const driver = obj.getObjectByName('Driver')
+          if (driver) driver.visible = true
           models.set(ride, obj)
           root.add(obj)
         }
       }
       vehicle = models.get(ride)
       if (vehicle) {
-        spin += (dt * s.speed) / (ride === 'bus' ? 0.402 : 0.345)
+        spin += (dt * s.speed) / (ride === 'bus' ? 0.402 : ride === 'scooter' ? 0.235 : 0.345)
         phase += angle(s.phase - phase) * (1 - Math.exp(-19 * dt))
         moveVehicle(vehicle, { ...s, spin, phase })
         vehicle.visible = true
@@ -156,6 +190,7 @@ function actor(scene, base, clips, teacher = false) {
     if (body.visible) {
       gesture.reset()
       cycle.reset()
+      seat?.reset()
       paddle?.reset()
       jump.reset()
       const o = s.outfit
@@ -182,7 +217,8 @@ function actor(scene, base, clips, teacher = false) {
       if (gestures.has(s.mode)) gesture.apply(s.mode, Math.max(s.time ?? 0, gestureAge))
       height = damp(height, s.lift ?? 0, 24, dt)
       tuck = damp(tuck, s.tuck ?? 0, 22, dt)
-      if (ride === 'bike') cycle.apply(phase, s.steer)
+      if (chair) (seat ??= frontSeat(body)).apply(chair, clock)
+      else if (ride === 'bike' || ride === 'scooter') cycle.apply(phase, s.steer, ride === 'scooter')
       else if (ride === 'kayak') {
         if (!paddle) {
           extras = new T.Group()
@@ -192,10 +228,11 @@ function actor(scene, base, clips, teacher = false) {
         paddle.apply({ ...s, phase }, true)
       } else if (!onDeck && (height > 0.002 || s.compression)) jump.apply(height, tuck, s.compression ?? 0)
       vest.visible = teacher || onDeck || ride === 'kayak'
-      if (bag) bag.visible = !vest.visible && o.pack
+      if (bag) bag.visible = !chair && !vest.visible && o.pack
       updatePortrait(body, dt, s.mode === 'wave', teacher ? 0.28 : 0)
     }
     root.name = name
+    if (chair) tag.sprite.visible = false
     tag.sprite.position.y = (ride === 'bus' ? 3.15 : ride === 'kayak' ? 1.48 : 2.12) + height
   }
   function label(camera, distance, aboard) {
@@ -226,7 +263,13 @@ export function createCrewActors({ scene, walker, getOutfit, teacherName = instr
     nearby = false
   const seenFrom = new T.Vector3(),
     destination = new T.Vector3()
+  const obscured = new Set()
+  function restoreCars() {
+    for (const car of obscured) car.visible = true
+    obscured.clear()
+  }
   function sync(ids) {
+    restoreCars()
     const active = new Set(
       ids.filter((id) => typeof id === 'string' && id.length > 0 && id.length <= 128).slice(0, crewLimit - 1),
     )
@@ -331,7 +374,7 @@ export function createCrewActors({ scene, walker, getOutfit, teacherName = instr
       const s = p.snapshot
       if (!s) continue
       const d = p.target.distanceTo(camera.position)
-      if (id === hiddenOpponent || (s.aboard ? !boat : d > 150)) {
+      if (s.mode === 'passenger' || id === hiddenOpponent || (s.aboard ? !boat : d > 150)) {
         if (p.avatar) p.avatar.root.visible = false
         p.first = true
         continue
@@ -358,10 +401,77 @@ export function createCrewActors({ scene, walker, getOutfit, teacherName = instr
       const k = p.first || obj.position.distanceToSquared(destination) > 15 ** 2 ? 1 : 1 - Math.exp(-13 * dt)
       p.first = false
       obj.position.lerp(destination, k)
+      obj.rotation.x = obj.rotation.z = 0
       obj.rotation.y += angle(PI - s.yaw - obj.rotation.y) * k
       a.animate(dt, s, name, false)
       a.label(camera, d, false)
     }
   }
-  return { sync, push, update, teacher, pack }
+  function vehicle(id) {
+    const p = players.get(id)
+    if (p?.snapshot?.mode === 'ride' && p.avatar?.root.visible) return p.avatar.root
+  }
+  function cabin(id, type) {
+    if (!driverSeat({ type })) return
+    const key = 'traffic/' + (type === 'm4' ? 'M4' : type)
+    const model = vehicle(id)?.getObjectByName(key)
+    if (!model) return
+    // Do not change the glass material shared with the local fleet.
+    const windows = []
+    model.traverse(o => {
+      if (o.visible && o.material?.isMeshPhongMaterial && o.material.transparent) windows.push(o)
+    })
+    return {
+      inside(value) { for (const pane of windows) pane.visible = !value },
+      restore() {
+        for (const pane of windows) pane.visible = true
+      },
+    }
+  }
+  function seats(dt, camera, self, car, guest, driver, overlaps) {
+    restoreCars()
+    // A seat uses the driver's *interpolated* transform, never the previous
+    // passenger packet. Both stay together through turns and packet jitter.
+    function show(id, type, at, rot) {
+      const chair = driverSeat({ type })
+      const d = at.distanceToSquared(camera.position)
+      if (!chair || d > 45 ** 2 || (id === self && d < 2.25)) return
+      const p = players.get(id)
+      let a, state
+      if (id === self) {
+        a = local ??= actor(scene, base, walker.clips)
+        state = { mode: 'passenger', speed: 0, outfit: lastOutfit, name: '我' }
+      } else {
+        state = p?.snapshot
+        if (state?.mode !== 'passenger') return
+        a = p.avatar ??= reserve.pop() ?? actor(scene, base, walker.clips)
+      }
+      const obj = a.root
+      if (obj.parent !== scene) scene.add(obj)
+      obj.position.copy(at)
+      const tilt = grade(at.x, at.z)
+      obj.rotation.set(-tilt * cos(rot), rot, tilt * sin(rot), 'YXZ')
+      obj.visible = true
+      a.animate(dt, state, state.name, false, chair)
+    }
+    if (guest && car) show(guest, car.type, car.position, car.body.rot)
+    for (const [id, p] of players) {
+      const model = vehicle(id)
+      if (!model) continue
+      // A player getting out beside the point of departure may still be
+      // looking at two overlapping copies of the same parked sports car.
+      const type = p.snapshot.ride
+      if (driverSeat({ type }) && overlaps?.(p.snapshot)) {
+        const key = 'traffic/' + (type === 'm4' ? 'M4' : type)
+        const parked = scene.children.find(o => o.name === key && o.visible)
+        if (parked) {
+          parked.visible = false
+          obscured.add(parked)
+        }
+      }
+      const who = driver === id ? self : p.snapshot.guest
+      if (who && (who !== self || driver === id)) show(who, p.snapshot.ride, model.position, model.rotation.y)
+    }
+  }
+  return { sync, push, update, teacher, pack, vehicle, seats, cabin }
 }

@@ -15,6 +15,56 @@
   color: #86ffe2;
   background: #248d8254;
 }
+#carpool:not([hidden]) {
+  position: fixed;
+  z-index: 9;
+  top: max(124px, 18vh);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  background: #10344fed;
+  padding: 6px;
+  border: 1px solid #ffffff2b;
+  border-radius: 20px;
+  box-shadow: 0 6px 18px #0b25344a;
+  font-size: 13px;
+  color: white;
+  font-variant-numeric: tabular-nums;
+}
+body.activity #carpool:not([hidden]) {
+  top: max(14px, env(safe-area-inset-top));
+}
+@media (min-width: 841px) and (min-height: 521px) and (pointer: fine) {
+  body:not(.activity):has(#rideStatus:not([hidden])) #carpool:not([hidden]) {
+    top: calc(var(--edge) + 128px);
+    left: auto;
+    right: var(--edge);
+    transform: none;
+  }
+}
+#carpool span {
+  padding: 5px 8px;
+}
+#carpool button:not([hidden]) {
+  background: #85f1d8;
+  color: #103449;
+  border-radius: 16px;
+  padding: 9px 13px;
+  font-weight: 600;
+}
+#carpool button:last-child {
+  color: white;
+  background: #ffffff24;
+}
+#carpool button:hover {
+  filter: brightness(1.14);
+}
 #crewDialog {
   border: 0;
   border-radius: 24px;

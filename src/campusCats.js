@@ -26,7 +26,8 @@ export function placeCat(spec, entry, lane) {
   const centre = lane * 2.83
   const depth = lane ? 2.08 : 2.98
   const [x, z] = pointAt(entry, centre, depth)
-  return { ...spec, entry, lane, centre, depth, x, z }
+  // Both the shop apron and covered entrances sit 12 mm below the tiles.
+  return { ...spec, entry, lane, centre, depth, x, y: entry.base - 0.012, z }
 }
 
 export function createColony(scene, entries, make, random = Math.random) {
@@ -41,7 +42,7 @@ export function createColony(scene, entries, make, random = Math.random) {
     cat.pace = 0
     cat.timer = 1 + random() * 3
     cat.angle = site.rot + PI
-    cat.root.position.set(cat.x, site.kind === 'market' ? 0.048 : site.base, cat.z)
+    cat.root.position.set(cat.x, cat.y, cat.z)
     cat.root.rotation.y = cat.angle
   }
   // Draw once per visit, without replacement in groups of three. The
@@ -69,7 +70,7 @@ export function createColony(scene, entries, make, random = Math.random) {
         if (hypot(cat.x - pos.x, cat.z - pos.z) < 65) {
           const original = placeCat(cat, prev, cat.lane)
           Object.assign(cat, original)
-          p.set(cat.x, prev.base, cat.z)
+          p.set(cat.x, cat.y, cat.z)
         }
       }
       cat.root.visible = d < 52
