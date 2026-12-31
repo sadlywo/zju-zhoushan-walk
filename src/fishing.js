@@ -3,6 +3,7 @@ import { createAngling, baits } from './angling.js'
 import { fishSpecies } from './fishSpecies.js'
 import { createFishModel } from './fishModel.js'
 import { fishingRig } from './fishingRig.js'
+import { turntable } from './fishTurntable.js'
 import sites from './lakeSites.json' with { type: 'json' }
 import './fishing.css'
 
@@ -23,24 +24,48 @@ function makeTank(canvas) {
   rim.position.set(-2,1,-2)
   scene.add(key,rim,new T.HemisphereLight(0xf2ffff,0xc3dbff,1.32))
   const camera = new T.PerspectiveCamera(32,1,.01,12)
-  let model, previous, angle=0, drag, entered, trophy
+  let model, previous, view, last, trophy, swimTime
+  const controls = canvas.parentNode.querySelector('.fishOrbit')
+  const toggle = controls.querySelector('[data-view="spin"]')
+  const degrees = controls.querySelector('output')
+  const points = new Map()
+  const gap = () => {
+    const [a,b] = points.values()
+    return Math.hypot(a.x-b.x,a.y-b.y)
+  }
+  controls.onclick = e => {
+    const op = e.target.closest('button')?.dataset.view
+    if (op === 'spin') view.toggle()
+    if (op === 'head') view.detail(.33)
+    if (op === 'tail') view.detail(-.33)
+    if (op === 'all') view.detail(0)
+  }
+  canvas.onwheel = e => {
+    e.preventDefault()
+    view.magnify(Math.exp(-e.deltaY*.002))
+  }
   const silhouette = new T.Box3()
   canvas.onpointerdown = e => {
     canvas.setPointerCapture(e.pointerId)
-    drag=e.clientX
+    points.set(e.pointerId, {x:e.clientX,y:e.clientY})
   }
-  canvas.onlostpointercapture = () => { drag = null }
+  canvas.onlostpointercapture = e => points.delete(e.pointerId)
   canvas.onpointermove = e => {
-    if (drag==null) return
-    angle += (e.clientX-drag)*.013
-    drag=e.clientX
+    const p = points.get(e.pointerId)
+    if (!p) return
+    const old = points.size === 2 ? gap() : 0
+    if (!old) view.drag(e.clientX-p.x,e.clientY-p.y)
+    p.x = e.clientX
+    p.y = e.clientY
+    if (old) view.magnify(gap()/old)
   }
   return {
     show(species, landed) {
       trophy=landed
-      angle=0
-      drag=null
-      entered=null
+      view=turntable(!matchMedia('(prefers-reduced-motion: reduce)').matches)
+      points.clear()
+      last=null
+      swimTime=0
       if (previous===species) return
       if (model) {
         scene.remove(model)
@@ -54,23 +79,34 @@ function makeTank(canvas) {
     draw(time) {
       const w=canvas.clientWidth, h=canvas.clientHeight
       if (!w || !h) return
-      if (canvas.width!==w*2 || canvas.height!==h*2 || entered===null) {
-        renderer.setSize(w*2,h*2,false)
+      const ratio = Math.min(2, 2048/w)
+      if (canvas.width!==Math.floor(w*ratio) || canvas.height!==Math.floor(h*ratio) || last===null) {
+        renderer.setSize(w*ratio,h*ratio,false)
         camera.aspect=w/h
         // A longer lens keeps deep-bodied fish and the tail in frame when
         // turned end-on. Leave room for the ticks and the drag hint.
         const height = silhouette.max.y - silhouette.min.y
-        const halfHeight = Math.max(.6/camera.aspect, height*.68, .29)
+        const halfHeight = Math.max(.59/camera.aspect, height*.69, .24)
         camera.fov=trophy ? 16 : 32
         camera.position.z=trophy ? halfHeight/Math.tan(T.MathUtils.degToRad(camera.fov/2)) : Math.max(1.16,2.24/camera.aspect)
         camera.updateProjectionMatrix()
       }
-      entered ??= time
-      const t = time-entered
-      const intro = trophy ? Math.exp(-4*t) : 0
-      model.rotation.y = angle + .18*Math.sin(t*1.04) - .66*intro
-      model.position.y = trophy ? -.5*(silhouette.min.y+silhouette.max.y)+.008*Math.sin(1.8*t) : 0
-      model.userData.swim(t*3,.52+.4*intro)
+      const dt = time - (last ?? time)
+      last=time
+      const { angle, pitch, zoom, focus } = view.step(dt)
+      const degree = Math.round(T.MathUtils.euclideanModulo(angle*180/Math.PI,360))%360+'°'
+      if (degrees.textContent !== degree) degrees.textContent=degree
+      const caption = view.playing ? '暂停' : '旋转'
+      if (toggle.textContent!==caption) toggle.textContent=caption
+      if (view.playing) swimTime+=dt
+      model.rotation.set(pitch,angle,0,'XYZ')
+      model.position.y = -.5*(silhouette.min.y+silhouette.max.y)
+      model.userData.swim(swimTime*3,.42)
+      camera.position.x=focus*Math.cos(angle)
+      if (camera.zoom!==zoom) {
+        camera.zoom=zoom
+        camera.updateProjectionMatrix()
+      }
       renderer.render(scene,camera)
     },
   }
@@ -114,7 +150,14 @@ export function createFishing(scene, move, leave) {
           <div class="fishInfo">
             <div class="fishStage">
               <canvas id="fishTank" aria-label="可拖动旋转的三维鱼模型"></canvas>
-              <small>拖动鱼身旋转查看</small>
+              <div class="fishOrbit">
+                <output>0°</output>
+                <button data-view="spin">暂停</button>
+                <button data-view="head">鱼头</button>
+                <button data-view="tail">尾鳍</button>
+                <button data-view="all">全身</button>
+              </div>
+              <small>360° 观鱼 · 拖动翻转 · 滚轮或双指缩放</small>
             </div>
             <div class="fishDetails">
               <div id="fishName"></div><div id="fishNumbers"></div>

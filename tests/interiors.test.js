@@ -7,6 +7,7 @@ import { hallViews } from '../src/halls.js'
 import { fitRoom, furnishedRoom, insideEntry, pointAt, programs, relative, roomName } from '../src/rooms.js'
 import { moveWithCollisions } from '../src/walker.js'
 import { gym, gymCourt, gymFloor, gymStart } from '../src/gym.js'
+import { stations, closestStation } from '../src/gymFloor.js'
 import { courtFor } from '../src/court.js'
 
 const campus = JSON.parse(readFileSync(new URL('../src/osm.json', import.meta.url)))
@@ -25,7 +26,7 @@ const kit = {
 }
 
 const entries = architecture(kit, campus, ground)
-const rooms = entries.filter((e) => e.half > 10 && !e.hall)
+const rooms = entries.filter((e) => e.half > 10 && !e.hall && !e.gym)
 const halls = entries.filter((e) => e.hall)
 const passages = entries.filter((e) => e.passage)
 
@@ -78,8 +79,8 @@ test('34 个实际入口可从室外步行进入门厅再原路离开', () => {
   }
 })
 
-test('23 个双侧门厅的 46 间房均可穿过房门和家具中间的通道往返', () => {
-  assert.equal(rooms.length, 23)
+test('22 个双侧门厅的 44 间房均可穿过房门和家具中间的通道往返', () => {
+  assert.equal(rooms.length, 22)
   for (const e of rooms) {
     const { walk } = visitor(e)
     walk(0, -2.35)
@@ -94,6 +95,30 @@ test('23 个双侧门厅的 46 间房均可穿过房门和家具中间的通道�
     }
     walk(0, 4.8)
   }
+})
+
+test('体育馆一楼能步行到三张球台和三组器械，沿后通道和落地窗返回', () => {
+  const e=entries.find(entry=>entry.gym)
+  assert.equal(e.half,19.5)
+  const {walk,attempt}=visitor(e)
+  walk(0,-2.45)
+  for (const s of stations) {
+    walk(s.x,-2.45)
+    const [x,z]=walk(s.x,s.stand)
+    assert(insideEntry(e,x,z))
+    assert.equal(closestStation({e,x,z}),s)
+    assert.equal(roomName(e,x,z),programs.sport[+(x>0)])
+    assert(attempt(s.x,s.z)[1]>s.z+.4)
+    walk(s.x,-2.45)
+  }
+  for (const s of [-1,1]) {
+    walk(s*3.5,-2.45)
+    walk(s*3.5,-13.68)
+    walk(s*17.77,-13.68)
+    walk(s*17.77,-2.45)
+    walk(0,-2.45)
+  }
+  assert(!insideEntry(e,...walk(0,4.8)))
 })
 
 test('体育馆中间楼梯有两个梯段和平台，从入口可步行到二楼球场四角再返回一楼', () => {

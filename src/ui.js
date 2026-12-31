@@ -9,6 +9,8 @@ import { contacts } from './contacts.js'
 import { faces } from './faces.js'
 import sites from './lakeSites.json' with { type: 'json' }
 const icons = {
+  weight: '<path d="M2 10v4m3-7v10m3-12v14m8-14v14m3-12v10m3-7v4M8 12h8"/>',
+  paw: '<ellipse cx="4" cy="10" rx="1.6" ry="2.4"/><ellipse cx="9" cy="6" rx="1.6" ry="2.4"/><ellipse cx="15" cy="6" rx="1.6" ry="2.4"/><ellipse cx="20" cy="10" rx="1.6" ry="2.4"/><path d="M6 15q6-10 12 0c4 7-2 6-6 5s-10 2-6-5Z"/>',
   moon: '<path d="M20 15a9 9 0 0 1-11-11A9 9 0 1 0 20 15Zm-2-13v6m-3-3h6"/>',
   beacon: '<path d="M5 21h14M8 21l1-10h6l1 10M7 11h10M9 10V6h6v4M8 6l4-4 4 4M2 6l4 2-4 2m20-4-4 2 4 2M9 16l6-2"/>',
   kayak:
@@ -434,7 +436,7 @@ export function setupMap(data, jump, entries, visit, vehicles, locateVehicle, ca
     entries.forEach((e, i) => {
       const aliases = [e.name, buildingName(e.name), ...programs[e.kind].slice(0, 3)]
       if (e.residence) aliases.push('宿舍', '两人间', '三人间', ...dormRooms(e.kind).map(r => r.name))
-      if (e.gym) aliases.push('二楼篮球场', '2F', '二层')
+      if (e.gym) aliases.push('二楼篮球场', '2F', '二层', '乒乓球', '健身房', '卧推', '硬拉', '划船')
       const hide = !aliases.join(' ').toLowerCase().includes(q)
       rows[i].hidden = $('#entryDots').children[i].hidden = hide
       if (!hide) found++
@@ -640,6 +642,15 @@ function floorPlan(canvas, { e, x, z }, heading, deck) {
       g.fillText('↑ 2F', 0, -13.9, 4)
     }
     for (const s of [-1, 1]) {
+      if (e.gym) {
+        g.fillStyle = s < 0 ? '#8ecfcb' : '#ecbe8a'
+        g.fillRect(s * 10.8 - 8.3, -15, 16.6, 10)
+        g.fillStyle = '#18394a'
+        g.fillText(roomPrograms[+(s > 0)], s * 10.8, -12.1, 12)
+        for (let i = 0; i < 3; i++)
+          g.fillText((s < 0 ? ['03','02','01'] : ['卧推','硬拉','划船'])[i], s * 10.8 + (i - 1) * 5, -7.8, 4.2)
+        continue
+      }
       g.fillStyle = '#72acb4'
       g.fillRect(s * 6.4 - 4, -15, 8, 10)
       g.fillStyle = '#e2f0eb'

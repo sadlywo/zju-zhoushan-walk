@@ -49,4 +49,20 @@ export const contacts = [
     reply: '先面向篮筐。近投可以轻点投篮，拉远以后要按住蓄力，等指针进了目标区再松开。',
     activity: 'basketball', action: '去罚球位',
   },
+  {
+    name: '林跃', role: '健身社教练', place: '体育馆东侧门廊',
+    x: 204.2, z: -20.7, yaw: -.96, look: 1, face: 0, gear: 'cap', shirt: 0x146579,
+    greeting: '一楼右边是健身房，我给你留了三个训练位。左边的球台也空着，练完想来一局吗？',
+    question: '怎样完成一组？',
+    reply: '卧推和硬拉各做三次。看着计时条，进绿色区就松开。划船先按 A 再按 D，左、右各做两次。每次动作回到起点才计数。',
+    mission: 'fitness',
+  },
+  {
+    name: '小榆', role: '校园猫志愿者', place: '教育超市东侧',
+    x: 117.47, z: -303.27, yaw: -.79, look: 2, face: 4, gear: 'bag', shirt: 0xf1a683,
+    greeting: '门口那只橘白猫叫金桔，刚才一直跟着我。你蹲下来打个招呼吧，它熟了会用脑袋蹭你。',
+    question: '金桔不在这里怎么办？',
+    reply: '隔壁还有拿铁和墨点，宿舍楼下也有猫。你可以按 I 翻开生活手账去找它们。哪只愿意让你摸都算。',
+    mission: 'pet',
+  },
 ]

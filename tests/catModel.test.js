@@ -97,6 +97,35 @@ test('步态落脚、尾巴摆动和眯眼蹭手不改变寻路位置', async (t
   }
 })
 
+test('四种猫近景绒毛跟随骨骼，退出特写即释放额外网格', async (t) => {
+  const make = await offlineFactory(t)
+  for (let breed = 0; breed < breeds.length; breed++) {
+    const { root, portrait, animate } = make(breed, breed)
+    const body = root.getObjectByName('CampusCat')
+    assert.equal(root.getObjectByName('近景绒毛'), undefined)
+    portrait(true)
+    const fur = root.getObjectByName('近景绒毛')
+    assert.equal(fur.skeleton, body.skeleton)
+    const { position, skinWeight } = fur.geometry.attributes
+    assert.ok(position.count > 45000)
+    assert.equal(skinWeight.count, position.count)
+    portrait(true)
+    assert.equal(root.getObjectsByProperty('name', '近景绒毛').length, 1)
+    animate(0.3, 0.36, 0.8)
+    root.updateMatrixWorld(true)
+    const p = new Vector3()
+    for (let i = 0; i < position.count; i += 193) {
+      assert.ok(fur.getVertexPosition(i, p).length() < 0.75)
+    }
+    let released = 0
+    fur.geometry.addEventListener('dispose', () => released++)
+    fur.material.addEventListener('dispose', () => released++)
+    portrait(false)
+    assert.equal(released, 2)
+    assert.equal(root.getObjectByName('近景绒毛'), undefined)
+  }
+})
+
 test('猫咪模型下载失败也保留可互动的备用猫', async (t) => {
   t.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 404 }))
   t.mock.method(console, 'warn', () => {})

@@ -159,7 +159,7 @@
 }
 .mission-list {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
 }
 .mission-list article {
@@ -173,6 +173,17 @@
 }
 .mission-list article.current {
   border-color: #178c84;
+}
+.mission-list [data-job="fitness"], .mission-list [data-job="pet"] {
+  background: linear-gradient(135deg, #fff, #e3f6ef);
+}
+#missionBoard .main-tag {
+  font-size: 11px;
+  background: #14665c;
+  color: white;
+  padding: 3px 6px;
+  border-radius: 5px;
+  letter-spacing: 1px;
 }
 #missionBoard [data-job="beacon"] {
   background: radial-gradient(ellipse at top right, #246679, transparent 68%), #102e49;

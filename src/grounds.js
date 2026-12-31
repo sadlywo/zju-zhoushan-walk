@@ -4,6 +4,7 @@ import { texture, random, PI, local, canvasMap } from './kit.js'
 import { createForest } from './forest.js'
 import { createLandscape } from './landscape.js'
 import { placeLake, shadeLake } from './qizhenLake.js'
+import { CHOIR } from './locations.js'
 import sites from './lakeSites.json' with { type: 'json' }
 import { buildGarage, rampHole, garageHeight } from './garage.js'
 import { donghaiGround, plantDonghai } from './donghai.js'
@@ -714,6 +715,8 @@ function flowers(scene, lake) {
     const x = gate ? -15 + rand() * 24 : 186 + rand() * 44
     let z = gate ? 290.29 + rand() * 1.84 : 217 + rand() * 47
     if (!gate && inside(x, z, lake)) z = 261 + rand() * 2
+    if (!gate && Math.abs(x - CHOIR.x)<3.4 && z > CHOIR.z-4.4 && z < CHOIR.z+.7)
+      z = CHOIR.z - 4.55 - (z%1)*.4
     if (!gate && sites.some(s => Math.hypot(x-s.x,z-s.z) < 3.65)) z += 6.2
     dummy.position.set(x, gate ? 0.31 : 0, z)
     dummy.rotation.y = rand() * PI

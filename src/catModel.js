@@ -2,6 +2,7 @@ import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { asset } from './assets.js'
+import { random } from './kit.js'
 
 export const breeds = ['中华田园猫', '英国短毛猫', '暹罗猫', '缅因猫']
 export const coats = ['橘白', '银狸花', '奶牛', '三花', '海豹重点色']
@@ -29,7 +30,8 @@ function variants(mesh) {
   const forms = new Map()
   const skins = new Map()
   const base = mesh.geometry
-  for (let i = 1; i < coats.length; i++) if (!base.getAttribute('color_' + i)) throw Error('缺少猫咪花色')
+  for (let i = 1; i < coats.length; i++)
+    if (!base.getAttribute('color_' + i)) throw Error('缺少猫咪花色')
   for (const name of shapes.slice(1))
     if (!Object.hasOwn(mesh.morphTargetDictionary, name)) throw Error('缺少猫咪体型')
   return (breed, coat) => {
@@ -97,6 +99,135 @@ function leg(nodes, name, side, hind) {
   }
 }
 
+// Fin-based fur rendering reference: https://github.com/piellardj/fur-threejs
+// Short, tapered guard hairs. The existing Blender groom supplies the
+// undercoat and direction map. Generate extra strands only for the close-up
+// and bind all three vertices to their root so they follow the skin.
+function groom(body, breed) {
+  const source = body.geometry.attributes
+  const rand = random(862 + breed)
+  const coatLength = [0.0085, 0.01, 0.0058, 0.014][breed]
+  const geo = new T.BufferGeometry()
+  const roots = []
+  for (let i = 0; i < source.position.count; i++) {
+    const y = source.position.getY(i)
+    if (y < 0.044) continue
+    // Eyes, nose, whiskers and lips map to a single unpainted atlas texel.
+    if (source.uv.getX(i) === 3 / 384 && source.uv.getY(i) === 1 - 3 / 384) continue
+    const z = source.position.getZ(i)
+    if (z < -0.25 && y > 0.247 && y < 0.325 + 0.02 * (breed === 3)) continue
+    roots.push(i)
+  }
+  const count = roots.length * 3
+  function attr(name, size, Type = Float32Array) {
+    const a = new T.BufferAttribute(new Type(size * count), size)
+    geo.setAttribute(name, a)
+    return a
+  }
+  const positions = attr('position', 3),
+    normals = attr('normal', 3),
+    tint = attr('color', 3)
+  const joints = attr('skinIndex', 4, Uint8Array),
+    weights = attr('skinWeight', 4)
+  const start = new T.Vector3(),
+    tip = new T.Vector3(),
+    face = new T.Vector3()
+  const across = new T.Vector3(),
+    flow = new T.Vector3()
+  roots.forEach((i, n) => {
+    start.fromBufferAttribute(source.position, i)
+    face.fromBufferAttribute(source.normal, i)
+    const { x, y, z } = start
+    const tail = z > 0.19
+    const jaw = z < -0.173 && y > 0.2
+    const chest = z < -0.115 && y > 0.14 && y < 0.27
+    if (tail) flow.set(0, 0.87, 0.46)
+    else if (jaw) flow.set(x * 12, (y - 0.29) * 15, 0.69)
+    else flow.set(0.1 * x, y < 0.14 || chest ? -1 : -0.25, y < 0.14 ? 0.17 : 0.93)
+    flow.addScaledVector(face, -face.dot(flow)).normalize()
+    across.crossVectors(flow, face).normalize()
+    // Offset the root over the local tangent plane to break up sampling rows.
+    start.addScaledVector(across, (rand() - 0.5) * 0.003).addScaledVector(flow, (rand() - 0.5) * 0.002)
+    const length =
+      coatLength * (0.42 + rand()) * (chest || tail ? 1.26 : y > 0.32 && z < -0.14 ? 0.56 : 1)
+    tip
+      .copy(start)
+      .addScaledVector(flow, length)
+      .addScaledVector(face, length * (0.19 + 0.34 * rand()))
+      .addScaledVector(across, (rand() - 0.5) * length * 0.45)
+    start.addScaledVector(face, -0.00042)
+    across.multiplyScalar(0.00018 + 0.00044 * rand())
+    const tone = 0.68 + rand() * 0.56
+    for (let j = 0; j < 3; j++) {
+      const id = n * 3 + j
+      if (j === 2) positions.setXYZ(id, tip.x, tip.y, tip.z)
+      else {
+        const side = j === 0 ? -1 : 1
+        positions.setXYZ(
+          id,
+          start.x + side * across.x,
+          start.y + side * across.y,
+          start.z + side * across.z,
+        )
+      }
+      normals.setXYZ(id, face.x, face.y, face.z)
+      const light = tone * (j === 2 ? 1.29 : 0.68)
+      tint.setXYZ(
+        id,
+        source.color.getX(i) * light,
+        source.color.getY(i) * light,
+        source.color.getZ(i) * light,
+      )
+      joints.copyAt(id, source.skinIndex, i)
+      weights.copyAt(id, source.skinWeight, i)
+    }
+  })
+  const fur = new T.SkinnedMesh(
+    geo,
+    new T.MeshStandardMaterial({
+      vertexColors: true,
+      side: T.DoubleSide,
+      roughness: 0.84,
+    }),
+  )
+  fur.name = '近景绒毛'
+  fur.bind(body.skeleton, body.bindMatrix)
+  fur.boundingSphere = body.boundingSphere
+  body.add(fur)
+  return fur
+}
+
+// Distinguish the moist cornea from the surrounding fur in the same draw.
+function coatMaterial(material) {
+  material.onBeforeCompile = (shader) => {
+    const vary = 'varying float vEye;\n'
+    shader.vertexShader =
+      vary +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+      vEye = float(distance(uv,vec2(.0078125,.9921875)) < .00001
+        && position.y > .283 && position.y < .339 && abs(position.x) < .054);`,
+      )
+    shader.fragmentShader =
+      vary +
+      shader.fragmentShader
+        .replace(
+          '#include <roughnessmap_fragment>',
+          `#include <roughnessmap_fragment>
+      roughnessFactor = mix(roughnessFactor,.42,vEye);`,
+        )
+        .replace(
+          '#include <opaque_fragment>',
+          `vec3 sky = reflect(-normalize(vViewPosition),normal);
+      vec2 offset = sky.xy - vec2(.32,.42);
+      float glint = exp(-dot(offset,offset)*70.) * smoothstep(.33,.73,sky.z);
+      outgoingLight += vEye * vec3(.72,.86,1.) * (.72*glint+.056*smoothstep(.05,.9,sky.y));
+      #include <opaque_fragment>`,
+        )
+  }
+}
+
 function rig(scene, skin, shade, breed) {
   const root = new T.Group()
   const model = clone(scene)
@@ -113,6 +244,16 @@ function rig(scene, skin, shade, breed) {
   let time = Math.random() * 12
   let phase = Math.random()
   let touch = 0
+  let guard = null
+  function portrait(show) {
+    if (show && !guard) guard = groom(body, breed)
+    if (!show && guard) {
+      guard.removeFromParent()
+      guard.geometry.dispose()
+      guard.material.dispose()
+      guard = null
+    }
+  }
   root.add(model, shade.clone())
   function animate(dt, pace = 0, pet = 0) {
     time += dt
@@ -136,8 +277,9 @@ function rig(scene, skin, shade, breed) {
     Eyes.scale.set(1, 1 - 0.97 * close, 1 - 0.79 * close)
     Eyes.position.y = 0.034 + close * (breed === 3 ? 0.019 : breed === 2 ? 0.009 : 0)
     const flick = Math.max(0, cos(time * 1.79)) ** 32
-    EarL.rotation.set(-0.18 * touch - 0.24 * flick, 0.13 * sin(time * 1.96), -0.21 * touch)
-    EarR.rotation.set(-0.18 * touch, -0.14 * cos(time * 1.57), 0.21 * touch + 0.19 * flick)
+    const fold = touch * (0.25 + 0.08 * cos(time * 7.3))
+    EarL.rotation.set(fold - 0.24 * flick, 0.13 * sin(time * 1.96), -0.34 * touch)
+    EarR.rotation.set(fold, -0.14 * cos(time * 1.57), 0.34 * touch + 0.19 * flick)
     for (let i = 0; i < tail.length; i++) {
       const t = time * (1.66 + 0.55 * touch) - i * 0.42
       tail[i].rotation.set(
@@ -147,7 +289,7 @@ function rig(scene, skin, shade, breed) {
       )
     }
   }
-  return { root, animate }
+  return { root, animate, portrait }
 }
 
 // A failed optional download must not prevent a cat encounter or its save.
@@ -176,7 +318,8 @@ function fallback(breed, coat, shade) {
   for (const s of [-1, 1]) {
     part(head, s * 0.029, 0.005, -0.061, 0.013, 0.012, 0.007, 0x182526)
     part(head, s * 0.045, 0.064, 0, 0.027, 0.076, 0.025, mask, new T.ConeGeometry(1, 1, 6))
-    for (const v of [-1, 1]) paws.push(part(root, s * 0.043, 0.09, v * 0.123, 0.023, 0.098, 0.026, color))
+    for (const v of [-1, 1])
+      paws.push(part(root, s * 0.043, 0.09, v * 0.123, 0.023, 0.098, 0.026, color))
   }
   const brush = part(root, 0, 0.284, 0.226, 0.022, 0.156, 0.022, mask)
   brush.rotation.x = 0.78
@@ -196,13 +339,16 @@ function fallback(breed, coat, shade) {
 export async function loadCats() {
   const shade = shadow()
   try {
-    const response = await fetch(asset('models/campus-cats.glb'), { signal: AbortSignal.timeout(20000) })
+    const response = await fetch(asset('models/campus-cats.glb'), {
+      signal: AbortSignal.timeout(20000),
+    })
     if (!response.ok) throw Error(response.statusText)
     const loader = new GLTFLoader(new T.LoadingManager())
     const { scene } = await loader.parseAsync(await response.arrayBuffer(), '')
     const mesh = scene.getObjectByName('CampusCat')
     if (!mesh?.isSkinnedMesh || mesh.skeleton.bones.length !== 29) throw Error('猫咪骨架不完整')
     if (mesh.material.map) mesh.material.map.anisotropy = 4
+    coatMaterial(mesh.material)
     const getSkin = variants(mesh)
     return (breed = 0, coat = 0) => rig(scene, getSkin(breed, coat), shade, breed)
   } catch (error) {

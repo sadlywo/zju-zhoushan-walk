@@ -7,7 +7,7 @@ import * as T from 'three'
 import { local, PI, random } from './kit.js'
 import { northGate } from './northGate.js'
 import { towerSite } from './lighthouse.js'
-import { gymShell } from './gym.js'
+import { gym as gymDimensions, gymShell } from './gym.js'
 
 export function architecture(kit, data, ground, towerModel = null, landmark = null) {
   const fittedRails = !!landmark?.getObjectByName('living')
@@ -88,7 +88,7 @@ export function architecture(kit, data, ground, towerModel = null, landmark = nu
                 海际酒店: 'hotel',
                 县工委旧址: 'history',
               }[name] || 'lab'
-      const half = link ? 4.8 : 10.6
+      const half = gym ? gymDimensions.half : link ? 4.8 : 10.6
       register(name, x, z, rot, d, kind, passage || link, half, level + 0.064)
       const fill = (lo, hi, near, far) => {
         const W = hi - lo,
@@ -168,7 +168,7 @@ export function architecture(kit, data, ground, towerModel = null, landmark = nu
             j === 0 &&
             name &&
             (side === 0 || (side === 2 && (passage || link))) &&
-            Math.abs(u) < (link ? 6.45 : 12.15)
+            Math.abs(u) < (gym ? gymDimensions.half + ww / 2 : link ? 6.45 : 12.15)
           )
             continue
           const lobby = j === 0,

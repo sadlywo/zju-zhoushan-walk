@@ -175,17 +175,21 @@ function purr() {
   }
 }
 
-export function createPetView(scene, camera, hud, save) {
+export function createPetView(scene, camera, hud, save, onPet) {
   const view = document.createElement('section')
   view.id = 'petView'
   view.hidden = true
   view.innerHTML = `<div class="pet-title"><span></span><div><b></b><small></small></div></div>
     <button class="pet-exit">${glyph('close')}离开</button>
-    <div class="pet-reply" aria-live="polite"></div>
+    <div class="pet-reply" aria-live="polite" style="text-align:center"><div></div>
+      <small hidden style="color:#ffe1a4;font-size:12px;line-height:1.8"></small>
+    </div>
     <div class="pet-controls"><span>按住或在猫身上滑动</span>
     <button class="pet-touch">${glyph('paw')}撸猫 <kbd>E</kbd></button></div>`
   document.body.append(view)
-  const reply = view.querySelector('.pet-reply')
+  const reply = view.querySelector('.pet-reply div')
+  const progress = view.querySelector('.pet-reply small')
+  let hideAt
   const hand = pettingHand()
   const light = new T.PointLight(0xffe6d4, 0, 1.8)
   scene.add(light)
@@ -222,6 +226,9 @@ export function createPetView(scene, camera, hud, save) {
   }
   function open(target) {
     cat = target
+    cat.portrait?.(true)
+    progress.hidden = true
+    hideAt = 0
     held = false
     touch = 1.26
     time = amount = phase = 0
@@ -239,6 +246,7 @@ export function createPetView(scene, camera, hud, save) {
   }
   function close() {
     if (!cat) return
+    cat.portrait?.(false)
     cat = null
     sound?.stop()
     light.intensity = 0
@@ -283,6 +291,7 @@ export function createPetView(scene, camera, hud, save) {
   function frame(dt) {
     if (!cat) return
     time += dt
+    if (time >= hideAt) progress.hidden = true
     touch -= dt
     const stroking = held || touch > 0
     amount = T.MathUtils.damp(amount, stroking ? 1 : 0, 7, dt)
@@ -292,14 +301,26 @@ export function createPetView(scene, camera, hud, save) {
       if (phase >= 0.86) {
         phase -= 0.86
         save.pet(cat.id)
+        const status = onPet?.(cat.id, save.bonds[cat.id])
+        if (status) {
+          progress.textContent = status
+          progress.hidden = false
+          hideAt = time + 2.8
+        }
         response()
       }
     }
     hand.visible = amount > 0.025
+    // Trace from the forehead to the nape, lifting fingers on the return.
+    const sweep = (phase * 2 * PI) / 0.86
+    hand.scale.setScalar(0.84)
     hand.position.set(
-      -0.14 * (1 - amount) + 0.02 * sin(time * 4),
-      0.388 + [0, 0.004, 0.009, 0.019][cat.breed] + 0.17 * (1 - amount) + 0.01 * cos(time * 6),
-      -0.207 + 0.052 * sin(time * 6),
+      -0.14 * (1 - amount) - 0.014 + 0.014 * sin(time * 4.77),
+      0.378 +
+        [0, 0.004, 0.009, 0.019][cat.breed] +
+        0.17 * (1 - amount) +
+        0.033 * Math.max(0, -sin(sweep)),
+      -0.193 - 0.055 * cos(sweep),
     )
     hand.rotation.y = -0.16 + 0.09 * cos(time * 6)
     hand.rotation.z = -0.19 + 0.12 * sin(time * 6)

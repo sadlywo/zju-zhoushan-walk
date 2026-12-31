@@ -203,7 +203,7 @@ export function createInteriors(scene, kit, entries, zhoushan = false) {
     for (const b of k.colliders) kit.colliders.push(transformed(e, b))
     const detail = new T.Group()
     const doors = []
-    if (e.half > 10 && !e.hall) {
+    if (e.half > 10 && !e.hall && !e.gym) {
       for (const s of [-1, 1]) {
         const { group: template, boxes } = build(e.kind, s)
         const room = template.clone()
@@ -295,6 +295,11 @@ export function createInteriors(scene, kit, entries, zhoushan = false) {
     if (entry?.residence) {
       const z = room && room.z < -11.85 ? -13.48 : -8.4
       spots = [[0, -2.68], [-6.4, z], [6.4, z]]
+    }
+    if (entry?.gym && !upstairs) {
+      const x = room?.x ?? 0
+      spots = Math.abs(x) < 3 ? [[0, -2.68], [-10, -8], [10, -8]]
+        : [[Math.sign(x) * 10.5, -4], [Math.sign(x) * 6, -10], [Math.sign(x) * 15, -10]]
     }
     if (upstairs) spots = room.z > -gym.front
       ? [[0, -3.5, 3.3], [0, -9, 5.45], [0, -16, 7.48]]

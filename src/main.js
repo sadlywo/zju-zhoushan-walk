@@ -44,7 +44,12 @@ import { gym as gymLayout, gymCourt, gymFloor, gymStart, gymUpstairs } from './g
 import { buildPerimeter } from './perimeter.js'
 import { branchPerimeter } from './branchPerimeter.js'
 import { createWalker, moveWithCollisions } from './walker.js'
-import { starts, stops as homeStops, STONE } from './locations.js'
+import { starts, stops as homeStops, STONE, CHOIR } from './locations.js'
+import { stations, closestStation } from './gymFloor.js'
+import { createPingPong } from './pingPong.js'
+import { createTraining } from './training.js'
+import { createChoir, choirStage } from './choir.js'
+import { createSnakes, snakeStart } from './snakes.js'
 import { setupMap, $, icon, notify } from './ui.js'
 
 import { chooseCampus } from './branches/campus.js'
@@ -182,6 +187,7 @@ async function start() {
   if (!campus) {
     addCampusDetails(scene, kit, data, ground)
     buildSpiritStone(kit)
+    choirStage(kit, surfaceHeight)
   }
   await loader.phase('正在准备校园交通…')
   const traffic = createTraffic(scene, kit, data, surfaceHeight, routes)
@@ -322,7 +328,7 @@ async function start() {
     pitch = campus ? stops[i][5] ?? -0.08 : [
       -0.064, 0.068, -0.025, -0.255, 0.027, -0.267, 0, 0.04, 0.02, -0.048, -0.112, 0.025, 0.09, -0.09, -0.126,
       0.023, 0.023, -0.09, -0.19, -.15, -.065,
-    ][i]
+    ][i] ?? -.12
     if (!campus && i === 3 && camera.aspect < 0.85) {
       pitch = -0.23
       camera.fov = 67
@@ -348,6 +354,18 @@ async function start() {
     pitch = jumpUp ? -0.19 : bay ? -0.14 : -0.09
     distance = exit ? 4.72 : 5.3
     speed = 0
+    if (e.gym && (bay || where?.id)) {
+      const station = where.id ? where : stations[bay < 0 ? 1 : 3]
+      const u = station.x, v = station.stand
+      const [x,z] = pointAt(e,u,v)
+      pos.set(x, gymFloor(e,u,v), z)
+      room = {e, x:u, z:v}
+      near = null
+      tight = 1
+      pitch = -.17
+      map(x,z,yaw,true,room)
+      return
+    }
     if (e.gym && where === 'court') {
       const start = gymStart(e)
       pos.set(start.x, start.y, start.z)
@@ -503,8 +521,56 @@ async function start() {
     rides.refresh(pos, 0, false)
     interact()
   }
+  let activity, pingPong, training, choir, snakes
+  function goToAction(id) {
+    if (id === 'stroke') return life.go('cat', life.firstCat)
+    visit(gym, stations.find(s => s.id === id))
+  }
+  function actionGoal(id) {
+    if (id === 'stroke') {
+      const {x, z} = life.firstCat.root.position
+      return {x, z, label:'摸摸金桔'}
+    }
+    const s = stations.find(s => s.id === id)
+    const [x,z] = pointAt(gym,s.x,s.stand)
+    return {x,z,label:s.name}
+  }
+  function nearbyActivity() {
+    if (campus || mode === 2 || rides.vehicle || deck || basketball.playing || leap.airborne) return
+    if (!room && Math.hypot(pos.x-CHOIR.x,pos.z-CHOIR.z) < 3.6)
+      return {id:'choir',name:'合唱校歌'}
+    return closestStation(room)
+  }
+  function startActivity(spot) {
+    if (activity || !spot) return
+    clearTraveller()
+    endPortrait()
+    touches.clear()
+    stick.onlostpointercapture()
+    activity = spot.id === 'choir' ? choir : spot.id === 'pingpong' ? pingPong : training
+    hud.inert = true
+    document.body.classList.add('activity')
+    walker.root.visible = activity === training
+    camera.near = .035
+    camera.updateProjectionMatrix()
+    activity.start(activity === pingPong ? spot.x : spot.id)
+  }
+  function endActivity() {
+    const last = activity
+    if (!last) return
+    activity = null
+    last.stop()
+    keys.clear()
+    hud.inert = false
+    document.body.classList.remove('activity')
+    walker.root.visible = true
+    setMode(0)
+    if (last === training && missions.mainHint) notify(missions.mainHint)
+  }
   function interact() {
     if (mode === 2 || leap.airborne || !active()) return
+    const spot = nearbyActivity()
+    if (spot) return startActivity(spot)
     if (!rides.vehicle && !basketball.playing && life?.interact()) return
     if (!rides.vehicle && (basketball.playing || basketball.label) && basketball.interact()) {
       social.cancel()
@@ -581,7 +647,9 @@ async function start() {
   function refreshAction() {
     let label = ''
     if (mode !== 2 && !basketball.playing && !leap.airborne) {
-      if (life?.label) label = life.label
+      const spot = nearbyActivity()
+      if (spot) label = spot.name
+      else if (life?.label) label = life.label
       else if (basketball.label || rides.label) label = basketball.label || rides.label
       else if (fishingSpot()) label = '开始垂钓'
       else if (tennisSpot()) label = '网球单打'
@@ -662,6 +730,13 @@ async function start() {
   }
   window.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return
+    if (activity) {
+      if (!e.repeat && (e.code === 'Escape' || e.code === 'KeyE')) {
+        e.preventDefault()
+        endActivity()
+      }
+      return
+    }
     if (vista && e.code !== 'KeyP') {
       endVista()
       if (e.code === 'Escape' || e.code === 'KeyE') return
@@ -892,6 +967,18 @@ async function start() {
   }
   const has = (a, b) => Number(keys.has(a) || keys.has(b))
   function update(dt, time, playing) {
+    if (activity) {
+      activity.update(dt, camera)
+      if (!activity) return
+      missions.update(dt, {active:false})
+      if (activity === choir) {
+        waterUpdate(time, camera)
+        pedestrians.update(dt, camera)
+        traffic.update(dt, pos, camera, pedestrians.people)
+      }
+      night.update(camera)
+      return
+    }
     let u = has('KeyD', 'ArrowRight') - has('KeyA', 'ArrowLeft') + joy.x
     let v = has('KeyW', 'ArrowUp') - has('KeyS', 'ArrowDown') - joy.y
     if (!playing) {
@@ -1189,6 +1276,8 @@ async function start() {
       .multiplyScalar(mult)
       .add(sun.target.position)
     pedestrians.update(dt, camera)
+    snakes?.update(dt,pos)
+    choir?.idle(dt,pos)
     traffic.update(dt, pos, camera, pedestrians.people)
     cycles.update(dt, pos, camera, pedestrians.people)
     social.draw(camera, yaw, mode !== 2 && !vehicle && !basketball.playing, rides.nearby)
@@ -1269,11 +1358,17 @@ async function start() {
   const missionFactory = campus ? createAdventures : createMissions
   const missions = missionFactory({
     hud, travelTo, setPosition, rides, kayaking, notify, scene, surfaceHeight, campus,
-    startFishing: () => fishing.start(), startPaddling,
+    startFishing: () => fishing.start(), startPaddling, goToAction, actionGoal,
     setNight, setBeacon: lighthouse?.setBeacon,
   })
   if (!campus) {
+    const options = {scene, entry:gym, walker, notify, onExit:endActivity}
+    pingPong = createPingPong(options)
+    training = createTraining({...options, onComplete:missions.completeAction, completed:missions.completed})
+    choir = createChoir({...options, surfaceHeight})
+    snakes = createSnakes(scene,surfaceHeight)
     life = createCampusLife({
+      onPet: () => missions.completeAction('stroke'),
       scene, camera, hud, pos, entries, makeCat: await catsReady, setPosition, visit, notify,
       prepare() {
         keys.clear()
@@ -1360,6 +1455,20 @@ async function start() {
         if (!campus && start === 'fishing') fishing.start()
         if (start === 'tennis') tennis.start()
         if (gym && start === 'hoops') visit(gym, 'court')
+        if (gym && start === 'pingpong') {
+          visit(gym, stations[1])
+          interiors.update(pos, .1, false)
+          startActivity(stations[1])
+        }
+        if (gym && ['bench','deadlift','row'].includes(start)) goToAction(start)
+        if (!campus && ['fitness','pet'].includes(start)) missions.startMain(start)
+        if (!campus && start === 'choir') startActivity(nearbyActivity())
+        if (!campus && start === 'snake') {
+          const [x,z,yaw] = snakeStart
+          setPosition({x,z,yaw,name:'草地访客',pitch:-.53})
+          setMode(1)
+          pitch = -.56
+        }
         if (car || bike) {
           const point = rides.getPoint(!!bike, car || bike)
           if (point) {

@@ -40,7 +40,7 @@ export const programs = {
   history: ['校史展厅', '海洋学科展厅', 'EXHIBITION', 0x7c4034],
   medical: ['接待处', '校区医务室', 'HEALTH SERVICES', 0x217476],
   hotel: ['酒店前台', '标准客房', 'HOSPITALITY', 0x77513e],
-  sport: ['体能训练室', '乒乓球室', 'SPORTS', 0x2e4e74],
+  sport: ['乒乓球馆', '健身房', 'SPORTS', 0x2e4e74],
   link: ['连廊休息区', '', 'LOUNGE', 0x255366],
   engineeringSide: ['海工楼庭院通道', '', 'MARINE ENGINEERING', 0x264c69],
   market: ['零食饮料', '文具日用', 'CAMPUS MARKET', 0x096553],
@@ -219,7 +219,7 @@ export function fitRoom(k, e, m, zhoushan = false) {
   if (e.gym) {
     B(0, high + 0.059, -gym.foot / 2, 2 * H, 0.11, gym.foot, pane)
     for (const side of both)
-      B(side * 6.4, high + 0.059, -(depth + gym.foot) / 2, 8.4, 0.11, depth - gym.foot, pane)
+      B(side * (H + 2.2) / 2, high + 0.059, -(depth + gym.foot) / 2, H - 2.2, 0.11, depth - gym.foot, pane)
   } else B(0, high + 0.059, -depth / 2, 2 * H, 0.11, depth, pane)
   entrance(H, gate ? 1.13 : 1.91, high, gate)
   for (let s of both) {
@@ -271,6 +271,7 @@ export function fitRoom(k, e, m, zhoushan = false) {
     } else lightPanel(0, 3.17, -D + 0.16, 2, 0.47, '出口', 'EXIT', 0, 0x256d58)
     return
   }
+  if (e.gym) return buildGym(k, m, lightPanel)
   if (zhoushan && isDorm(kind)) {
     e.residence = true
     fitDorm(k, e, m)
@@ -370,7 +371,6 @@ export function fitRoom(k, e, m, zhoushan = false) {
       wall(s * (w / 2 + 2.16), -D + 0.06, w, 0.122, k.stone)
     }
   }
-  if (e.gym) return buildGym(k, m, lightPanel)
   for (let i = 0; i < 3; i++) line(0, -6.3 - i * 3.58, 0.69, 1.29)
   // Direction blades can be read from the open front door.
   const boardDepth = -3.54

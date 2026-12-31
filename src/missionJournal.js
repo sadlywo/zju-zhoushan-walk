@@ -46,6 +46,16 @@ export const missions = [
     detail: '接取后转入夜间。从山脚沿小径依次穿过黄圈，进入启真塔。登上观景台，按 E 或点「点亮灯塔」。',
     route: [...trailCheckpoints, lantern],
   },
+  {
+    id: 'fitness', title: '力量三项', icon: 'weight', reward: 100, main: true,
+    detail: '在体育馆一楼健身房完成卧推、硬拉和左右交替划船各一组。可自由选择顺序，靠近器械按 E 开始。',
+    route: ['bench', 'deadlift', 'row'],
+  },
+  {
+    id: 'pet', title: '猫咪的信任', icon: 'paw', reward: 60, main: true,
+    detail: '去教超门口找金桔，也可找其他校园猫。按 E 靠近后，按住撸猫键或在猫身上轻滑，完成三次抚摸。',
+    route: ['stroke', 'stroke', 'stroke'],
+  },
 ]
 
 // Derive first-clear points from best times, so retries cannot farm rewards.
@@ -83,6 +93,10 @@ export function createJournal(read, write) {
   function step(dt, { pos, vehicle, race, active, mode, room, airborne, deck, isNight }) {
     if (!run) return
     const { job } = run
+    if (job.main) {
+      if (active) run.elapsed += dt
+      return
+    }
     const beacon = job.id === 'beacon'
     if (beacon) run.canIgnite = false
     if (!active || mode === 2) return
@@ -136,6 +150,20 @@ export function createJournal(read, write) {
   }
   return {
     get run() { return run },
+    // Only a completed set or a full petting stroke can advance these jobs.
+    // Walking into the goal, redoing a set or changing rooms never counts.
+    completeAction(action) {
+      if (!run?.job.main) return
+      const i = run.job.route.findIndex((step, n) => step === action && !run.done.has(n))
+      if (i < 0) return
+      run.done.add(i)
+      run.next = run.done.size
+      if (run.next === run.job.route.length) {
+        run.elapsed = Math.max(.1, run.elapsed)
+        return finish()
+      }
+      return {kind:'checkpoint', next:run.next}
+    },
     get beaconReady() { return run?.job.route[run.next] === lantern },
     ignite() {
       if (run?.canIgnite) return finish()
@@ -146,6 +174,7 @@ export function createJournal(read, write) {
       const job = missions.find((m) => m.id === id)
       if (!job || run) return false
       run = { job, next: 0, hold: 0, elapsed: 0, last: id === 'beacon' ? trailStart : null }
+      if (job.main) run.done = new Set()
       return true
     },
     abandon,
