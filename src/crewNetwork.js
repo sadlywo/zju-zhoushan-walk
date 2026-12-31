@@ -41,7 +41,7 @@ export function createCrewNetwork({ onEvent, onChange, notify = () => {} }) {
       <p id="crewCopied" role="status"></p>
       <div class="crewTop"><b>队伍成员</b><span id="crewCount"></span></div>
       <ul id="crewPeople"></ul>
-      <p class="crewNote">按 M 选择 23 号惠民桥码头，按 E 登船，每位队友再点科考主线或加入科考。也可按 N 同时接取力量四项或猫咪的信任。房主离开会解散队伍。</p>
+      <p class="crewNote">按 M 选体育馆或网球场，两人进入同一球类后点「匹配队友」。去体育场可赛跑、散步和踢球。也能到 23 号码头按 E 登船，各自加入科考，或按 N 同接健身、撸猫主线。房主离开会解散队伍。</p>
       <button id="crewPlay" class="crewPrimary">回到游戏</button>
     </div>
     <button id="crewLeave" hidden>离开房间</button>
@@ -152,10 +152,16 @@ export function createCrewNetwork({ onEvent, onChange, notify = () => {} }) {
     }
   }
   get('#crewCopy').onclick = () => copy(network.code, '房间码')
+  function playingRacket() {
+    if (document.querySelector('#tennisUI:not([hidden])')) return 'tennis'
+    if (document.querySelector('#pingPong:not([hidden])')) return 'pingpong'
+  }
   get('#crewInvite').onclick = () => {
     const link = new URL(location.protocol === 'file:' ? 'https://sadlywo.github.io/zju-zhoushan-walk/' : location.href)
-    link.search = '?start=harbor'
-    link.hash = 'crew=' + network.code
+    const field = document.querySelector('#fieldGames:not([hidden])')
+    const current = field?.querySelector('.fgPlay:not([hidden])') && field.dataset.game
+    link.search = '?start=' + (playingRacket() || (field ? 'stadium' : 'harbor'))
+    link.hash = 'crew=' + network.code + (current ? '&event=' + current : '')
     copy(link.href, '邀请链接')
   }
   window.addEventListener(
@@ -173,7 +179,7 @@ export function createCrewNetwork({ onEvent, onChange, notify = () => {} }) {
         !e.ctrlKey &&
         !e.altKey &&
         !e.metaKey &&
-        (!hud.inert || document.querySelector('#voyage:not([hidden])')) &&
+        (!hud.inert || playingRacket() || document.querySelector('#voyage:not([hidden])')) &&
         !document.querySelector('dialog[open]')
       ) {
         e.stopImmediatePropagation()
@@ -187,7 +193,7 @@ export function createCrewNetwork({ onEvent, onChange, notify = () => {} }) {
   if (invite) {
     code.value = invite
     function invitation() {
-      if (hud.inert || document.querySelector('dialog[open]')) return
+      if ((hud.inert && !playingRacket()) || document.querySelector('dialog[open]')) return
       observer.disconnect()
       open()
       status.textContent = '收到了组队邀请。确认房间码后，点击「加入」。'

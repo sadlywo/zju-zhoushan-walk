@@ -95,14 +95,14 @@ export function stroke(start, from, serve, aim, depth, speed, spin, sideSpin) {
   return {...b, goalX:result.x, goalZ:result.z }
 }
 
-export function pingMatch(difficulty='normal', random=Math.random, sound=()=>{}) {
+export function pingMatch(difficulty='normal', random=Math.random, sound=()=>{}, duel=false) {
   let level=levels.find(v=>v.id===difficulty) ?? levels[1]
-  const s={ points:0, opponent:0, best:0, spin:0, level:level.id }
+  const s={ points:0, opponent:0, best:0, spin:0, farSpin:0, farAim:0, level:level.id }
   let wait, cpuTarget, cpuMiss, cpuError, buffer, carry=0
   function ready() {
     const side=server(s.points,s.opponent)
     Object.assign(s,{ stage:'ready', server:side, age:0, rally:0, cue:false,
-      result:'', winner:0, playerX:.14, cpuX:0, aim:0, timeToHit:0,
+      result:'', winner:0, playerX:.14, cpuX:duel ? -.14 : 0, aim:0, timeToHit:0,
       contact:null, swingAge:1, ball:{x:-.14*side, y:1.025, z:side*1.52, from:side, serve:true} })
     buffer=0
   }
@@ -119,22 +119,23 @@ export function pingMatch(difficulty='normal', random=Math.random, sound=()=>{})
     if (side===-1) s.opponent++
     Object.assign(s,{ winner:side, result:text, cue:false, stage:won(s.points,s.opponent) ? 'final' : 'point', age:0 })
   }
-  function press() {
+  function press(_, side=1) {
+    if (duel && s.stage==='ready' && s.server!==side) return
     if (s.stage==='point' || s.stage==='final') {
       if (s.stage==='final') s.points=s.opponent=s.best=0
       ready()
     } else if (s.stage==='ready') {
       s.stage='toss'
       s.age=0
-    } else if (s.stage==='live' && s.ball.from===-1) buffer=.235
+    } else if (s.stage==='live' && s.ball.from===-side) buffer=.235
   }
   function hit(side,serve,paceBonus=false) {
-    const cpu=side===-1
-    const spin=cpu ? (random()<.28 ? -1 : random()<.58 ? 1 : 0) : s.spin
+    const cpu=side===-1 && !duel
+    const spin=cpu ? (random()<.28 ? -1 : random()<.58 ? 1 : 0) : side===1 ? s.spin : s.farSpin
     const speed=serve ? (cpu ? 5.09+level.speed*.104 : 5.6) :
       (cpu ? level.speed+random()*.63 : paceBonus ? 7.25 : 5.1)+spin*.59
     const depth=serve ? .83 : cpu && cpuError ? 1.54 : (spin<0 ? .67 : .98)+random()*.22
-    const aim=cpu ? (random()>.5 ? 1 : -1)*(.19+random()*(level.spread-.19)) : s.aim*.645
+    const aim=cpu ? (random()>.5 ? 1 : -1)*(.19+random()*(level.spread-.19)) : (side===1 ? s.aim : -s.farAim)*.645
     const angular=(spin>0 ? 336 : spin<0 ? -159 : 71)*(serve ? .52 : 1)
     const b=stroke(s.ball,side,serve,aim,depth,speed,angular,aim*(serve?210:91))
     s.contact={x:b.x,y:b.y,z:b.z,from:side}
@@ -157,7 +158,7 @@ export function pingMatch(difficulty='normal', random=Math.random, sound=()=>{})
     }
     s.timeToHit=Math.abs(1.46*side+b.z)/speed
     s.receiveX=p.x
-    if (!cpu) {
+    if (!cpu && !duel) {
       wait=level.delay+random()*.048
       cpuTarget=clamp(p.x+level.drift*(2*random()-1)+.18,-.86,1.05)
       const error=level.miss*(.74+.33*Math.abs(spin)+.42*Math.abs(aim)+(paceBonus ? .5 : 0))
@@ -166,10 +167,11 @@ export function pingMatch(difficulty='normal', random=Math.random, sound=()=>{})
     }
   }
 
-  function tick(axis, held) {
+  function tick(axis, held, far) {
     const b=s.ball
     s.age+=h
     s.swingAge+=h
+    if (duel && s.stage==='point' && s.age>1.6) return ready()
     if (s.stage==='point' || s.stage==='final') return
     if (s.stage==='ready' || s.stage==='toss') {
       if (s.stage==='toss') {
@@ -180,12 +182,16 @@ export function pingMatch(difficulty='normal', random=Math.random, sound=()=>{})
       return
     }
     buffer=Math.max(0,buffer-h)
-    if (b.from===1) {
+    if (duel && b.from===1) {
+      const target=far[0] ? -far[0]*.67 : s.receiveX*.18
+      s.cpuX=pace(s.cpuX,clamp(target,-1.05,1.05),3.25*h)
+      s.playerX=pace(s.playerX,.13,1.7*h)
+    } else if (b.from===1) {
       wait-=h
       if (wait<0) s.cpuX=pace(s.cpuX,cpuTarget,h*level.run)
       s.playerX=pace(s.playerX,.13,1.7*h)
     } else {
-      s.cpuX=pace(s.cpuX,.11,1.8*h)
+      s.cpuX=pace(s.cpuX,duel ? -.13 : .11,(duel ? 1.7 : 1.8)*h)
       const assist=level.id==='easy' ? .4 : level.id==='normal' ? .18 : .09
       const target=axis ? axis*.67 : s.receiveX*assist
       s.playerX=pace(s.playerX,clamp(target,-1.05,1.05),3.25*h)
@@ -219,21 +225,24 @@ export function pingMatch(difficulty='normal', random=Math.random, sound=()=>{})
     s.timeToHit=Math.max(0,(1.46+b.z*b.from)/Math.max(.1,Math.abs(b.vz)))
     if (!legal) return
     const z=-b.z*b.from
-    if (b.from===1) {
+    if (b.from===1 && !duel) {
       if (!cpuMiss && z>=1.43 && z<1.69 && Math.abs(b.x-s.cpuX+.18)<.5) hit(-1,false)
     } else {
-      const dx=b.x-s.playerX
+      const receiver=b.from===1 ? 'cpuX' : 'playerX'
+      if (b.from===1) held=far[2]
+      const dx=b.x-s[receiver]
       s.cue=z>1.04 && z<1.76 && Math.abs(dx)<level.reach
       if (s.cue && (buffer>0 && z>=1.21 || held && z>=1.435)) {
-        s.playerX=b.x
-        hit(1,false,buffer>0)
+        s[receiver]=b.x
+        hit(-b.from,false,buffer>0)
       }
     }
   }
-  function step(dt,axis=0,held=false,aim=axis) {
+  function step(dt,axis=0,held=false,aim=axis,far=[0,0,false]) {
     s.aim=clamp(aim,-1,1)
+    if (duel) { s.farAim=far[0]; s.farSpin=far[1] }
     carry+=Math.min(dt,.125)*level.clock
-    while (carry>=h) { tick(axis,held); carry-=h }
+    while (carry>=h) { tick(axis,held,far); carry-=h }
   }
   return {state:s,press,step,change}
 }

@@ -86,7 +86,7 @@ export const tennisLevels = [
   { id:'hard', name:'挑战', delay:.26, speed:3.14, error:.65, wide:.615, flight:1.08, risk:.042 },
 ]
 
-export function createMatch(court, random = Math.random, difficulty = 'normal') {
+export function createMatch(court, random = Math.random, difficulty = 'normal', duel = false) {
   let level = tennisLevels.find(v => v.id === difficulty) ?? tennisLevels[1]
   const { length, singles, box } = court
   const player = actor(1), cpu = actor(-1), b = {}
@@ -124,7 +124,8 @@ export function createMatch(court, random = Math.random, difficulty = 'normal') 
     state.difficulty = level.id
     return true
   }
-  function press(x=0) {
+  function press(x=0, side=1) {
+    if (duel && state.stage==='ready' && state.server!==side) return
     if (state.stage === 'final') {
       state.points = state.opponent = 0
       return setup()
@@ -132,16 +133,16 @@ export function createMatch(court, random = Math.random, difficulty = 'normal') 
     if (state.stage === 'point') return setup()
     if (state.stage === 'ready') {
       state.stage = 'toss'
-      direction = x
+      direction = side*x
       return
     }
-    if (state.stage === 'live' && b.side === -1) {
+    if (state.stage === 'live' && b.side === -side) {
       buffer = .42
-      direction = x
+      direction = side*x
     }
   }
   function hit(p, serve, aim, timed) {
-    const side = p.side, me = side === 1
+    const side = p.side, me = side === 1 || duel
     p.stroke = 0
     p.serve = serve
     p.contactX = (b.x - p.x)*side
@@ -190,7 +191,7 @@ export function createMatch(court, random = Math.random, difficulty = 'normal') 
     const z = Math.min(baseline-.42, depth+length*.28)
     const predicted = x + (z-depth)*b.vx/Math.abs(b.vz)
     cover = { x: predicted - Math.sign(predicted)*.51, z: z+.48 }
-    if (me) {
+    if (me && !duel) {
       const fatigue = Math.max(0, state.rally-10)*.04
       aiDelay = level.delay*(serve ? .4 : 1) + random()*.22 + fatigue
       cover.x += (2*random()-1)*level.error*(serve ? .55 : 1)
@@ -203,7 +204,7 @@ export function createMatch(court, random = Math.random, difficulty = 'normal') 
     Object.assign(state, result, {stage:last?'final':'point',age:0,reachable:false,cue:false})
     for (const p of [player,cpu]) p.vx = p.vz = 0
   }
-  function step(dt, x, z, held) {
+  function step(dt, x, z, held, far) {
     state.age += dt
     player.stroke += dt
     cpu.stroke += dt
@@ -216,7 +217,7 @@ export function createMatch(court, random = Math.random, difficulty = 'normal') 
       const p = state.server === 1 ? player : cpu
       b.y = 1.05 + 1.31*u + 1.82*u*(1-u)
       b.x = p.x + p.side*(-.18+.44*u)
-      if (u === 1) hit(p,true,x || direction,false)
+      if (u === 1) hit(p,true,(duel && p===cpu ? -far[0] : x) || direction,false)
       return
     }
     if (state.stage !== 'live') return
@@ -234,25 +235,36 @@ export function createMatch(court, random = Math.random, difficulty = 'normal') 
     move(player, clamp(targetX,-singles-.52,singles+.52),clamp(targetZ,1.15,length+.4),
       dt, x || z ? stride : 2.05*pace)
     const reacting = !incoming && state.age >= aiDelay
-    move(cpu, reacting ? cross : 0, reacting ? -cover.z : -baseline, dt,
-      (reacting ? (b.serve ? 5.5 : level.speed) : 1.85)*footwork)
+    if (duel) {
+      // Both clients steer from behind their own baseline. The far side
+      // therefore has both axes reversed in the referee's coordinates.
+      const [dx,dz,down]=far
+      const tx=dx ? cpu.x-dx*stride*dt : incoming ? cpu.x : cross
+      const tz=dz ? cpu.z-dz*stride*dt : incoming ? cpu.z : -cover.z
+      move(cpu,clamp(tx,-singles-.52,singles+.52),clamp(tz,-length-.4,-1.15),
+        dt, dx || dz ? stride : 2.05*pace)
+      if (!incoming) { x=-dx; held=down }
+    } else {
+      move(cpu, reacting ? cross : 0, reacting ? -cover.z : -baseline, dt,
+        (reacting ? (b.serve ? 5.5 : level.speed) : 1.85)*footwork)
+    }
     const lateral = Math.abs(b.x-runner.x)
-    const valid = inRange && lateral < (incoming ? 1.24 : 1.01) && b.y < 1.92 && b.y > .26
+    const valid = inRange && lateral < (incoming || duel ? 1.24 : 1.01) && b.y < 1.92 && b.y > .26
       && (!b.serve || b.bounces === 1)
-    state.reachable = incoming && valid
+    state.reachable = (incoming || duel) && valid
     // Include reaction time in the cue, never in the actual collision test.
     const seconds = Math.max(0,reach-.58) / Math.abs(b.vz)
-    state.cue = incoming && (valid || (reach > 0 && seconds < .27 &&
+    state.cue = (incoming || duel) && (valid || (reach > 0 && seconds < .27 &&
       Math.abs(b.x + seconds*b.vx - runner.x) < 1.32))
-    if (!valid || (incoming ? !buffer && !held : !reacting)) return
+    if (!valid || (incoming || duel ? !buffer && !held : !reacting)) return
     if (reach < .69 || lateral > .85) hit(runner,false,x||direction,buffer>0)
   }
   return {
     state, press, setDifficulty,
     cancel() { buffer = 0 },
-    step(dt, x=0, z=0, held=false) {
+    step(dt, x=0, z=0, held=false, far=[0,0,false]) {
       const count = Math.ceil(dt*120)
-      for (let i=0;i<count;i++) step(dt/count,x,z,held)
+      for (let i=0;i<count;i++) step(dt/count,x,z,held,far)
     },
   }
 }

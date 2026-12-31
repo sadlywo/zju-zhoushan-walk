@@ -68,9 +68,9 @@ function visitor(e, u = 0, v = 4.8) {
   return { attempt, walk }
 }
 
-test('34 个实际入口可从室外步行进入门厅再原路离开', () => {
-  assert.equal(entries.length, 34)
-  assert.equal(new Set(entries.map((e) => e.name)).size, 34)
+test('36 个实际入口可从室外步行进入门厅再原路离开', () => {
+  assert.equal(entries.length, 36)
+  assert.equal(new Set(entries.map((e) => e.name)).size, 36)
   for (const e of entries) {
     const { walk } = visitor(e)
     const point = walk(0, e.kind === 'tower' ? -4 : -2.35)

@@ -470,6 +470,10 @@ export function setupMap(data, jump, entries, visit, vehicles, locateVehicle, ca
     let found = 0
     entries.forEach((e, i) => {
       const aliases = [e.name, buildingName(e.name), ...programs[e.kind].slice(0, 3)]
+      if(e.kind==='market') aliases.push('教超','库迪小站','咖啡','COTTI')
+      if(e.studyDepth) aliases.push('自习','学生休息交流室','会议桌')
+      if(e.kind==='canteen') aliases.push('食堂','点菜','海鲜小炒')
+      if(e.kind==='parcel') aliases.push('取件','包裹','快递')
       if (e.residence) aliases.push('宿舍', '两人间', '三人间', ...dormRooms(e.kind).map(r => r.name))
       if (e.gym) aliases.push('二楼篮球场', '2F', '二层', '乒乓球', '健身房', '卧推', '硬拉', '划船', '深蹲')
       const hide = !aliases.join(' ').toLowerCase().includes(q)
@@ -488,7 +492,9 @@ export function setupMap(data, jump, entries, visit, vehicles, locateVehicle, ca
   entries.forEach((e, i) => {
     const row = document.createElement('div')
     const dot = document.createElement('button')
-    const label = e.residence ? '入住登记 · 101–104 · 两人间 / 三人间' :
+    const label = e.twinDepth ? '入住登记 · 101–106 · 103–106 双人间' : e.residence ? '入住登记 · 101–104 · 两人间 / 三人间' :
+      e.studyDepth ? '观测数据 · 海洋浮标 · 学生交流室自习' : e.kind==='market' ? '库迪小站 · 鲜食 · 文具日用' :
+      e.kind==='canteen' ? '学生食堂 · 入口左侧海鲜小炒' :
       programs[e.kind].slice(0, 2).filter(Boolean).join(' · ') + (e.gym ? ' · 二楼篮球场' : '')
     const name = !campus && e.kind === 'medical' ? '校医院（医务楼）' : e.name
     row.innerHTML =
@@ -601,7 +607,7 @@ function floorPlan(canvas, { e, x, z }, heading, deck) {
     h = canvas.height
   const upper = e.gym && gymUpstairs(x, z)
   const width = upper ? gym.half : e.half,
-    depth = upper ? gym.back - gym.top : e.hall || e.passage || width < 10 ? e.d : 15.25
+    depth = upper ? gym.back - gym.top : e.studyDepth || e.twinDepth || (e.hall || e.passage || width < 10 || e.kind==='canteen'&&e.openPlan ? e.d : 15.25)
   if (upper) z += gym.top
   const scale = Math.min((w - 58) / (width * 2), (h - 54) / depth)
   const roomPrograms = programs[e.kind]
@@ -661,14 +667,29 @@ function floorPlan(canvas, { e, x, z }, heading, deck) {
       const rear = r.capacity === 2
       const left = r.side < 0 ? -10.32 : 2.42
       g.fillStyle = rear ? '#e6ae72' : '#80bbb4'
-      g.fillRect(left, rear ? -15.1 : -11.7, 7.9, rear ? 3.1 : 6.8)
+      g.fillRect(left, rear ? r.z-1.47 : -11.7, 7.9, rear ? 2.94 : 6.8)
       g.fillStyle = '#eff8f3'
-      if (rear) g.fillRect(r.side * 2.42 - .4, -14.35, .8, 1.64)
+      if (rear) g.fillRect(r.side * 2.42 - .4, r.z-.82, .8, 1.64)
       else g.fillRect(r.x - 1.1, -5.24, 2.2, .69)
       g.fillStyle = '#112f43'
-      g.fillText(r.number + ' · ' + r.capacity + '人', left + 3.95, rear ? -13 : -8, 7.35)
+      g.fillText(r.number + ' · ' + r.capacity + '人', left + 3.95, rear ? r.z+.47 : -8, 7.35)
     }
     g.fillText('登记处', -7.9, -2.63, 4)
+  } else if (['parcel','laundry','market'].includes(e.kind) || (e.openPlan && e.kind==='canteen')) {
+    const zones = {
+      market:[['冷柜', '库迪小站'],['食品','日用'],['收银','鲜果']],
+      parcel:[['A 架','B 架'],['取件台','打包台']],
+      laundry:[['洗衣机','烘干机'],['洗涤区','整理台']],
+      canteen:[['餐饮窗口','面食小点'],['座位','座位'],['海鲜小炒','堂食区']]
+    }[e.kind]
+    const h=depth/zones.length
+    zones.forEach((row,i)=>row.forEach((label,j)=>{
+      const x=(j-.5)*(width+1.3),z=h*(i+.5)-depth
+      g.fillStyle=i+j===1?'#dfb17a':'#7db9b7'
+      g.fillRect(x-width/2+1,z-h/2+.65,width-2,h-1.3)
+      g.fillStyle='#143448'
+      g.fillText(label,x,z+.35,width-2.4)
+    }))
   } else if (e.openPlan) {
     drawOpenPlan(g, e.kind, depth, roomPrograms)
   } else if (width > 10) {
@@ -692,12 +713,20 @@ function floorPlan(canvas, { e, x, z }, heading, deck) {
       g.fillRect(s * 6.4 - 4, -15, 8, 10)
       g.fillStyle = '#e2f0eb'
       g.fillRect(s * 6.4 - 1.18, -5.25, 2.36, 0.47)
-      if (depth > 15.25) {
+      if (depth > 15.25 && !e.studyDepth) {
         g.fillStyle = '#284457'
         g.fillRect(s * 6.4 - 4.19, -depth, 8.38, depth - 15)
       }
       g.fillStyle = '#102f41'
       g.fillText(roomPrograms[+(s > 0)], s * 6.4, -9.5, 7.55)
+    }
+    if (e.studyDepth) {
+      g.fillStyle='#e2b77c'
+      g.fillRect(-5,-26,10,10)
+      g.fillStyle='#142d41'
+      g.fillText('交流室 · 自习',0,-20,9.5)
+      g.fillText('资料',-7.7,-20,4)
+      g.fillText('茶歇',7.7,-20,4)
     }
   } else {
     g.fillStyle = '#184459'

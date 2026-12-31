@@ -243,9 +243,6 @@ function population(entries, walks) {
       case 'teaching':
         interior(-1, 1.24, -3.19, -0.41)
         break
-      case 'canteen':
-        for (const side of [-1, 1]) interior(side, -1.02, -4.1, 0)
-        break
       case 'medical':
       case 'office':
       case 'hotel':
@@ -522,6 +519,7 @@ export function createPedestrians(scene, walker, colliders, surfaceHeight, entri
     let groupPriority = Infinity
     for (const p of people) {
       if (!p.strollGroup) step(p)
+      if (p.lane && walker.root.userData.trackLanes?.has(p.lane)) continue
       const dist = camera.position.distanceToSquared(p.position)
       if (dist > (p.lane ? 212 : 105) ** 2) continue
       bounds.center.copy(p.position).y += 0.91

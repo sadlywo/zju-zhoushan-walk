@@ -16,6 +16,36 @@
 
 ## 舟山校区
 
+### v4.5.0 和同学打球、跑步、吃饭与自习
+
+**约同学比赛**　点下表中的链接直接进场。点「联机组队」或按 **O** 创建房间，等跨设备连接就绪后再复制邀请链接。从球馆发出的邀请会带队友进相同项目，在操场比赛中发出的邀请会带队友加入活动。房间最多 6 人，球拍类每场两人。房主请保持网页打开。
+
+| 直接游玩 | 开始与操作 |
+| --- | --- |
+| [体育馆一楼 · 乒乓球](https://sadlywo.github.io/zju-zhoushan-walk/?start=pingpong&v=45) | 双方都点「匹配队友」，空格发球或回击，A / D 瞄准，W / S 选旋转。先得 11 分且领先 2 分获胜。 |
+| [网球单打](https://sadlywo.github.io/zju-zhoushan-walk/?start=tennis&v=45) | 同样点「匹配队友」。WASD 移动，空格发球，长按稳妥回球或迎球轻按快攻。先得 5 分获胜。两项都能结束对战、切回分级陪练。 |
+| [体育场 · 400 米竞跑](https://sadlywo.github.io/zju-zhoushan-walk/?start=race&v=45) | 第一位参赛者等队友入场后按 Enter 发令。按 W 或点自动跑，按住 Shift 冲刺，留意体力条。分道起跑，终点按用时排名。 |
+| [结伴散步](https://sadlywo.github.io/zju-zhoushan-walk/?start=walk&v=45) | 沿跑道并排行走 120 米，有人点暂停时大家一起等候。也可到[外侧步道](https://sadlywo.github.io/zju-zhoushan-walk/?start=stroll&v=45)找青鸟、黄猫和白兔。 |
+| [操场足球](https://sadlywo.github.io/zju-zhoushan-walk/?start=football&v=45) | 靠近自动带球，转动视角瞄准高亮球门，按住 F 蓄力，松开射门，R 传球给队友。单人可以练习，联机自动分为青、橙两队。 |
+
+| 网球联机 | 乒乓球联机 |
+| --- | --- |
+| ![网球场对拉](docs/activities/tennis-duel.jpg) | ![一楼双人乒乓球对战](docs/activities/table-duel.jpg) |
+
+**校园生活**　按 **B** 搜索楼宇，进门后看 **E** 键提示。下面的链接可以直接到互动点。
+
+- **[知味馆 · 海鲜小炒](https://sadlywo.github.io/zju-zhoushan-walk/?start=seafood&v=45)**　从正门进来向左走。可以单点红烧带鱼、葱油沙蛤，也能跨五个窗口选一至三样菜。取餐后入座，点击「吃一口」或根据话题和同桌聊天。食堂位于图书馆北侧，位置参考[浙大后勤餐饮指南](https://zulg.zju.edu.cn/guide/food.htm)和[知味馆建筑轮廓](https://www.openstreetmap.org/way/543898179)。室内参考[一楼餐厅公开报道](https://www.sohu.com/a/277523575_329003)与玩家描述。
+- **[教育超市 · 库迪小站](https://sadlywo.github.io/zju-zhoushan-walk/?start=coffee&v=45)**　教超扩至约 356 平方米。经过速食、零食、文具和日化货架，在后方右手边选美式、拿铁或生椰拿铁，选冷热、下单，制作完成后点「喝咖啡」。
+- **[遵义南楼](https://sadlywo.github.io/zju-zhoushan-walk/?start=twin&v=45)、[遵义北楼](https://sadlywo.github.io/zju-zhoushan-walk/?start=twinNorth&v=45)**　沿走廊到底，新开放的 105、106 均为双人间。按 **I** 选楼、房号和床位，入住后可以直接回寝。
+- **[菜鸟驿站](https://sadlywo.github.io/zju-zhoushan-walk/?start=parcel&v=45) 和 [自助洗衣房](https://sadlywo.github.io/zju-zhoushan-walk/?start=laundry&v=45)**　位于遵义南楼朝向龙泉楼的两个店面，按 **M** 选 24 或 25 号。用取件码找到货架和格口，拿到取件台扫码。洗衣房有四台洗衣机和四台烘干机，离开后仍会计时，完成时可回来取衣。
+- **[东海实验室 · 学生休息交流室](https://sadlywo.github.io/zju-zhoushan-walk/?start=study&v=45)**　穿过主楼门厅沿中央走廊直行，玻璃隔断两侧有资料和茶歇区。在长桌旁的五把椅子中选一把开始自习，可暂停、结束并累计时间。实验区参考[浙大公开介绍](https://www.zju.edu.cn/2022/0518/c41532a2548858/pagem.htm)，未找到可核实的室内平面图，房间划分按用途和玩家描述设计。
+
+| 知味馆与同桌聊天 | 在交流室做笔记 |
+| --- | --- |
+| ![点餐后与同桌交谈](docs/activities/canteen.jpg) | ![学生交流室的自习座位](docs/activities/study.jpg) |
+
+体育活动通过房间同步。用餐对话由本机 NPC 提供，宿舍、取件、洗衣、咖啡与自习记录保存在本机浏览器。菜单、取件码、价格和消费均为游戏模拟。
+
 ### v4.4.0 紫金港号科考航次与联机组队
 
 [直接出海做实验](https://sadlywo.github.io/zju-zhoushan-walk/?start=expedition&v=44)　·　[在惠民桥码头组队](https://sadlywo.github.io/zju-zhoushan-walk/?start=crew&v=44)
@@ -89,13 +119,13 @@
 
 **湖畔合唱**　按 **M** 选「启真湖畔合唱」，走近舞台按 **E**。默认清唱，音条进入金线时按住空格或屏幕按钮，到末端松开。可选择有权使用的本地校歌录音，手动调节练习速度。可选麦克风模式在本机检测发声时长，建议佩戴耳机。游戏按入拍与持续时间计分，不识别歌词和音准。练习节奏独立生成，未附校歌录音或曲谱，音频不上传。
 
-按 **I** 打开[舟山生活手账](docs/life.md)，挑选两人间或三人间，跟着线索寻找 20 件校园纪念物，也可以去教育超市门口找金桔。走近按 **E** 互动。四栋宿舍共开放 16 个房间和 40 个床位，入住后按 **C** 可以从自己的床边出发。
+按 **I** 打开[舟山生活手账](docs/life.md)，挑选两人间或三人间，跟着线索寻找 20 件校园纪念物，也可以去教育超市门口找金桔。走近按 **E** 互动。四栋宿舍共开放 20 个房间和 48 个床位，入住后按 **C** 可以从自己的床边出发。
 
 | 龙泉南楼 103 | 教超门口的金桔 |
 | --- | --- |
 | ![两人间的独立书桌和床位](docs/life/double.jpg) | ![抚摸橘白猫](docs/life/stroke.jpg) |
 
-本分支加入七组舟山地标精模和 [Blender 校园总装](models/ZhoushanCampus.blend)。从南门走上图书馆大台阶，穿过门厅就能到凝思亭。按 **B** 可选 34 个入口，按 **T** 看夜景。运行 `npm run offline`，双击 `dist/ZJU-Zhoushan.html` 即可离线游玩。实机截图、重建步骤与模型范围见[舟山地标指南](docs/zhoushan.md)。
+本分支加入七组舟山地标精模和 [Blender 校园总装](models/ZhoushanCampus.blend)。从南门走上图书馆大台阶，穿过门厅就能到凝思亭。按 **B** 可选 36 个入口，按 **T** 看夜景。运行 `npm run offline`，双击 `dist/ZJU-Zhoushan.html` 即可离线游玩。实机截图、重建步骤与模型范围见[舟山地标指南](docs/zhoushan.md)。
 
 ![从启真湖看教学楼的浮雕、红砖窗间墙与瓦檐](docs/zhoushan-lake.jpg)
 
@@ -137,7 +167,7 @@
 
 | 人物 | 位置 | 互动 |
 |---|---|---|
-| hy、zj、zjx | 体育场外侧步道 | 按 G 或点「招呼」，三人停下来回应，随后重新挽手 |
+| 青鸟、黄猫、白兔 | 体育场外侧步道 | 按 G 或点「招呼」，三人停下来回应，随后重新挽手 |
 | 渔舟 | 启真湖浅滩 | 学看浮漂，借竿试钓 |
 | 凌波 | 皮划艇码头 | 自由练习或接取六门挑战 |
 | 砚秋 | 图书馆前 | 接取骑行送件 |
@@ -297,14 +327,14 @@
 
 - **篮球练习**　按 **C** 或 **M** 选「篮球场」，按 **E** 捡球，移动时自动运球。朝向想投的篮筐，轻按空格可在近处辅助投篮。远投时按住空格，等指针进入绿区再松开。篮筐上方会显示距离和分值，球落地后自动回到手中。按 **E** 放球，离开场地后篮球归位。舟山室外三个篮球场和体育馆二楼共八个篮筐均可练习。
 - **体育场**　从「体育场」锚点向前走下台阶，沿跑道绕场。八位跑者各自沿一条分道逆时针跑圈。场边有五组楼梯和一条长坡道。
-- **一起散步**　hy 扎马尾、穿粉色针织开衫，zj 留短发、背蓝色双肩包，zjx 留长发、戴圆框眼镜。三位女生会挽着手沿第八道外的步道绕场。按 **M → 找人** 点三人的名字，或[直接去步道](https://sadlywo.github.io/zju-zhoushan-walk/?start=stroll)。站在正前方时她们会停下，走到旁边就能陪她们散步。
+- **一起散步**　青鸟穿青色针织开衫，黄猫穿黄色外套、背双肩包，白兔穿白色卫衣、戴圆框眼镜。三位女生会挽着手沿第八道外的步道绕场。按 **M → 找人** 点三人的名字，或[直接去步道](https://sadlywo.github.io/zju-zhoushan-walk/?start=stroll)。站在正前方时她们会停下，走到旁边就能陪她们散步。
 - **北门**　选「北门」会到门外的人行横道，向前穿过门楼即可入校。两侧的人行通道和车道均可通行。
 
 ![三分线外蓄力投篮](docs/basketball.jpg)
 
 ![下沉式体育场入口](docs/stadium.jpg)
 
-![hy、zj 和 zjx 在操场挽手散步](docs/stroll.jpg)
+![青鸟、黄猫和白兔在操场挽手散步](docs/activities/stroll.jpg)
 
 ![北门广场和门楼](docs/north-gate.jpg)
 
@@ -407,7 +437,7 @@ npm run dev
 | `npm run offline` | 重新构建，并生成可直接双击的 `dist/ZJU-Zhoushan.html` |
 | `npm run zhijiang` | 生成常规离线版和根目录的 `浙江大学四校区漫游.html` 之江直达版 |
 
-在线版由 GitHub Pages 发布，使用 `gh-pages` 分支根目录。v4.4 源码在 [codex/zhoushan-student-models](https://github.com/sadlywo/zju-zhoushan-walk/tree/codex/zhoushan-student-models)。更新在线版时运行 `npm run build`，用 `dist` 中的静态文件更新发布分支，保留 `.nojekyll` 和 Three.js 许可。离线单文件 `ZJU-Zhoushan.html` 无需复制到发布分支。
+在线版由 GitHub Pages 发布，使用 `gh-pages` 分支根目录。v4.5 源码在 [codex/zhoushan-student-models](https://github.com/sadlywo/zju-zhoushan-walk/tree/codex/zhoushan-student-models)。更新在线版时运行 `npm run build`，用 `dist` 中的静态文件更新发布分支，保留 `.nojekyll` 和 Three.js 许可。离线单文件 `ZJU-Zhoushan.html` 无需复制到发布分支。
 
 ## 还原范围
 
@@ -415,7 +445,7 @@ npm run dev
 
 北门位置依据[校区手绘图](https://images.chinasinew.com/mob/map/map-zs-1.jpg)及两侧的 [OSM 道路一](https://www.openstreetmap.org/way/543898185)、[道路二](https://www.openstreetmap.org/way/543898186)估算。门楼、外街立面和体育场约 3.24 米的下沉深度均为模拟值。北门外建筑仅展示外观。篮球是单人投篮练习。蓝色 M4 参考 [BMW M4 Competition 的公开资料](https://www.press.bmwgroup.com/ireland/article/detail/T0327432EN/the-new-bmw-m3-competition-saloon-and-bmw-m4-competition-coup%C3%A9?language=en)编程建模，车外看到的驾驶员是简化模型，不随所选脸型改变。
 
-场景共有 34 处室内入口，包括 23 个双侧门厅及其 46 间房、3 座通高实验大厅、2 处宿舍连廊、2 处门房、启真塔、教育超市和海工楼两侧门。四栋学生宿舍配有不同的寝室、自习、休闲或洗衣空间。
+舟山场景共有 36 处室内入口，包含宿舍、教学楼、实验室、三座通高实验大厅、食堂、教超、菜鸟驿站和洗衣房，也可从海工楼侧门进入庭院。
 
 东海实验室的相对位置与造型参考[舟山日报的园区报道](https://epaper.wifizs.cn/zsrb/2022-05/18/content_9970926.html)，展室主题参考[海洋研究方向介绍](https://www.thepaper.cn/newsDetail_forward_25852292)。园区距离和建筑群规模按漫游需要压缩。教育超市具体铺位、地下车库、侧门通道、皮划艇设施及水上活动均为场景模拟，未做现场测绘。
 

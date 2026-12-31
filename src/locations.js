@@ -31,6 +31,9 @@ export const stops = [
   ['体育馆', 197.806, -19.862, -.006913],
   [CHOIR.name, CHOIR.x, CHOIR.z, CHOIR.yaw],
   harbor,
+  ['菜鸟驿站', 22.53, -330.78, -.758694],
+  ['自助洗衣房', 52.28, -358.99, -.758694],
+  ['遵义南楼', 37.37, -344.94, -.758694],
 ]
 
 // Keep saved numeric spawn IDs stable as new destinations are appended.
@@ -44,4 +47,6 @@ export const starts = {
   choir: CHOIR.name, snake: '启真湖钓台', pet: '教育超市',
   squat: '体育馆', harbor: harbor[0], zijin: harbor[0],
   expedition: harbor[0], crew: harbor[0],
+  football: '体育场', race:'体育场', walk:'体育场', seafood:'知味馆', coffee:'教育超市',
+  parcel:'菜鸟驿站', laundry:'自助洗衣房', study:'东海实验室', twin:'遵义南楼', twinNorth:'遵义北楼',
 }

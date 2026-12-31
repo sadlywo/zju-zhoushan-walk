@@ -122,17 +122,18 @@ test('八名跑者在下沉跑道上逆时针完整跑圈，过弯和跨越终�
   runners.forEach((p, i) => assert(p.distance - starts[i] > p.length))
 })
 
-test('hy、zj、zjx 沿操场外沿并肩散步一整圈，过弯不散、不占跑道和观众位置', () => {
+test('青鸟、黄猫、白兔沿操场外沿并肩散步一整圈，过弯不散、不占跑道和观众位置', () => {
   const { people, tick } = setup([], makeSurfaceIndex().height)
   const group = people.filter((p) => p.strollGroup)
   const site = campus.sports.find((s) => s.kind === 'soccer')
   assert.deepEqual(
     group.map((p) => p.name),
-    ['hy', 'zj', 'zjx'],
+    ['青鸟', '黄猫', '白兔'],
   )
   assert.equal(new Set(group.map((p) => p.look)).size, 3)
   assert.deepEqual(group.map(p => p.face), [2, 3, 4])
-  assert.deepEqual(group.map(p => p.outfit), ['cardigan', 'varsity', 'sailor'])
+  assert.deepEqual(group.map(p => p.outfit), ['bluebird', 'tabby', 'rabbit'])
+  assert.deepEqual(group.map(p => p.shirt.getHex()), [0x22a8b7, 0xf1b329, 0xfffefb])
   const middle = group[1]
   const neighbours = people.filter((p) => !p.strollGroup && p.position.y < -3)
   assert.ok(neighbours.length >= 11)

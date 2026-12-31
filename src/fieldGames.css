@@ -1,0 +1,232 @@
+#fieldGames {
+  position: absolute;
+  bottom: calc(var(--edge) + 56px);
+  left: 50%;
+  transform: translateX(-50%);
+  color: #f7fcff;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#fieldGames .fgMenu,
+#fieldGames .fgPlay {
+  background: linear-gradient(120deg, #0a2d40f2, #0d3642e8);
+  box-shadow: 0 6px 20px #10293436;
+  border: 1px solid #baf5ef45;
+  border-radius: 18px;
+  backdrop-filter: blur(12px);
+}
+#fieldGames .fgMenu,
+#fieldGames .fgControls,
+#fieldGames .fgTop,
+#fieldGames .fgMetrics,
+#fieldGames li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+#fieldGames .fgMenu {
+  padding: 5px 6px 5px 15px;
+}
+#fieldGames .fgMenu b,
+#fieldGames .fgTop strong {
+  color: #93f8db;
+  letter-spacing: 0.05em;
+}
+#fieldGames .fgMenu b {
+  margin-right: 5px;
+}
+#fieldGames button {
+  border-radius: 12px;
+  background: #cdeef616;
+  padding: 9px 13px;
+  font:
+    600 13px/1.35 system-ui,
+    sans-serif;
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+#fieldGames button:hover {
+  background: #8bc4d950;
+}
+#fieldGames button:active {
+  filter: brightness(0.88);
+}
+#fieldGames button[data-field='team'] {
+  color: #a7e9ff;
+}
+#fieldGames .fgControls button:last-child,
+#fieldGames button:is([data-field='start'], [data-field='pause'], [data-field='sprint'], [data-field='again']) {
+  background: #90f5d6;
+  color: #09363e;
+}
+#fieldGames .fgControls button {
+  flex: 1 0 auto;
+  min-height: 40px;
+}
+#fieldGames .fgPlay {
+  padding: 12px 15px;
+  width: min(308px, calc(100vw - 24px));
+}
+#fieldGames .fgTop span {
+  margin-right: auto;
+  font-size: 12px;
+  color: #bddce8;
+}
+#fieldGames .fgTop button {
+  padding: 5px 10px;
+  font-size: 12px;
+}
+#fieldGames .fgMetrics {
+  margin: 7px 0;
+}
+#fieldGames .fgMetrics b {
+  font-size: 17px;
+  font-weight: 700;
+}
+#fieldGames output {
+  color: #ffdb93;
+  font-size: 14px;
+  font-weight: 650;
+}
+#fieldGames .fgRail {
+  height: 4px;
+  margin-bottom: 7px;
+  border-radius: 8px;
+  background: #afd8df38;
+  overflow: hidden;
+}
+#fieldGames .fgRail i {
+  display: block;
+  height: 100%;
+  background: #89f1d3;
+  transform-origin: left;
+}
+#fieldGames small {
+  display: block;
+  font-size: 12px;
+  color: #d4e7ed;
+  white-space: normal;
+}
+#fieldGames ol {
+  padding: 0;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.75;
+}
+#fieldGames ol:not(:empty) {
+  padding-top: 6px;
+  border-top: 1px solid #ade5e338;
+  margin-top: 7px;
+}
+#fieldGames .fgControls:has(button:not([hidden])) {
+  margin-top: 10px;
+}
+#fieldGames [hidden] {
+  display: none !important;
+}
+#hud.fieldActive :is(.tip, #social, #boost, #jump, #missionHub, #lifeToggle, #openMap, #buildings, #indoor) {
+  display: none !important;
+}
+#hud.fieldActive #fieldGames {
+  top: calc(var(--edge) + 68px);
+  bottom: auto;
+  right: var(--edge);
+  left: auto;
+  transform: none;
+}
+#strollPins span:nth-child(1) {
+  color: #8af0f6;
+}
+#strollPins span:nth-child(2) {
+  color: #ffdc88;
+}
+#strollPins span:nth-child(3) {
+  color: #fffefb;
+}
+#strollPins:has(span:first-child[hidden]):has(span:last-child[hidden]) span:nth-child(2) {
+  color: #f7fcff;
+}
+@media (max-width: 950px), (pointer: coarse) {
+  #fieldGames {
+    top: 151px;
+    bottom: auto;
+  }
+  #fieldGames .fgMenu {
+    gap: 3px;
+    padding: 5px;
+  }
+  #fieldGames .fgMenu b {
+    display: none;
+  }
+  #fieldGames .fgMenu button {
+    padding: 9px 10px;
+    font-size: 12px;
+  }
+  #fieldGames .fgPlay {
+    padding: 9px 12px;
+    width: min(275px, calc(100vw - 24px));
+  }
+  #hud.fieldActive #fieldGames {
+    top: calc(var(--edge) + 55px);
+  }
+}
+@media (max-width: 640px) {
+  #fieldGames {
+    top: min(31dvh, 265px);
+    bottom: auto;
+  }
+  #hud.fieldActive #fieldGames {
+    top: 72px;
+    right: auto;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+  #hud.fieldActive :is(#map, #osm) {
+    display: none !important;
+  }
+  #hud.fieldActive ~ #toast {
+    top: auto;
+    bottom: 70px;
+  }
+  #fieldGames .fgMenu button {
+    padding: 10px 7px;
+  }
+}
+@media (max-height: 570px) {
+  #fieldGames {
+    top: auto;
+    bottom: 12px;
+  }
+  #hud.fieldActive #fieldGames {
+    top: 62px;
+    right: 10px;
+    left: auto;
+    transform: none;
+  }
+  #fieldGames .fgPlay {
+    padding: 7px 10px;
+    width: 253px;
+  }
+  #fieldGames .fgControls:has(button:not([hidden])) {
+    margin-top: 5px;
+  }
+  #fieldGames .fgControls button {
+    min-height: 32px;
+  }
+  #fieldGames .fgMetrics {
+    margin: 3px 0;
+  }
+  #fieldGames .fgMetrics b {
+    font-size: 15px;
+  }
+  #fieldGames ol {
+    max-height: max(38px, calc(100dvh - 275px));
+    overflow: auto;
+    pointer-events: auto;
+  }
+  #fieldGames .fgMenu {
+    transform: scale(0.9);
+  }
+}

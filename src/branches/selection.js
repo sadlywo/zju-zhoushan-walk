@@ -16,7 +16,7 @@ export function labelCampus(campus) {
   const activity = stories[campus.id].game
   for (const dt of document.querySelectorAll('#guide dt')) {
     const dd = dt.nextElementSibling
-    if (['新增区域', '皮划艇', '启真湖垂钓', '惠民桥码头', '联机组队', '海上科考', '进出与登塔', '舟山生活手账', '湖畔合唱', '一楼乒乓球', '一楼健身房'].includes(dt.textContent)) {
+    if (['新增区域', '皮划艇', '启真湖垂钓', '惠民桥码头', '联机组队', '同学对战','体育场活动','校园服务','海上科考', '进出与登塔', '舟山生活手账', '湖畔合唱', '一楼乒乓球', '一楼健身房'].includes(dt.textContent)) {
       dt.remove()
       dd.remove()
     } else if (dt.textContent === '主车与车流') {

@@ -11,9 +11,9 @@ import { worldPoint } from './harbor.js'
 import { cleanName, crewLimit } from './crewLink.js'
 import { crewTag, copyVehicle, issueVest, moveVehicle } from './crewActorGear.js'
 
-const modes = new Set(['walk', 'ride', 'jump', 'wave', 'punch', 'kick', 'lab', 'inside'])
+const modes = new Set(['walk', 'ride', 'jump', 'wave', 'punch', 'kick', 'football', 'lab', 'inside'])
 const rides = new Set(['bike', 'kayak', 'bus', 'sedan', 'suv', 'm4', 'veloce', 'fulmine', 'brezza', 'ombra', 'lunga'])
-const gestures = new Set(['wave', 'punch', 'kick'])
+const gestures = new Set(['wave', 'punch', 'kick', 'football'])
 const { clamp, damp, smoothstep } = T.MathUtils
 const { atan2, sin, cos, PI } = Math
 const angle = (a) => atan2(sin(a), cos(a))
@@ -282,7 +282,7 @@ export function createCrewActors({ scene, walker, getOutfit, teacherName = instr
     a.animate(dt, s, name, true)
     a.label(camera, d, true)
   }
-  function update(dt, camera, boat, immersed, localAboard = false, localSeatId = 'solo') {
+  function update(dt, camera, boat, immersed, localAboard = false, localSeatId = 'solo', hiddenOpponent) {
     if (immersed) {
       teacher.visible = false
       if (local) local.root.visible = false
@@ -331,7 +331,7 @@ export function createCrewActors({ scene, walker, getOutfit, teacherName = instr
       const s = p.snapshot
       if (!s) continue
       const d = p.target.distanceTo(camera.position)
-      if (s.aboard ? !boat : d > 150) {
+      if (id === hiddenOpponent || (s.aboard ? !boat : d > 150)) {
         if (p.avatar) p.avatar.root.visible = false
         p.first = true
         continue

@@ -5,6 +5,10 @@ const styles = {
   varsity: { coat: '#315281', sleeve: '#fff1d7', braid: '#ffce80', pants: '#b6af9f', flare: 0.22, hem: 0.011 },
   sailor: { coat: '#f8f0da', sleeve: '#f8f0da', braid: '#225748', pants: '#343e53', flare: 0.08, hem: 0 },
 }
+// The track companions have their own fabrics, leaving selectable outfits untouched.
+styles.bluebird = { ...styles.cardigan, cut: styles.cardigan, coat: '#22a8b7', sleeve: '#22a8b7', braid: '#baf6e7' }
+styles.tabby = { ...styles.varsity, cut: styles.varsity, coat: '#f1b329', sleeve: '#ffd660', braid: '#633a1c' }
+styles.rabbit = { ...styles.sailor, cut: styles.sailor, coat: '#fffefb', sleeve: '#fffefb', braid: '#8a435b' }
 const { sin, abs, exp } = Math
 const { smoothstep: ease } = T.MathUtils
 const bell = (t) => exp(-t * t)
@@ -57,13 +61,14 @@ function panel(style) {
 
   c.fillStyle = style.coat
   c.fillRect(-256, -708, 512, 768)
-  if (style === styles.cardigan) {
+  if ((style.cut ?? style) === styles.cardigan) {
+    const aqua = style === styles.bluebird
     for (const s of [-1, 1]) {
       for (let column = 35; column < 150; column += 23) {
         const cable = [[s * column, 0]]
         for (let y = 1; y < 640; y += 2) cable.push([s * (column + 3 * sin(0.15 * y)), y])
-        shape('#92394c3c', cable, 8)
-        shape('#ffdedb63', cable, 5)
+        shape(aqua ? '#0d5c783c' : '#92394c3c', cable, 8)
+        shape(aqua ? '#cffcf363' : '#ffdedb63', cable, 5)
       }
       const pocket = [
         [s * 54, 201],
@@ -72,10 +77,10 @@ function panel(style) {
         [s * 135, 113],
         [s * 136, 205],
       ]
-      shape('#98364e', pocket, 5)
-      shape('#de8c93', pocket)
+      shape(aqua ? '#156580' : '#98364e', pocket, 5)
+      shape(aqua ? '#33b5bf' : '#de8c93', pocket)
       shape(
-        '#eaa3a0',
+        aqua ? '#7bd7dd' : '#eaa3a0',
         [
           [s * 52, 201],
           [s * 136, 205],
@@ -115,11 +120,11 @@ function panel(style) {
         width,
       )
     }
-    shape('#883245', v, 41)
-    shape('#cb6a78', v, 36)
+    shape(aqua ? '#10586c' : '#883245', v, 41)
+    shape(aqua ? '#128093' : '#cb6a78', v, 36)
     shape(style.braid, v, 8)
     shape(
-      '#81384b',
+      aqua ? '#0d5e73' : '#81384b',
       [
         [-1, 362],
         [-1, 0],
@@ -127,7 +132,7 @@ function panel(style) {
       43,
     )
     shape(
-      '#dc7d88',
+      aqua ? '#1da6b8' : '#dc7d88',
       [
         [0, 362],
         [0, 0],
@@ -135,7 +140,7 @@ function panel(style) {
       39,
     )
     shape(
-      '#f5b2ae',
+      aqua ? '#8ef3f3' : '#f5b2ae',
       [
         [-17, 366],
         [-17, 0],
@@ -148,7 +153,7 @@ function panel(style) {
     circle('#916643', 0, 524, 9)
     circle('#ebce83', 0, 525, 8)
     circle('#fff5dc', -2, 527, 3)
-  } else if (style === styles.varsity) {
+  } else if ((style.cut ?? style) === styles.varsity) {
     for (const s of [-1, 1]) {
       const pocket = [
         [s * 130, 276],
@@ -264,7 +269,7 @@ function fabric(source, style) {
   material.onBeforeCompile = (shader) => {
     shader.uniforms.frontPanel = { value: map }
     shader.uniforms.tones = { value: tones }
-    shader.uniforms.band = { value: style === styles.cardigan ? 0 : 1 }
+    shader.uniforms.band = { value: (style.cut ?? style) === styles.cardigan ? 0 : 1 }
     const vars = 'varying vec4 panelPoint;\n'
     shader.vertexShader =
       vars +
@@ -453,8 +458,9 @@ export function studentOutfit(body, source, parts, name) {
   }
   if (!patterns.has(geometry.attributes.position)) patterns.set(geometry.attributes.position, new Map())
   const cache = patterns.get(geometry.attributes.position)
-  if (!cache.has(style)) cache.set(style, pattern(source, parts, geometry.attributes, style))
-  const { position, normal, index } = cache.get(style)
+  const cut = style.cut ?? style
+  if (!cache.has(cut)) cache.set(cut, pattern(source, parts, geometry.attributes, cut))
+  const { position, normal, index } = cache.get(cut)
   geometry.setIndex(index)
   geometry.setAttribute('skinWeight', hemWeights(source, parts))
   geometry.setAttribute('position', position)

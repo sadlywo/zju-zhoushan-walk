@@ -52,6 +52,9 @@ import { createWalker, moveWithCollisions } from './walker.js'
 import { starts, stops as homeStops, STONE, CHOIR } from './locations.js'
 import { stations, closestStation } from './gymFloor.js'
 import { createPingPong } from './pingPong.js'
+import { createFieldGames } from './fieldGames.js'
+import { createDining } from './dining.js'
+import { createServices, serviceStarts } from './services.js'
 import { createTraining } from './training.js'
 import { createChoir, choirStage } from './choir.js'
 import { createSnakes, snakeStart } from './snakes.js'
@@ -366,6 +369,20 @@ async function start() {
     pitch = jumpUp ? -0.19 : bay ? -0.14 : -0.09
     distance = exit ? 4.72 : 5.3
     speed = 0
+    if (!campus && !exit && (where?.point || (bay && e.kind==='canteen'))) {
+      const [u,v,heading=0] = where.point || (bay<0 ? [-3.6,-3.2,-1.19] : [4.55,-7.7,0])
+      setMode(1)
+      yaw=bodyAngle=heading-e.rot
+      pitch=-.13
+      const [x,z]=pointAt(e,u,v)
+      pos.set(x,e.base,z)
+      room={e,x:u,z:v}
+      near=null
+      tight=1
+      interiors.update(pos,0,false)
+      map(x,z,yaw,true,room)
+      return
+    }
     if (e.gym && (bay || where?.id)) {
       const station = where.id ? where : stations[bay < 0 ? 1 : 3]
       const u = station.x, v = station.stand
@@ -533,7 +550,7 @@ async function start() {
     rides.refresh(pos, 0, false)
     interact()
   }
-  let activity, pingPong, training, choir, snakes, voyage, team
+  let activity, pingPong, training, choir, snakes, voyage, team, field, dining, services
   function goToAction(id) {
     if (oceanRoute.includes(id)) return travelTo(stops.indexOf(harbor))
     if (id === 'stroke') return life.go('cat', life.firstCat)
@@ -555,22 +572,24 @@ async function start() {
     if (!room && canBoard(pos.x,pos.z)) return {id:'zijin',name:team?.session.count?'登船加入队友':'驾驶紫金港号'}
     if (!room && Math.hypot(pos.x-CHOIR.x,pos.z-CHOIR.z) < 3.6)
       return {id:'choir',name:'合唱校歌'}
-    return closestStation(room)
+    return dining?.spot(room) || services?.spot(room) || closestStation(room)
   }
   function startActivity(spot) {
     if (activity || !spot) return
     if (spot.id==='instructor') return missions.welcome({contact:instructor})
+    if (spot.point) return visit(room.e,spot)
     clearTraveller()
     endPortrait()
     touches.clear()
     stick.onlostpointercapture()
-    activity = spot.id === 'zijin' ? voyage : spot.id === 'choir' ? choir : spot.id === 'pingpong' ? pingPong : training
+    activity = spot.id === 'zijin' ? voyage : spot.id === 'choir' ? choir : spot.id === 'pingpong' ? pingPong
+      : spot.id === 'canteen' ? dining : spot.service ? services : training
     hud.inert = true
     document.body.classList.add('activity')
     walker.root.visible = activity === training
     camera.near = .035
     camera.updateProjectionMatrix()
-    activity.start(activity === pingPong ? spot.x : spot.id)
+    activity.start(activity === pingPong ? spot.x : activity === services ? spot : spot.id)
   }
   function endActivity() {
     const last = activity
@@ -653,7 +672,7 @@ async function start() {
       visit(room.e, upstairs() ? 'inside' : 'court')
   }
   function bedroomOffset() {
-    return room?.e.residence && room.z < -11.85 ? 2 : 0
+    return room?.e.residence && room.z < -11.85 ? (room.e.twinDepth && room.z < -15.19 ? 4 : 2) : 0
   }
   function visitSide(i) {
     if (leap.airborne || basketball.playing || upstairs()) return
@@ -750,7 +769,7 @@ async function start() {
     if (e.ctrlKey || e.metaKey || e.altKey) return
     if (activity) {
       if (document.querySelector('dialog[open]')) return
-      if (activity===voyage && voyage.key(e)) return
+      if ((activity===voyage || activity===dining || activity===services) && activity.key?.(e)) return
       if (!e.repeat && (e.code === 'Escape' || e.code === 'KeyE')) {
         e.preventDefault()
         endActivity()
@@ -989,6 +1008,7 @@ async function start() {
   const has = (a, b) => Number(keys.has(a) || keys.has(b))
   function update(dt, time, playing) {
     if (activity) {
+      field?.suspend()
       activity.update(dt, camera)
       if (!activity) return
       missions.update(dt, {active:false})
@@ -1044,6 +1064,7 @@ async function start() {
     const fast = keys.has('ShiftLeft') || keys.has('ShiftRight') || run || boosted
     const maxSpeed = mode === 2 ? (fast ? 175 : 78) : !fast ? 2.05 : room ? 5.25 : boosted ? 15.5 : 8.2
     const t = maxSpeed / Math.max(1, n)
+    const stride = field?.update(dt,{enabled:playing&&!vehicle&&!room&&!deck&&mode!==2&&!basketball.playing&&!selfie,forward:v,fast,yaw,speed})
     desired.set((u * c + v * s) * t, (u * s - v * c) * t)
     // Short acceleration and braking phases avoid instantaneous changes in stride.
     const gain = mode === 2 ? 25 : leap.airborne ? 3.8 : n < 0.04 ? 18 : fast ? 8.4 : 13
@@ -1053,7 +1074,14 @@ async function start() {
     if (room && !deck) velocity.clampLength(0, 5.25)
     const dx = velocity.x * dt + (kick ? Math.sin(kick.angle) * kick.advance : 0),
       dz = velocity.y * dt - (kick ? Math.cos(kick.angle) * kick.advance : 0)
-    if ((dx || dz) && playing) {
+    if (stride) {
+      velocity.set(0,0)
+      pos.x=stride.x
+      pos.z=stride.z
+      bodyAngle=yaw=stride.yaw
+      speed=stride.speed
+      lastMove=time
+    } else if ((dx || dz) && playing) {
       lastMove = time
       if (mode === 2) {
         fly.x = clamp(fly.x + dx, frameBounds.left, frameBounds.right)
@@ -1091,6 +1119,7 @@ async function start() {
       bodyAngle += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt * 26))
     }
     ;({ room, near } = interiors.update(pos, dt, mode === 2))
+    services?.remind()
     if (deck) room = { e: tower, x: pos.x - tower.x, z: pos.z - tower.z }
     rides.refresh(pos, mode, room)
     pos.y = surfaceHeight(pos.x, pos.z, pos.y) + 0.005
@@ -1286,6 +1315,7 @@ async function start() {
       vehicle?.kayak ? vehicle : null,
       leap,
     )
+    field?.pose(dt)
     if (selfie) {
       head.getWorldPosition(focus)
       focus.y += 0.046
@@ -1394,6 +1424,12 @@ async function start() {
     team = teamPlay({scene,walker,spawn,map,missions,notify})
     voyage = createVoyage({...options, wash:terrain.wash,team,missions})
     pingPong = createPingPong(options)
+    tennis.setDuels(team.duels)
+    pingPong.setDuels(team.duels)
+    field=createFieldGames({scene,walker,net:team.net,pos,setPosition,notify,hud})
+    team.attachField(field)
+    dining=createDining({scene,entries,walker,camera,pos,notify,end:endActivity,getOutfit:()=>spawn.outfit})
+    services=createServices({scene,walker,notify,end:endActivity})
     training = createTraining({...options, onComplete:missions.completeAction, completed:missions.completed})
     choir = createChoir({...options, surfaceHeight})
     snakes = createSnakes(scene,surfaceHeight)
@@ -1451,7 +1487,7 @@ async function start() {
     if (!hud.inert) sample(now, delta)
     elapsed += dt
     update(dt, elapsed, !hud.inert && !vista && !fishing.active && !tennis.active)
-    team?.update(dt,camera,voyage,{vehicle:rides.vehicle,pos,yaw:bodyAngle,speed,gesture:social.action,leap,inside:!!room})
+    team?.update(dt,camera,voyage,{vehicle:rides.vehicle,pos,yaw:bodyAngle,speed,gesture:social.action||field?.gesture,leap,inside:!!room})
     render()
     if (photo) {
       photo = false
@@ -1477,6 +1513,13 @@ async function start() {
       if (index !== -1) {
         spawn.startAt(index)
         if (!campus && start === 'stroll') setPosition(findFriends().destination)
+        if (!campus && ['race','walk','football'].includes(start)) field.start(start)
+        if (!campus && Object.hasOwn(serviceStarts,start)) {
+          const [kind,...point]=serviceStarts[start]
+          const e=entries.find(entry=>entry.kind===kind)
+          if (e.twinDepth) life.go('tour',e,dormRooms(kind)[4])
+          else visit(e,{point})
+        }
         if (living) {
           if (start === 'cats') life.go('cat',life.firstCat)
           else if (start === 'album') life.open('album')

@@ -1,5 +1,6 @@
 import { levels, pingMatch } from './pingPongMatch.js'
 import { pingPongRig, tablePositions } from './pingPongModel.js'
+import { duelControls } from './duelControls.js'
 import './pingPong.css'
 
 const key='zju.table-tennis.difficulty.1'
@@ -57,7 +58,7 @@ export function createPingPong({scene,entry,walker,onExit}) {
     <div class="ppBoard">
       <div class="ppTitle"><i></i>乒乓球单打<b></b></div>
       <div class="ppRow" data-side="1"><i></i>你<strong></strong></div>
-      <div class="ppRow" data-side="-1"><i></i>陪练<span></span><strong></strong></div>
+      <div class="ppRow" data-side="-1"><i></i><span class="duelOpponent">陪练</span><span id="ppDifficulty"></span><strong></strong></div>
     </div>
     <div class="ppStatus"><b></b><span role="status"></span></div>
     <button id="ppExit">退出 <kbd>E</kbd></button>
@@ -77,11 +78,33 @@ export function createPingPong({scene,entry,walker,onExit}) {
   document.body.append(ui)
   const $=q=>ui.querySelector(q), bat=$('#ppBat'), choice=$('#ppLevel'), end=$('#ppEnd')
   const keys=new Set()
-  let selected=savedLevel(), game, touch=false, direction=0, spin=0, handlers
+  let selected=savedLevel(), game, duel, solo, slot, touch=false, direction=0, spin=0, handlers
+  function setDuels(net){
+    duel=duelControls(ui,net,{
+      sport:'pingpong',slot:()=>slot,sound:sound.play,
+      begin(table,look,reverse){
+        reset()
+        solo=game
+        const at=tablePositions[table]===undefined ? slot : table
+        rig.opponent(tablePositions[at],look,reverse)
+        show('.ppTitle b','0'+(at+1)+' 台')
+        game=pingMatch('normal',Math.random,sound.play,true)
+        return game
+      },
+      stop(){
+        reset()
+        rig.opponent(tablePositions[slot])
+        show('.ppTitle b','0'+(slot+1)+' 台')
+        game=solo
+        solo=null
+      },
+    })
+  }
   function reset() { keys.clear(); touch=false; direction=0 }
   function strike() {
     sound.activate()
-    game.press()
+    if (duel?.active)duel.press(controls())
+    else if (!duel?.waiting)game.press()
     refresh()
   }
   function change(id) {
@@ -91,7 +114,7 @@ export function createPingPong({scene,entry,walker,onExit}) {
     refresh()
   }
   function keyboard(e) {
-    if (ui.hidden || e.ctrlKey || e.altKey || e.metaKey || ['Escape','KeyE'].includes(e.code)) return
+    if (ui.hidden || e.ctrlKey || e.altKey || e.metaKey || ['Escape','KeyE'].includes(e.code) || document.querySelector('dialog[open]')) return
     e.stopImmediatePropagation()
     if (e.code==='Space' || e.code.startsWith('Arrow')) e.preventDefault()
     if (e.type==='keyup') { keys.delete(e.code); return }
@@ -104,6 +127,7 @@ export function createPingPong({scene,entry,walker,onExit}) {
   function start(x=-10) {
     if (!ui.hidden) return
     if (!tablePositions.includes(x)) x=-10
+    slot=tablePositions.indexOf(x)
     game=pingMatch(selected,Math.random,sound.play)
     reset()
     spin=0
@@ -119,6 +143,7 @@ export function createPingPong({scene,entry,walker,onExit}) {
   }
   function stop() {
     handlers?.abort()
+    duel?.leave()
     ui.hidden=true
     rig.stop()
     reset()
@@ -162,22 +187,24 @@ export function createPingPong({scene,entry,walker,onExit}) {
   }
   const held=()=>touch || keys.has('Space')
   const axis=(key,arrow)=>Number(keys.has('Key'+key)||keys.has('Arrow'+arrow))
+  const controls=()=>[axis('D','Right')-axis('A','Left') || direction,axis('W','Up')-axis('S','Down') || spin,held()]
   function refresh() {
     const s=game.state
+    const online=duel?.active, waiting=duel?.waiting
+    duel?.draw(s.stage)
     const ready=s.stage==='ready', point=s.stage==='point'
-    if (ui.dataset.phase!==s.stage) {
-      ui.dataset.phase=s.stage
-      choice.hidden=!ready && !point
-      end.hidden=s.stage!=='final'
-    }
+    if (ui.dataset.phase!==s.stage)ui.dataset.phase=s.stage
+    choice.hidden=!!(online || waiting || !ready && !point)
+    end.hidden=!!waiting || s.stage!=='final'
     if (ui.dataset.server!==String(s.server)) ui.dataset.server=s.server
     show('[data-side="1"] strong',String(s.points))
     show('[data-side="-1"] strong',String(s.opponent))
-    show('[data-side="-1"] span',levels.find(v=>v.id===s.level).name)
-    show('.ppStatus span',prompt(s))
+    show('.duelOpponent', online ? duel.name : '陪练')
+    show('#ppDifficulty',online ? '联机' : levels.find(v=>v.id===s.level).name)
+    show('.ppStatus span',waiting ? '等待队友进入对战' : prompt(s))
     show('.ppStatus b',ready ? '11 分制' : s.rally+' 拍')
-    show('#ppBat span',ready ? (s.server===1 ? '发球' : '准备') : point ? '下一分' : '挥拍')
-    ui.classList.toggle('ppHit',s.cue)
+    show('#ppBat span',ready ? (s.server===1 ? '发球' : online ? '接发' : '准备') : point ? '下一分' : '挥拍')
+    ui.classList.toggle('ppHit',s.cue && s.ball.from===-1)
     bat.classList.toggle('ppHeld',held())
     select('[data-spin]','spin',s.spin)
     if (!choice.hidden) {
@@ -185,18 +212,21 @@ export function createPingPong({scene,entry,walker,onExit}) {
       show('#ppLevel span',s.points>=10 && s.opponent>=10 ? '每球换发 · 领先两分获胜' : hints[s.level])
     }
     if (!end.hidden) {
-      show('#ppEnd span',s.winner===1 ? '单打获胜' : '陪练获胜')
+      show('#ppEnd span',s.winner===1 ? '单打获胜' : (online ? duel.name : '陪练')+'获胜')
       show('#ppEnd strong',s.points+'  :  '+s.opponent)
       show('#ppEnd small','最长回合 '+s.best+' 拍')
     }
   }
   function update(dt,camera) {
     if (ui.hidden) return
-    game.state.spin=axis('W','Up')-axis('S','Down') || spin
-    const x=axis('D','Right')-axis('A','Left') || direction
-    game.step(dt,x,held())
+    const input=controls()
+    duel?.tick(dt,input)
+    if (!duel?.active && !duel?.waiting) {
+      game.state.spin=input[1]
+      game.step(dt,input[0],input[2])
+    }
     rig.render(game.state,dt,camera)
     refresh()
   }
-  return {start,stop,update,get active(){return !ui.hidden}}
+  return {start,stop,update,setDuels,get active(){return !ui.hidden}}
 }

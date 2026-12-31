@@ -1,6 +1,7 @@
 import { createCrewNetwork } from './crewNetwork.js'
 import { createCrewActors } from './crewActors.js'
 import { createShipSession } from './shipSession.js'
+import { createDuels } from './duels.js'
 import { worldPoint } from './harbor.js'
 import './crew.css'
 
@@ -12,6 +13,8 @@ export function teamPlay({ scene, walker, spawn, map, missions, notify }) {
     jobs = new Map()
   const net = createCrewNetwork({ onEvent, onChange, notify })
   const session = createShipSession(net)
+  const duels = createDuels(net, { notify, getOutfit: () => spawn.outfit })
+  let field
   let elapsed = 0,
     step = 0
   function onChange() {
@@ -26,6 +29,8 @@ export function teamPlay({ scene, walker, spawn, map, missions, notify }) {
   }
   function onEvent(id, msg) {
     if (!msg || !net.peers.includes(id)) return
+    if (msg.kind === 'duel') return duels.receive(id, msg)
+    if (msg.kind === 'field') return field?.receive(id, msg)
     if (msg.kind === 'avatar') {
       if (!actors.push(id, { ...msg.person, name: net.names.get(id) })) return
       const job = typeof msg.job === 'string' && Object.hasOwn(titles, msg.job) ? msg.job : ''
@@ -54,7 +59,7 @@ export function teamPlay({ scene, walker, spawn, map, missions, notify }) {
   function update(dt, camera, voyage, frame) {
     const { vehicle, pos, yaw, speed, gesture, leap, inside } = frame
     const onboard = session.aboard
-    actors.update(dt, camera, voyage.root, voyage.immersed, onboard, net.id)
+    actors.update(dt, camera, voyage.root, voyage.immersed, onboard, net.id, duels.opponent)
     if (!net.connected || !net.peers.length) return
     elapsed += dt
     if ((step += dt) < 0.095) return
@@ -67,7 +72,7 @@ export function teamPlay({ scene, walker, spawn, map, missions, notify }) {
           ? 'jump'
           : inside
             ? 'inside'
-            : ['kick', 'punch', 'wave'].includes(gesture?.kind)
+            : ['kick', 'punch', 'wave', 'football'].includes(gesture?.kind)
               ? gesture.kind
               : 'walk'
     const person = actors.pack(pos, vehicle?.yaw ?? yaw, vehicle?.speed ?? speed, {
@@ -87,5 +92,13 @@ export function teamPlay({ scene, walker, spawn, map, missions, notify }) {
     })
     if (person) net.send({ kind: 'avatar', person, job: missions.current })
   }
-  return { net, session, update }
+  return {
+    net,
+    session,
+    update,
+    duels,
+    attachField(games) {
+      field = games
+    },
+  }
 }

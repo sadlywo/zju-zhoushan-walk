@@ -290,7 +290,7 @@ export function pingPongRig(scene,entry,walker) {
   const streak=new T.Mesh(new T.ConeGeometry(.014,1,12).translate(0,.5,0),
     new T.MeshBasicMaterial({color:0xffdc65,transparent:true,opacity:.52,depthWrite:false}))
   live.add(ball,near,shadow,mark,dest,streak)
-  let cpu, player, offset=0
+  let cpu, player, offset=0, end=1
   const focus=v(), p=v()
   function start(x) {
     if (!cpu) {
@@ -303,8 +303,16 @@ export function pingPongRig(scene,entry,walker) {
     live.position.set(x,0,-9.5)
     offset=0
   }
+  function opponent(x,look,reverse) {
+    end=reverse ? -1 : 1
+    live.position.x=x
+    live.rotation.y=reverse ? Math.PI : 0
+    if (look) dress(cpu.root,look.look,look)
+    else dress(cpu.root,0,{npc:true,face:1,shirt:new T.Color(0xed754a)})
+    offset=0
+  }
   function place(vector,x,y,z) {
-    const [wx,wz]=local(entry.x,entry.z,entry.rot,x+live.position.x,z-9.5)
+    const [wx,wz]=local(entry.x,entry.z,entry.rot,x*end+live.position.x,z*end-9.5)
     vector.set(wx,y+hall.position.y,wz)
   }
   function render(s,dt,camera) {
@@ -360,5 +368,5 @@ export function pingPongRig(scene,entry,walker) {
     player.dispose()
     player=null
   }
-  return {start,render,stop}
+  return {start,render,stop,opponent}
 }
