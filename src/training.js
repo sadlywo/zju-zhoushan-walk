@@ -124,6 +124,7 @@ export function createTraining({ scene, entry, walker, onComplete, completed, on
   function draw() {
     const { phase, spec, meter, zone, count, key, feedback } = set
     const done = phase === 'done'
+    const moving = phase === 'unrack' || phase === 'rack'
     const green = meter >= zone[0] && meter <= zone[1]
     marker.style.left = meter * 100 + '%'
     const state = [phase, count, feedback, green, meter > zone[1]].join(' ')
@@ -134,13 +135,16 @@ export function createTraining({ scene, entry, walker, onComplete, completed, on
     $('.tr-title b').textContent = count + ' / ' + spec.target
     for (const b of buttons) {
       b.hidden = done || (id === 'row') === (b.dataset.code === 'Space')
-      b.classList.toggle('tr-next', b.dataset.code === key && phase !== 'recovery')
+      b.disabled = moving
+      b.classList.toggle('tr-next', b.dataset.code === key && (phase === 'ready' || phase === 'work'))
     }
     $('#trainNext').hidden = $('#trainRepeat').hidden = !done
-    $('.tr-scale').hidden = done
+    $('.tr-scale').hidden = done || moving
     const cue = $('.tr-cue span')
     const arm = id !== 'row' ? '' : set.side === 1 ? '左臂' : '右臂'
     if (done) cue.textContent = '本组完成'
+    else if (phase === 'unrack') cue.textContent = '起杠 · 双脚站稳后开始'
+    else if (phase === 'rack') cue.textContent = '收步 · 杠铃归架'
     else if (phase === 'recovery') cue.textContent = arm + spec.release + '中'
     else if (phase === 'ready') cue.textContent = '按住' + arm + spec.hold + '，到绿区松开'
     else cue.textContent = green ? '现在松开！' : meter > zone[1] ? '请松开' : arm + spec.hold + '中 · 保持按住'
@@ -160,7 +164,7 @@ export function createTraining({ scene, entry, walker, onComplete, completed, on
       if (progress) $('.tr-title small').textContent = progress
     }
     if (set.phase !== 'work') held = null
-    station.lift(rig.apply(id, set.progress, set.side, time))
+    station.lift(rig.apply(id, set.progress, set.side, time, set.transfer))
     updatePortrait(root, dt, false, set.phase === 'done' ? .5 : 0)
     const bench = id === 'bench', row = id === 'row'
     const front = row ? .47 * set.side : .67

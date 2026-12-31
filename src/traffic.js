@@ -1,5 +1,6 @@
 import { B1, garageBays, below, sameLevel, onRamp, grade } from './garage.js'
 import { inDonghai } from './donghai.js'
+import { inHarbor } from './harbor.js'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { canvasMap } from './kit.js'
@@ -292,7 +293,7 @@ export function driving(kit, data, surfaceHeight, available, roadside) {
     if (data.drivable) return data.drivable(x, z)
     const plaza = z >= 290 && z < 331 && x > -42 && x < 36
     return (
-      (plaza || inNorthPlaza(x, z) || inDonghai(x, z) || inside(x, z, data.boundary)) &&
+      (plaza || inNorthPlaza(x, z) || inDonghai(x, z) || inHarbor(x,z,true) || inside(x, z, data.boundary)) &&
       !inside(x, z, data.water[0].points) &&
       !insideStadium(x, z, 0.16)
     )

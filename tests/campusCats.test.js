@@ -43,9 +43,9 @@ function colony(random = () => 0) {
   const result = createColony(
     scene,
     entries,
-    (breed, coat) => {
+    (breed, coat, build) => {
       const root = new Group()
-      root.userData = { breed, coat }
+      root.userData = { breed, coat, build }
       return {
         root,
         animate(dt, pace, pet) {
@@ -81,6 +81,22 @@ test('舟山的十二只猫有独立身份，六只在四座宿舍，三只在�
   const nearby = update(0.1, entrance, true)
   assert.equal(nearby.entry.kind, 'market')
   assert.ok(cats.filter((c) => c.kind === 'market').every((c) => c.root.visible))
+})
+
+test('每次来访随机分配猫咪胖瘦，教超三种俱全且巡游换地点仍保持体型', () => {
+  const { cats, update } = colony()
+  const sizes = (list) => list.map((c) => c.build)
+  const initial = sizes(cats)
+  const market = cats.filter((c) => c.kind === 'market')
+  assert.deepEqual(sizes(market).sort(), [0, 1, 2])
+  assert.deepEqual(initial, sizes(colony().cats))
+  assert.notDeepEqual(initial, sizes(colony(() => 0.99).cats))
+  assert.ok(cats.every((c) => c.root.userData.build === c.build))
+  const rover = cats.find((c) => !c.kind)
+  const porch = rover.entry
+  update(121, new Vector3(-280, 0, -200), false)
+  assert.notEqual(rover.entry, porch)
+  assert.deepEqual(sizes(cats), initial)
 })
 
 test('从真实楼宇门口步行可接近所有常驻猫和八处巡游点，活动区不会穿进柱子或玻璃门', () => {

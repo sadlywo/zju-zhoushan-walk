@@ -1,5 +1,6 @@
-import { Vector3 } from 'three'
+import { MathUtils, Vector3 } from 'three'
 import { createRiderRig } from './cycling.js'
+import { squatRack } from './trainingProgram.js'
 
 // Station metres, relative to the top of the lifting platform. The visitor
 // faces +Z; the avatar's left is +X. Hands and equipment share grip points.
@@ -7,26 +8,37 @@ export function trainingPose(root) {
   const { bones, start, reset, torso, bag, grasp, reach, aim } = createRiderRig(root)
   const point = new Vector3(), pole = new Vector3(), hint = new Vector3()
   const left = new Vector3(), right = new Vector3()
+  const feet = [new Vector3(), new Vector3()]
+  const scale = bones.get('hips').getWorldScale(point).y / root.getWorldScale(pole).y
+  const torsoLength = ['spine', 'spine1', 'chest', 'neck']
+    .reduce((sum, id) => sum + bones.get(id).position.length(), 0) * scale
   const shoulders = ['shoulder_L', 'shoulder_R'].map(name => bones.get(name))
   let resting
 
-  function leg(s, suffix, bench, row) {
+  function leg(s, suffix, bench, row, squat) {
     const ankle = bones.get('foot' + suffix)
     const spread = bench ? .31 : row ? .166 : .14
+    const target = feet[s > 0 ? 0 : 1]
+    if (!squat) target.set(s * spread, .081, bench ? .595 : row ? -.205 : -.133)
     reach(
       bones.get('thigh' + suffix), bones.get('calf' + suffix), ankle,
-      point.set(s * spread, .081, bench ? .595 : row ? -.205 : -.133),
-      bench ? pole.set(.29 * s, 1, .7) : pole.set(.124 * s, 0, 1),
+      target,
+      bench ? pole.set(.29 * s, 1, .7) : pole.set((squat ? .37 : .124) * s, 0, 1),
       hint.set(-1, 0, 0),
     )
-    aim(ankle, pole.set(.13 * s, -.407, .91), hint.set(-.96, -.263 * s, .05 * s))
-    aim(bones.get('toe' + suffix), pole.set(.14 * s, -.05, 1), hint.set(-.364, -.931 * s, 0))
+    aim(ankle, pole.set((squat ? .27 : .13) * s, -.407, squat ? .88 : .91), hint.set(-.96, -.263 * s, .05 * s))
+    aim(bones.get('toe' + suffix), pole.set((squat ? .3 : .14) * s, -.05, 1), hint.set(-.364, -.931 * s, 0))
   }
 
-  function grip(s, suffix, target, bench, row) {
+  function grip(s, suffix, target, bench, row, squat) {
     const wrist = bones.get('hand' + suffix)
     point.copy(target)
-    if (bench) {
+    if (squat) {
+      point.y -= .089
+      point.z -= .023
+      pole.set(s * .33, -1, -.61)
+      hint.set(-.8, -.18 * s, .56 * s)
+    } else if (bench) {
       point.y -= .089
       point.z -= .023
       pole.set(s * .35, -1, .54)
@@ -43,15 +55,45 @@ export function trainingPose(root) {
       hint.set(-1, -.12 * s, 0)
     }
     reach(bones.get('upperarm' + suffix), bones.get('forearm' + suffix), wrist, point, pole, hint)
-    aim(wrist, pole.set(0, bench ? 1 : -1, 0), row ? hint.set(-1, 0, 0) : hint.set(0, 0, bench ? s : -s))
+    const up = bench || squat
+    aim(wrist, pole.set(0, up ? 1 : -1, 0), row ? hint.set(-1, 0, 0) : hint.set(0, 0, up ? s : -s))
     grasp(s, suffix)
   }
 
-  function apply(id, t, side, time) {
-    const bench = id === 'bench', row = id === 'row'
+  function backSquat(t, transfer, breathe) {
+    // The first part of the transfer lifts the bar over the hooks. Then one
+    // foot plants before the other moves. Reversing this motion re-racks it.
+    const lift = MathUtils.smoothstep(transfer, 0, .24)
+    const first = MathUtils.smoothstep(transfer, .24, .62)
+    const second = MathUtils.smoothstep(transfer, .62, 1)
+    const stride = (first + second) * .5
+    const barZ = -.02
+    const travel = squatRack.z - barZ
+    for (const [i, step] of [first, second].entries()) {
+      feet[i].set(i ? -.199 : .199, .081 + .054 * Math.sin(step * Math.PI), -.075 + travel * (1 - step))
+    }
+    // Constant fore/aft balance over midfoot. Hip displacement compensates
+    // for trunk lean, with the bar resting behind the base of the neck.
+    const pitch = .10 + .47 * t
+    const hipY = MathUtils.lerp(squatRack.y - .05 - torsoLength * Math.cos(.10), .904, lift)
+      - .445 * t - .055 * Math.sin(stride * Math.PI) ** 2
+    const z = barZ + travel * (1 - stride)
+    start(0, hipY, z + .096 - torsoLength * Math.sin(pitch))
+    for (const name of ['hips', 'spine', 'spine1', 'chest']) torso(name, pitch, 0, 0)
+    torso('neck', pitch * .5, 0, 0)
+    torso('head', pitch * .24 + breathe, 0, 0)
+    const y = hipY + torsoLength * Math.cos(pitch) + .05
+    left.set(.375, y, z)
+    right.set(-.375, y, z)
+  }
+
+  function apply(id, t, side, time, transfer = 1) {
+    const bench = id === 'bench', row = id === 'row', squat = id === 'squat'
     const breathe = Math.sin(time * 2.7) * .006
     if (!resting) resting = shoulders.map(b => b.quaternion.clone())
-    if (bench) {
+    if (squat) {
+      backSquat(t, transfer, breathe)
+    } else if (bench) {
       start(0, .523, .195)
       torso('hips', -1.49, 0, 0)
       torso('spine', -1.42 + breathe, 0, 0)
@@ -86,7 +128,7 @@ export function trainingPose(root) {
         target.set(s * .305, 1.174 - .45 * t, -.265 + .126 * t ** 1.45)
       } else if (row) {
         target.set(s * (.274 + .024 * pull), .44 + .025 * t + .426 * pull, .018 - .253 * pull)
-      } else {
+      } else if (!squat) {
         // Solve shaft height from a nearly straight elbow and the shoulder
         // position. The shaft clears both knees on its way to the thigh.
         const z = .015 + .026 * Math.sin(t * Math.PI)
@@ -94,10 +136,10 @@ export function trainingPose(root) {
         const dy = Math.sqrt(.546 ** 2 - (p.x - .246 * s) ** 2 - (p.z - z - .023) ** 2)
         target.set(s * .246, Math.max(.225, p.y - dy - .089), z)
       }
-      leg(s, suffix, bench, row)
-      grip(s, suffix, target, bench, row)
+      leg(s, suffix, bench, row, squat)
+      grip(s, suffix, target, bench, row, squat)
     }
-    return { left, right }
+    return { left, right, feet }
   }
   return {
     apply,

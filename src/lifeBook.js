@@ -1,5 +1,5 @@
 import { dormRooms } from './dorms.js'
-import { breeds, coats } from './catModel.js'
+import { breeds, builds, coats } from './catModel.js'
 import { glyph, kitten, medal } from './lifeIcons.js'
 
 const tabInfo = { home: ['宿舍', 'home'], album: ['藏品册', 'book'], cats: ['校园猫', 'paw'] }
@@ -106,7 +106,7 @@ export function createLifeBook({ items, cats, save, dorms, current, go, track, r
         .map((c, i) => {
           const hearts = save.bonds[c.id]
           return `<button data-cat="${i}">${kitten(c.coat)}
-        <span><b>${c.name}</b><small>${breeds[c.breed]} · ${coats[c.coat]}</small>
+        <span><b>${c.name} <small>· ${builds[c.build]}</small></b><small>${breeds[c.breed]} · ${coats[c.coat]}</small>
         <small class="ls-hearts">${'♥'.repeat(hearts)}${'♡'.repeat(5 - hearts)}</small>
         <strong>${c.entry.name} ${glyph('arrow')}</strong></span></button>`
         })

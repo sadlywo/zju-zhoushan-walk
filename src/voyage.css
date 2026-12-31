@@ -1,0 +1,224 @@
+#voyage {
+  position: fixed;
+  inset: 0;
+  z-index: 12;
+  touch-action: none;
+  color: #f2fbff;
+  --surface: rgba(8, 33, 49, 0.87);
+  --line: 1px solid #e1f4ff42;
+  --pad: max(18px, env(safe-area-inset-top));
+  font-variant-numeric: tabular-nums;
+}
+#voyage .shipName,
+#voyage .shipPanel,
+#voyage button,
+#voyage .plot span,
+#voyage output {
+  background: var(--surface);
+  border: var(--line);
+  box-shadow: 0 3px 14px #1234;
+  backdrop-filter: blur(10px);
+  border-radius: 13px;
+}
+#voyage .shipName,
+#voyage .shipPanel,
+#voyage .shipButtons,
+#voyage .plot,
+#voyage output {
+  position: absolute;
+}
+#voyage .shipName {
+  top: var(--pad);
+  left: var(--pad);
+  padding: 11px 19px;
+  font-size: 11px;
+  letter-spacing: 1px;
+  color: #a8dce6;
+}
+#voyage strong {
+  display: block;
+  font-size: 22px;
+  letter-spacing: 4px;
+  color: white;
+  margin-top: 2px;
+}
+#voyage .shipButtons {
+  top: var(--pad);
+  right: var(--pad);
+  display: flex;
+  gap: 8px;
+}
+#voyage button {
+  padding: 0 17px;
+  height: 43px;
+  font-weight: 600;
+}
+#voyage button:hover,
+#voyage button.held {
+  background: #136476;
+}
+#voyage .plot {
+  bottom: var(--pad);
+  left: var(--pad);
+  text-align: center;
+}
+#voyage .plot canvas {
+  width: 145px;
+  height: 145px;
+  border-radius: 50%;
+  display: block;
+  border: 2px solid #ffffff96;
+  margin: 0 auto 10px;
+  opacity: 0.93;
+}
+#voyage .plot span {
+  font-size: 12px;
+  padding: 6px 14px;
+  display: block;
+  color: #ffdc91;
+}
+#voyage .shipPanel,
+#voyage output {
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  text-align: center;
+}
+#voyage .shipPanel {
+  bottom: var(--pad);
+  padding: 12px 22px;
+  min-width: 365px;
+  font-size: 12px;
+  color: #b6dce6;
+}
+#voyage output {
+  bottom: calc(var(--pad) + 108px);
+  padding: 8px 18px;
+  font-size: 14px;
+  color: #ffe1a0;
+}
+#voyage output:empty {
+  display: none;
+}
+#voyage .shipData {
+  display: flex;
+  gap: 23px;
+  justify-content: space-between;
+}
+#voyage .shipData b {
+  font-size: 22px;
+  color: white;
+  font-weight: 550;
+  margin: 0 3px;
+}
+#voyage .helm {
+  position: relative;
+  background: linear-gradient(90deg, #e17247, #ffffff60 42% 58%, #45b68d);
+  height: 3px;
+  border-radius: 2px;
+  margin: 10px 0 11px;
+}
+#voyage .helm i {
+  position: absolute;
+  height: 9px;
+  width: 4px;
+  background: white;
+  top: -3px;
+  border-radius: 2px;
+}
+#voyage .engineKeys,
+#voyage .helmKeys {
+  display: none;
+}
+@media (pointer: coarse), (max-width: 720px) {
+  #voyage {
+    --pad: max(11px, env(safe-area-inset-top));
+  }
+  #voyage .engineKeys,
+  #voyage .helmKeys {
+    display: flex;
+    position: absolute;
+    bottom: max(20px, env(safe-area-inset-bottom));
+    gap: 6px;
+  }
+  #voyage .helmKeys {
+    left: 12px;
+  }
+  #voyage .engineKeys {
+    right: 12px;
+  }
+  #voyage .engineKeys button,
+  #voyage .helmKeys button {
+    height: 55px;
+    min-width: 48px;
+    padding: 0 11px;
+    font-size: 15px;
+  }
+  #voyage .shipName {
+    padding: 8px 11px;
+    font-size: 10px;
+    letter-spacing: 0;
+  }
+  #voyage strong {
+    font-size: 17px;
+  }
+  #voyage .shipButtons button {
+    font-size: 12px;
+    padding: 0 10px;
+    height: 38px;
+  }
+  #voyage .plot {
+    top: calc(var(--pad) + 68px);
+    bottom: auto;
+  }
+  #voyage .plot canvas {
+    width: 93px;
+    height: 93px;
+    margin-bottom: 4px;
+  }
+  #voyage .plot span {
+    padding: 4px 6px;
+    font-size: 10px;
+  }
+  #voyage .shipPanel {
+    bottom: 92px;
+    padding: 6px 14px;
+    min-width: min(315px, 95vw);
+    font-size: 11px;
+  }
+  #voyage .shipData {
+    gap: 10px;
+  }
+  #voyage .shipData b {
+    font-size: 17px;
+  }
+  #voyage output {
+    bottom: 154px;
+    font-size: 12px;
+  }
+  #voyage .helm {
+    margin: 7px 0 4px;
+  }
+  #voyage .shipKeys {
+    display: none;
+  }
+}
+@media (max-height: 500px) {
+  #voyage .shipName {
+    display: none;
+  }
+  #voyage .plot {
+    top: 12px;
+  }
+  #voyage .shipPanel {
+    bottom: 18px;
+    min-width: 220px;
+    padding: 5px 8px;
+  }
+  #voyage output {
+    bottom: 80px;
+  }
+  #voyage .shipData b {
+    font-size: 14px;
+  }
+}

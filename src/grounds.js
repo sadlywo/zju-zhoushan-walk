@@ -16,6 +16,9 @@ import { inNorthPlaza, northSquare } from './northGate.js'
 import { buildPerimeter, eastGate, zhoushanPerimeter } from './perimeter.js'
 import { buildStadium, insideStadium, stadiumApron, stadiumHeight, stadiumTerrain } from './stadium.js'
 import { buildTowerTrail, trailPath } from './towerTrail.js'
+import { seaOpening } from './harbor.js'
+import { buildHarbor } from './harborScene.js'
+import { buildPortRoad } from './portRoad.js'
 
 export function ground(x, z, altitude = 0) {
   const garage = garageHeight(x, z, altitude)
@@ -158,7 +161,7 @@ export function grounds(scene, kit, data, model = null) {
     const { position: p, uv } = g.attributes
     for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i), -p.getZ(i))
   }
-  const field = stadiumTerrain(3100, [rampHole])
+  const field = stadiumTerrain(6800, [rampHole, seaOpening])
   worldUV(field)
   grouped(field, grass, false)
   const apron = stadiumApron()
@@ -497,7 +500,6 @@ export function grounds(scene, kit, data, model = null) {
     const x = -286 + i * 13
     if (Math.abs(x) < 40) continue
     tree(x, 312 + Math.sin(x * 0.004) * 5, 7 + rand() * 4, 'camphor')
-    tree(x, 359 + Math.sin(x * 0.004) * 9, 7 + rand() * 6, 'camphor')
   }
   for (let i = 0; i < 36; i++) {
     const z = 35 + i * 7.5
@@ -511,8 +513,8 @@ export function grounds(scene, kit, data, model = null) {
     for (let j = 0; j < 43; j++) flora.tree(x + 5.4, -399 + j * 16, 6 + rand() * 5, 'camphor')
   }
   for (let i = 0; i < 6; i++) plane(560, -387 + i * 126, 197, 7, 0.013, asphalt)
-  for (let i = 0; i < 3; i++) plane(24, 368 + i * 56, 874, 8, 0.013, asphalt)
-  for (let i = 0; i < 10; i++) plane(-365 + i * 92, 444, 8, 160, 0.012, asphalt)
+  buildPortRoad({kit,plane,strip,tree,lamp,bench,flora,asphalt,paving,sidewalk,stripe,curb,grass})
+  const sea = buildHarbor({scene,kit,plane,asphalt,paving,stripe,flora,bench,lamp})
   // Parking bays beside the administration building.
   plane(127.4, 257.52, 32.86, 25.37, 0.018, asphalt)
   plane(127.4, 274.4, 8.25, 11, 0.019, asphalt)
@@ -557,8 +559,9 @@ export function grounds(scene, kit, data, model = null) {
   function waterUpdate(time, camera) {
     flora.update(time, camera)
     water(time, camera)
+    sea(time,camera)
   }
-  return { waterUpdate, surfaceHeight, nearEdge, perimeter }
+  return { waterUpdate, surfaceHeight, nearEdge, perimeter, wash:sea.wash }
 }
 
 // A ridge triangle can extend a full grid diagonal beyond its nearest
@@ -583,7 +586,7 @@ function mountains(scene, kit, map, boundary) {
   function heightAt(x, z) {
     // This distant mesh runs underneath campus on a 12.67 m grid. Lower all
     // corners of any possible intersecting triangle, not just its centroid.
-    if (insideStadium(x, z, 19) || (x > 80 && x < 206 && z > 182 && z < 301)) return -8
+    if (z>520 || x+z>788 || insideStadium(x, z, 19) || (x > 80 && x < 206 && z > 182 && z < 301)) return -8
     const distance = Math.hypot(x, z)
     const edge = T.MathUtils.smoothstep(distance, 748, 1230)
     const slope =
@@ -615,13 +618,9 @@ function mountains(scene, kit, map, boundary) {
   createForest(scene, heightAt)
   kit.mesh(geo, new T.MeshLambertMaterial({ map, vertexColors: true }), false)
   // Low-contrast urban edge beyond the perimeter roads.
-  for (let i = 0; i < 124; i++) {
+  for (let i = 0; i < 68; i++) {
     let x = 502 + Math.floor(i / 17) * 45,
       z = -408 + (i % 17) * 42
-    if (i >= 68) {
-      x = ((i - 68) % 19) * 46 - 388
-      z = 395 + Math.floor((i - 68) / 19) * 56
-    }
     if (rand() < 0.24 || Math.hypot(x, z) > 708 || (x > 490 && z > -98 && z < -48)) continue
     const h = 9 + rand() ** 2 * 36,
       w = 19 + rand() * 12,

@@ -81,6 +81,12 @@ export function createMissions({
   }
   showHub()
 
+  function rewardText(job, best) {
+    if (!best) return '首次完成 +' + job.reward + ' 积分'
+    const label = job.id === 'fitness' && journal.legacyFitness ? '原三项最快' : '最快'
+    return '已获 ' + job.reward + ' 分 · ' + label + ' ' + clock(best)
+  }
+
   function contactPage(person) {
     const job = missions.find((job) => job.id === person.mission)
     const best = job && journal.best[job.id]
@@ -101,7 +107,7 @@ export function createMissions({
       ${job ? `<div class="contact-job">
         <h3><i>${icon(job.icon)}</i>${job.title}</h3>
         <p>${job.detail}</p>
-        <div class="mission-reward">${best ? '已获 ' + job.reward + ' 分 · 最快 ' + clock(best) : '首次完成 +' + job.reward + ' 积分'}</div>
+        <div class="mission-reward">${rewardText(job, best)}</div>
       </div>` : ''}
       ${run ? `<p>正在进行「${run.job.title}」。完成或放弃这项委托后再来找我吧！</p>` : ''}
       <div class="contact-actions">
@@ -135,7 +141,7 @@ export function createMissions({
         return `<article class="${current ? 'current' : ''}" data-job="${job.id}">
           <h3><i>${icon(job.icon)}</i>${job.title}${job.main ? '<span class="main-tag">主线</span>' : ''}</h3>
           <p>${job.detail}</p>
-          <div class="mission-reward">${best ? '已获 ' + job.reward + ' 分 · 最快 ' + clock(best) : '首次完成 +' + job.reward + ' 积分'}</div>
+          <div class="mission-reward">${rewardText(job, best)}</div>
           ${current
             ? `<div class="mission-actions"><button id="missionAbort">放弃</button><button class="resume">${job.main?'前往目标':'继续'} ${run.next}/${job.route.length}</button></div>`
             : `<button data-mission="${job.id}" ${run ? 'disabled' : ''}>${best ? '再来一次' : '接取委托'}</button>`}

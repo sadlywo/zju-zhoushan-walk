@@ -6,6 +6,8 @@ import { random } from './kit.js'
 
 export const breeds = ['中华田园猫', '英国短毛猫', '暹罗猫', '缅因猫']
 export const coats = ['橘白', '银狸花', '奶牛', '三花', '海豹重点色']
+export const builds = ['纤瘦', '匀称', '圆胖']
+const fullnessByBuild = [-0.53, 0, 1]
 const shapes = [null, 'BritishShorthair', 'Siamese', 'MaineCoon']
 const { sin, cos, PI } = Math
 
@@ -24,7 +26,35 @@ function shadow() {
   return mesh
 }
 
-// Resolve the static breed key once per build and share the positions,
+// Shape the torso in bind space after applying the breed key. Z runs from
+// nose to tail. Taper the waist into the chest and haunches, keeping the
+// paws, eyes and crown fixed for planting, blinking and petting.
+function sculpt(position, build) {
+  const { smoothstep } = T.MathUtils
+  const fullness = fullnessByBuild[build]
+  for (let i = 0; i < position.count; i++) {
+    const x = position.getX(i),
+      y = position.getY(i),
+      z = position.getZ(i)
+    if (y < 0.04 || y > 0.33 || z < -0.26 || z > 0.19) continue
+    const torso = smoothstep(z, -0.192, -0.1) * smoothstep(-z, -0.19, -0.094)
+    const waist = Math.exp(-(((z - 0.014) / 0.098) ** 2))
+    const cheek =
+      smoothstep(Math.abs(x), 0.038, 0.062) *
+      smoothstep(-z, 0.135, 0.205) *
+      smoothstep(z, -0.26, -0.225) *
+      smoothstep(y, 0.196, 0.25) *
+      smoothstep(-y, -0.33, -0.275)
+    const body = torso * smoothstep(y, 0.065, 0.15) * smoothstep(-y, -0.33, -0.27)
+    const width = (0.24 + 0.26 * waist) * body + 0.12 * cheek
+    const belly = smoothstep(-y, -0.21, -0.116) * smoothstep(y, 0.04, 0.109)
+    const back = smoothstep(y, 0.198, 0.275)
+    const lift = 0.011 * back * body - 0.04 * belly * waist * torso
+    position.setXYZ(i, x * (1 + width * fullness), y + lift * fullness, z)
+  }
+}
+
+// Resolve the static breed and build once per combination and share the positions,
 // normals and weights between coats. Only bones move during play.
 function variants(mesh) {
   const forms = new Map()
@@ -34,25 +64,29 @@ function variants(mesh) {
     if (!base.getAttribute('color_' + i)) throw Error('缺少猫咪花色')
   for (const name of shapes.slice(1))
     if (!Object.hasOwn(mesh.morphTargetDictionary, name)) throw Error('缺少猫咪体型')
-  return (breed, coat) => {
-    const key = breed * coats.length + coat
+  return (breed, coat, build) => {
+    const formKey = breed * builds.length + build
+    const key = formKey * coats.length + coat
     if (skins.has(key)) return skins.get(key)
     const g = new T.BufferGeometry()
     g.setIndex(base.index)
-    if (!forms.has(breed)) {
+    if (!forms.has(formKey)) {
       const position = base.attributes.position
-      if (breed === 0) {
-        forms.set(breed, { position, normal: base.attributes.normal })
+      if (breed === 0 && build === 1) {
+        forms.set(formKey, { position, normal: base.attributes.normal })
       } else {
-        const delta = base.morphAttributes.position[mesh.morphTargetDictionary[shapes[breed]]]
         const changed = position.clone()
-        for (let i = 0; i < changed.array.length; i++) changed.array[i] += delta.array[i]
+        if (breed) {
+          const delta = base.morphAttributes.position[mesh.morphTargetDictionary[shapes[breed]]]
+          for (let i = 0; i < changed.array.length; i++) changed.array[i] += delta.array[i]
+        }
+        if (build !== 1) sculpt(changed, build)
         g.setAttribute('position', changed)
         g.computeVertexNormals()
-        forms.set(breed, { position: changed, normal: g.attributes.normal })
+        forms.set(formKey, { position: changed, normal: g.attributes.normal })
       }
     }
-    const form = forms.get(breed)
+    const form = forms.get(formKey)
     g.setAttribute('position', form.position)
     g.setAttribute('normal', form.normal)
     g.setAttribute('uv', base.attributes.uv)
@@ -228,7 +262,7 @@ function coatMaterial(material) {
   }
 }
 
-function rig(scene, skin, shade, breed) {
+function rig(scene, skin, shade, breed, build) {
   const root = new T.Group()
   const model = clone(scene)
   const body = model.getObjectByName('CampusCat')
@@ -254,7 +288,9 @@ function rig(scene, skin, shade, breed) {
       guard = null
     }
   }
-  root.add(model, shade.clone())
+  const contact = shade.clone()
+  contact.scale.x = [0.89, 1, 1.22][build]
+  root.add(model, contact)
   function animate(dt, pace = 0, pet = 0) {
     time += dt
     touch = T.MathUtils.damp(touch, T.MathUtils.clamp(pet, 0, 1), 9, dt)
@@ -293,7 +329,7 @@ function rig(scene, skin, shade, breed) {
 }
 
 // A failed optional download must not prevent a cat encounter or its save.
-function fallback(breed, coat, shade) {
+function fallback(breed, coat, shade, build) {
   const root = new T.Group()
   const sphere = new T.SphereGeometry(1, 14, 10)
   const color = [0xd18a45, 0x908a83, 0x292830, 0xb97547, 0xe3cba8][coat]
@@ -306,8 +342,10 @@ function fallback(breed, coat, shade) {
     return mesh
   }
   root.add(shade.clone())
-  part(root, 0, 0.19, 0, 0.076, 0.087, 0.19, color)
-  part(root, 0, 0.216, -0.135, 0.061, 0.091, 0.063, 0xf7efe2)
+  const fullness = fullnessByBuild[build]
+  const width = 0.076 + 0.034 * fullness
+  part(root, 0, 0.19 - 0.015 * fullness, 0, width, 0.087 + 0.026 * fullness, 0.19, color)
+  part(root, 0, 0.216, -0.135, 0.061 + 0.014 * fullness, 0.091, 0.063, 0xf7efe2)
   const head = new T.Group()
   head.position.set(0, 0.292, -0.211)
   root.add(head)
@@ -350,9 +388,9 @@ export async function loadCats() {
     if (mesh.material.map) mesh.material.map.anisotropy = 4
     coatMaterial(mesh.material)
     const getSkin = variants(mesh)
-    return (breed = 0, coat = 0) => rig(scene, getSkin(breed, coat), shade, breed)
+    return (breed = 0, coat = 0, build = 1) => rig(scene, getSkin(breed, coat, build), shade, breed, build)
   } catch (error) {
     console.warn('校园猫模型加载失败，使用备用外观', error)
-    return (breed = 0, coat = 0) => fallback(breed, coat, shade)
+    return (breed = 0, coat = 0, build = 1) => fallback(breed, coat, shade, build)
   }
 }

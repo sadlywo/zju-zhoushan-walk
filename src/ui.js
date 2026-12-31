@@ -1,4 +1,5 @@
 import { donghaiFootprints } from './donghai.js'
+import { portRoads, portRoadAt, seaOpening, quays, worldPoint, harbor, islands, quayAngle } from './harbor.js'
 import { pavilionX, zhihaiDoor } from './libraryBase.js'
 import { programs, roomName } from './rooms.js'
 import { dormRooms } from './dorms.js'
@@ -56,7 +57,7 @@ const buildingName = (s) => s === '医务楼' ? '校医院' : s.replace('舟山�
 export function setupMap(data, jump, entries, visit, vehicles, locateVehicle, campus, meet, perimeter, findFriends) {
   const stops = campus?.stops ?? homeStops
   const buildings = campus ? data.buildings : [...data.buildings, ...donghaiFootprints]
-  const frame = campus?.frame ?? { x: 72, z: 0, size: 1056 }
+  const frame = campus?.frame ?? { x: 72, z: 296, size: 1660 }
   function placePin(pin, x, z) {
     pin.style.left = 50 + (100 * (x - frame.x)) / frame.size + '%'
     pin.style.top = 50 + (100 * (z - frame.z)) / frame.size + '%'
@@ -106,6 +107,21 @@ export function setupMap(data, jump, entries, visit, vehicles, locateVehicle, ca
     for (const a of data.roads) path(a.points, '#fafaf7', a.width + 2)
     if (!campus) {
       path(trailPath, '#ae7442', 4)
+      if (isBig || pz>240) {
+        path(seaOpening,'#80bdcf')
+        for (const [a,b,rx,rz] of islands) {
+          g.beginPath()
+          g.ellipse(...worldPoint(a,b),rx,rz,-quayAngle,0,Math.PI*2)
+          g.fillStyle='#8ebc86'
+          g.fill()
+        }
+        for (const {points,width} of portRoads) path(points,'#fffef2',width+2)
+        for (const {points} of portRoads) path(points,'#bc8847',isBig?5:1.45)
+        for (const [u,v,width,depth] of quays)
+          path([worldPoint(u-width/2,v),worldPoint(u+width/2,v)],'#e7e2d5',depth)
+        path([worldPoint(-15,8),worldPoint(15,8)],'#1a516d',5.6)
+        path([[64,1021],worldPoint(0,-27)],'#bc8847',4)
+      }
       path(trailPath, '#ffdf96', 2.2)
       path(
         [
@@ -331,6 +347,8 @@ export function setupMap(data, jump, entries, visit, vehicles, locateVehicle, ca
     else if (under) $('#place').textContent = 'B1 · 地下停车场'
     else if (route) $('#place').textContent = '湖上训练'
     else if (campus) $('#place').textContent = nearest.sort((a, b) => a[1] - b[1])[0][0]
+    else if (z>925 && x+z>1040) $('#place').textContent = harbor[0]
+    else if (portRoadAt(x,z)) $('#place').textContent = portRoadAt(x,z)
     else if (Math.hypot(x - pavilionX, z + 5) < 7.3) $('#place').textContent = '凝思亭'
     else if (Math.abs(x - zhihaiDoor.x) < zhihaiDoor.half && z >= zhihaiDoor.z && z < 51.4)
       $('#place').textContent = zhihaiDoor.name
@@ -436,7 +454,7 @@ export function setupMap(data, jump, entries, visit, vehicles, locateVehicle, ca
     entries.forEach((e, i) => {
       const aliases = [e.name, buildingName(e.name), ...programs[e.kind].slice(0, 3)]
       if (e.residence) aliases.push('宿舍', '两人间', '三人间', ...dormRooms(e.kind).map(r => r.name))
-      if (e.gym) aliases.push('二楼篮球场', '2F', '二层', '乒乓球', '健身房', '卧推', '硬拉', '划船')
+      if (e.gym) aliases.push('二楼篮球场', '2F', '二层', '乒乓球', '健身房', '卧推', '硬拉', '划船', '深蹲')
       const hide = !aliases.join(' ').toLowerCase().includes(q)
       rows[i].hidden = $('#entryDots').children[i].hidden = hide
       if (!hide) found++
@@ -647,8 +665,8 @@ function floorPlan(canvas, { e, x, z }, heading, deck) {
         g.fillRect(s * 10.8 - 8.3, -15, 16.6, 10)
         g.fillStyle = '#18394a'
         g.fillText(roomPrograms[+(s > 0)], s * 10.8, -12.1, 12)
-        for (let i = 0; i < 3; i++)
-          g.fillText((s < 0 ? ['03','02','01'] : ['卧推','硬拉','划船'])[i], s * 10.8 + (i - 1) * 5, -7.8, 4.2)
+        const labels = s < 0 ? ['03','02','01'] : ['卧推','硬拉','划船','深蹲']
+        labels.forEach((name,i)=>g.fillText(name,s*10.8+((i+.5)/labels.length-.5)*16,-7.8,3.6))
         continue
       }
       g.fillStyle = '#72acb4'

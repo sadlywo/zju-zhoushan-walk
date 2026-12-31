@@ -4,7 +4,7 @@
 
 在开始界面选择校区，途中按 **C** 或点击左上角校名切换。按 **M** 选地点或找车，**E** 上下车，**B** 找楼宇入口。按 **N** 打开手记，在之江挑战钟楼回响，在西溪收集诗笺、连字成诗，在华家池沿湖寻荷、抓拍蜻蜓。完成三站就能保存校区明信片。
 
-本地运行 `npm ci` 和 `npm run dev` 即可体验四校区。运行 `npm run zhijiang` 后双击根目录的 `浙江大学四校区漫游.html`，直接从之江钟楼石阶出发。常规离线版 `dist/ZJU-Zhoushan.html` 从舟山开始。下方 v4.0.0 链接对应上一个发布版本，未包含之江。
+本地运行 `npm ci` 和 `npm run dev` 即可体验四校区。运行 `npm run zhijiang` 后双击根目录的 `浙江大学四校区漫游.html`，直接从之江钟楼石阶出发。常规离线版 `dist/ZJU-Zhoushan.html` 从舟山开始。
 
 ## 之江校区
 
@@ -16,19 +16,41 @@
 
 ## 舟山校区
 
-### v4.2.0 体育馆一楼与湖畔活动
+### v4.3.0 惠民桥码头与紫金港号
 
-[乒乓球单打](https://sadlywo.github.io/zju-zhoushan-walk/?start=pingpong)　·　[力量三项](https://sadlywo.github.io/zju-zhoushan-walk/?start=fitness)　·　[猫咪的信任](https://sadlywo.github.io/zju-zhoushan-walk/?start=pet)　·　[湖畔合唱](https://sadlywo.github.io/zju-zhoushan-walk/?start=choir)　·　[草地上的小蛇](https://sadlywo.github.io/zju-zhoushan-walk/?start=snake)
+[在惠民桥码头出生](https://sadlywo.github.io/zju-zhoushan-walk/?start=harbor)　·　[直接掌舵](https://sadlywo.github.io/zju-zhoushan-walk/?start=zijin)　·　[杠铃深蹲](https://sadlywo.github.io/zju-zhoushan-walk/?start=squat)　·　[看猫咪](https://sadlywo.github.io/zju-zhoushan-walk/?start=cats)
 
-体育馆一楼拓宽至 39 米。面向中央楼梯，左边是三张球台，右边是三处训练位。可以沿窗跑动，沿后墙绕过器材。馆内按 **4 / 5** 前往球台或健身房，走到器材前按 **E** 开始，再按 **E** 离开。按 **7** 上下楼。
+从南门出校，沿海天大道向西走近道，或向东经过浙大路。两条路线在惠飞路汇合，再转入华定路，跟着蓝色路牌到达惠民桥码头。可以步行、骑车或开车。按 **M** 也能直达 **23 号**。车停岸边，穿过门架，沿栈桥走到浮桥中央的黄线，按 **E** 登船。
+
+| 操作 | 键盘与鼠标 |
+| --- | --- |
+| 前进、倒车 | 按住 **W / S**，松开后依靠惯性滑行 |
+| 左舵、右舵 | **A / D**，离泊时左转驶向开阔水面 |
+| 制动 | 按住空格至停船 |
+| 环视、切换机位 | 拖动环视，滚轮调整距离。**1** 船外，**2** 驾驶室，**C** 切换 |
+| 返港下船 | 按 **E** 或 **Esc** 返回惠民桥码头 |
+
+触屏使用船舵和车钟按钮。小海图的橙点表示泊位，圆环表示距船 100 米。航区有岸线、浅礁、作业船、浮桥和航标碰撞，受阻时可反向操车。
+
+| 离开惠民桥 | 驾驶室 |
+| --- | --- |
+| ![紫金港号离泊](docs/activities/zijin.jpg) | ![驾驶室视角](docs/activities/bridge.jpg) |
+
+船按[浙江大学公布的实船尺度](https://ocac.zju.edu.cn/2014/1210/c50537a2093503/pagem.htm)建模，全长 29.8 米，最大宽度 5.6 米，吃水 1.1 米，最高航速 15 节。参考[交付时的船舶和码头照片](https://www.zju.edu.cn/2015/0427/c32861a1519796/pagem.htm)、[实船侧面照片](https://zoceanc.zju.edu.cn/2026/0224/c54914a3134938/page.htm)和[惠民桥出航报道](https://www.thepaper.cn/newsDetail_forward_24747999)重建船体、驾驶室和折臂吊。道路与岸线参考 [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright) 及 [Esri World Imagery](https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer)。泊位、建筑、仪表和操船手感为游戏近似还原。
+
+### 体育馆一楼与湖畔活动
+
+[乒乓球单打](https://sadlywo.github.io/zju-zhoushan-walk/?start=pingpong)　·　[力量四项](https://sadlywo.github.io/zju-zhoushan-walk/?start=fitness)　·　[猫咪的信任](https://sadlywo.github.io/zju-zhoushan-walk/?start=pet)　·　[湖畔合唱](https://sadlywo.github.io/zju-zhoushan-walk/?start=choir)　·　[草地上的小蛇](https://sadlywo.github.io/zju-zhoushan-walk/?start=snake)
+
+体育馆一楼拓宽至 39 米。面向中央楼梯，左边是三张球台，右边是四处训练位。可以沿窗跑动，沿后墙绕过器材。馆内按 **4 / 5** 前往球台或健身房，走到器材前按 **E** 开始，再按 **E** 离开。按 **7** 上下楼。
 
 | 乒乓球单打 | 健身房 |
 | --- | --- |
 | ![乒乓球实机对打](docs/activities/pingpong.jpg) | ![健身房实机硬拉](docs/activities/deadlift.jpg) |
 
 - **乒乓球**　用 **1 / 2 / 3** 选择休闲、标准、挑战。空格发球，按住挡球，在迎球时点按快攻。**A / D** 移动和瞄准，**W / S** 选上旋或下旋。触屏可点方向、旋转和挥拍按钮。按每秒 240 次计算飞行、空气阻力、旋转与触台反弹。每两分换发，10 平后每分换发，先到 11 分且领先两分获胜。游戏对瞄准和接球时机提供辅助。
-- **力量三项**　按 **N** 接主线，也可找体育馆门廊的林跃。卧推和硬拉各做三次，按住空格，在计时条进入绿色区时松开。交替划船按 **A、D、A、D** 完成四次，等哑铃回落再换手。可切换三个视角，三组训练顺序不限。按 **N → 前往目标** 可继续下一项。
-- **猫咪的信任**　按 **N** 或找教超东侧的小榆接主线。靠近猫按 **E**，按住抚摸按钮或滑动，完成三次抚摸。保留项目自制的四种体型和五种毛色，增加跟随骨骼运动的近景绒毛、眼部反光和耳朵动作。参考了 [Vuena 的 CC0 动物库](https://github.com/Vuena/free-low-poly-animals-cc0) 和 [Three.js 实时毛发渲染](https://github.com/piellardj/fur-threejs)，沿用项目中的 Blender 模型。
+- **力量四项**　按 **N** 接主线，也可找体育馆门廊的林跃。卧推、硬拉和杠铃深蹲各做三次，按住空格，在计时条进入绿色区时松开。深蹲时先等起杠后退站稳，完成三次后归架。交替划船按 **A、D、A、D** 完成四次，等哑铃回落再换手。可切换三个视角，四组训练顺序不限。按 **N → 前往目标** 可继续下一项。旧存档保留积分，第一次完成四项后更新计时。
+- **猫咪的信任**　按 **N** 或找教超东侧的小榆接主线。靠近猫按 **E**，按住抚摸按钮或滑动，完成三次抚摸。四个品种、五种毛色的猫都可以随机长成纤瘦、匀称或圆胖体型，同一局内保持不变。教超门口能见到三种体型，生活手账也会标注。参考了 [Vuena 的 CC0 动物库](https://github.com/Vuena/free-low-poly-animals-cc0) 和 [Three.js 实时毛发渲染](https://github.com/piellardj/fur-threejs)，沿用项目中的 Blender 模型。
 - **草地上的小蛇**　九处草地可能偶遇小蛇。它会沿地面游走，停下抬头吐信，玩家靠得太近时会加速离开。直达链接可在大学精神石附近观察一次。
 
 | 教超门口的金桔 | 启真湖畔的合唱队 |
@@ -92,7 +114,7 @@
 | 怀川 | 大学精神石 | 接取点亮灯塔 |
 | 海桐 | 东海实验室 | 接取东海观测 |
 | 逐风 | 篮球场西侧 | 询问投篮技巧，前往罚球位 |
-| 林跃 | 体育馆门廊 | 接取力量三项 |
+| 林跃 | 体育馆门廊 | 接取力量四项 |
 | 小榆 | 教育超市东侧 | 接取猫咪的信任 |
 
 ![舟山校区找人地图](docs/people.jpg)
@@ -186,7 +208,7 @@
 
 - 步行和奔跑时按空格跳跃，触屏点「跳」。落地后可以再次起跳。持球、骑车、驾驶与划艇保留原有的空格操作。
 - 按 N 或点「舟山委托」接取任务。东海观测要走进三个黄圈，各停稳 1.2 秒。骑行送件从南门东侧入校，在图书馆东侧刹停交付。六门挑战从码头上艇，按 Q 开赛。
-- 打开委托册可以暂停、继续或放弃。力量三项、猫咪的信任首次完成分别获得 100、60 分。东海观测、骑行送件、六门挑战、点亮灯塔分别为 60、80、100、120 分。浏览器保存最佳用时，重玩不会重复加分，未完成的委托不跨页保留。
+- 打开委托册可以暂停、继续或放弃。力量四项、猫咪的信任首次完成分别获得 100、60 分。东海观测、骑行送件、六门挑战、点亮灯塔分别为 60、80、100、120 分。浏览器保存最佳用时，重玩不会重复加分，未完成的委托不跨页保留。
 - 从南门沿中轴前往图书馆，沿途可看到细化的石墙分缝、红砖门柱、牌坊和窗格。划艇时可以从湖面回看教学楼石屏与岸边台阶。这些细节参照实景照片估算。
 
 ## 直接运行

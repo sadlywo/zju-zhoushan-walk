@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { breeds, coats } from './catModel.js'
+import { breeds, builds, coats } from './catModel.js'
 import { pointAt } from './rooms.js'
 import { glyph, kitten } from './lifeIcons.js'
 
@@ -44,8 +44,13 @@ export function createColony(scene, entries, make, random = Math.random) {
     cat.root.position.set(cat.x, site.kind === 'market' ? 0.048 : site.base, cat.z)
     cat.root.rotation.y = cat.angle
   }
+  // Draw once per visit, without replacement in groups of three. The
+  // market always shows all builds, and roaming cats keep theirs on a move.
+  const pool = []
   const cats = catList.map((spec) => {
-    const cat = { ...spec, ...make(spec.breed, spec.coat), pace: 0 }
+    if (!pool.length) pool.push(...builds.keys())
+    const [build] = pool.splice(Math.floor(random() * pool.length), 1)
+    const cat = { ...spec, build, ...make(spec.breed, spec.coat, build), pace: 0 }
     cat.root.name = '校园猫 · ' + spec.name
     scene.add(cat.root)
     place(cat)
@@ -199,6 +204,7 @@ export function createPetView(scene, camera, hud, save, onPet) {
     touch,
     time,
     amount,
+    zoom,
     phase,
     oldFov,
     oldNear
@@ -232,6 +238,7 @@ export function createPetView(scene, camera, hud, save, onPet) {
     held = false
     touch = 1.26
     time = amount = phase = 0
+    zoom = 1
     oldFov = camera.fov
     oldNear = camera.near
     cat.root.add(hand)
@@ -239,7 +246,7 @@ export function createPetView(scene, camera, hud, save, onPet) {
     hud.classList.add('petting')
     view.hidden = false
     view.querySelector('.pet-title span').innerHTML = kitten(cat.coat)
-    view.querySelector('.pet-title b').textContent = cat.name
+    view.querySelector('.pet-title b').textContent = cat.name + ' · ' + builds[cat.build]
     view.querySelector('.pet-title small').textContent = breeds[cat.breed] + ' · ' + coats[cat.coat]
     response()
     sound = purr()
@@ -327,10 +334,18 @@ export function createPetView(scene, camera, hud, save, onPet) {
     const portrait = camera.aspect < 0.9
     cat.root.updateMatrixWorld(true)
     const a = cat.root.matrixWorld
+    // Ease out to a three-quarter view between strokes so the belly and
+    // waist are in frame. Return to the face while nuzzling the hand.
+    zoom = T.MathUtils.damp(zoom, stroking ? 1 : 0, 3.8, dt)
+    const { lerp } = T.MathUtils
     point
-      .set(0.29 - 0.11 * amount, 0.434 - 0.048 * amount, (portrait ? -0.95 : -0.78) + 0.11 * amount)
+      .set(
+        lerp(portrait ? 0.54 : 0.65, 0.18, zoom),
+        lerp(0.434, 0.386, zoom),
+        portrait ? lerp(-0.91, -0.84, zoom) : lerp(-0.73, -0.67, zoom),
+      )
       .applyMatrix4(a)
-    aim.set(0, 0.242 + 0.045 * amount, -0.13 - 0.065 * amount).applyMatrix4(a)
+    aim.set(0, lerp(0.201, 0.287, zoom), lerp(-0.078, -0.195, zoom)).applyMatrix4(a)
     camera.position.copy(point)
     camera.lookAt(aim)
     camera.near = 0.026

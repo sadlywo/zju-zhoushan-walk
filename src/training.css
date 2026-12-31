@@ -77,6 +77,7 @@
   -webkit-touch-callout: none;
 }
 .tr-pads button.tr-next, #trainNext { color: #0b302d; background: var(--aqua) }
+.tr-pads button:disabled { opacity: .58 }
 .tr-pads kbd { color: inherit; border-color: currentColor }
 #trainingUI[data-phase="work"] button.tr-next { background: #ffdb93 }
 @media (pointer:coarse) {

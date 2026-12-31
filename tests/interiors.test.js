@@ -97,9 +97,10 @@ test('22 个双侧门厅的 44 间房均可穿过房门和家具中间的通道�
   }
 })
 
-test('体育馆一楼能步行到三张球台和三组器械，沿后通道和落地窗返回', () => {
+test('体育馆一楼能步行到三张球台和四组器械，沿后通道和落地窗返回', () => {
   const e=entries.find(entry=>entry.gym)
   assert.equal(e.half,19.5)
+  assert.deepEqual(stations.slice(3).map(s => s.id),['bench','deadlift','row','squat'])
   const {walk,attempt}=visitor(e)
   walk(0,-2.45)
   for (const s of stations) {
@@ -107,13 +108,14 @@ test('体育馆一楼能步行到三张球台和三组器械，沿后通道和�
     const [x,z]=walk(s.x,s.stand)
     assert(insideEntry(e,x,z))
     assert.equal(closestStation({e,x,z}),s)
+    for (const dx of [-1.65,1.65]) assert.equal(closestStation({e,x:x+dx,z}),s)
     assert.equal(roomName(e,x,z),programs.sport[+(x>0)])
     assert(attempt(s.x,s.z)[1]>s.z+.4)
     walk(s.x,-2.45)
   }
   for (const s of [-1,1]) {
-    walk(s*3.5,-2.45)
-    walk(s*3.5,-13.68)
+    walk(s*3.1,-2.45)
+    walk(s*3.1,-13.68)
     walk(s*17.77,-13.68)
     walk(s*17.77,-2.45)
     walk(0,-2.45)

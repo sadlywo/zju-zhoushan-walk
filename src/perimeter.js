@@ -21,8 +21,8 @@ export function zhoushanPerimeter(boundary) {
     [[426, -11], [426, 29]],
   ]
   const rails = [
-    [west, [-42, 331], [-25, 331], [-25, 352]],
-    [east, [36, 331], [19, 331], [19, 352]],
+    [west, [-42, 331], [-25, 331]],
+    [east, [36, 331], [19, 331]],
     [northPoint(-33, 0), northPoint(-33, -28), northPoint(33, -28), northPoint(33, 0)],
     [eastNorth, eastSouth],
   ]

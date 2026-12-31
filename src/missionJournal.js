@@ -1,8 +1,10 @@
 import { gates } from './kayak.js'
 import { trailStart, trailCheckpoints } from './towerTrail.js'
+import { exercises } from './trainingProgram.js'
 
 const towerDoor = trailCheckpoints.at(-1)
 const lantern = { ...towerDoor, label: '观景台点灯' }
+const fitness = Object.keys(exercises)
 
 export const missionKey = 'zhoushan.missions.1'
 export const missions = [
@@ -47,9 +49,9 @@ export const missions = [
     route: [...trailCheckpoints, lantern],
   },
   {
-    id: 'fitness', title: '力量三项', icon: 'weight', reward: 100, main: true,
-    detail: '在体育馆一楼健身房完成卧推、硬拉和左右交替划船各一组。可自由选择顺序，靠近器械按 E 开始。',
-    route: ['bench', 'deadlift', 'row'],
+    id: 'fitness', title: '力量四项', icon: 'weight', reward: 100, main: true,
+    detail: '在体育馆一楼健身房完成卧推、硬拉、左右交替划船和深蹲各一组。顺序不限，靠近器械按 E 开始。',
+    route: fitness,
   },
   {
     id: 'pet', title: '猫咪的信任', icon: 'paw', reward: 60, main: true,
@@ -62,11 +64,21 @@ export const missions = [
 // The active trip is transient: only the player who finishes earns a record.
 export function createJournal(read, write) {
   const best = {}
+  // Preserve the award for the former three-station route. Only compare
+  // times from the same route, including when another tab finishes first.
+  let fitnessSize = 0
   function load() {
     const saved = JSON.parse(read() || '{}')
     for (const { id } of missions) {
       const n = saved?.[id]
-      if (Number.isFinite(n) && n > 0) best[id] = Math.min(best[id] ?? Infinity, n)
+      if (!Number.isFinite(n) || n <= 0) continue
+      if (id === 'fitness') {
+        const size = saved.fitnessSize === fitness.length ? fitness.length : 3
+        if (size < fitnessSize) continue
+        if (size > fitnessSize) best.fitness = n
+        fitnessSize = size
+      }
+      best[id] = Math.min(best[id] ?? Infinity, n)
     }
   }
   try { load() } catch {}
@@ -80,10 +92,11 @@ export function createJournal(read, write) {
     try { load() } catch {}
     const previous = best[job.id]
     const reward = previous ? 0 : job.reward
-    const record = !previous || elapsed < previous
+    const record = !previous || elapsed < previous || (job.id === 'fitness' && fitnessSize < fitness.length)
+    if (job.id === 'fitness') fitnessSize = fitness.length
     if (record) best[job.id] = elapsed
     let saved = true
-    try { write(JSON.stringify(best)) } catch { saved = false }
+    try { write(JSON.stringify(fitnessSize ? { ...best, fitnessSize } : best)) } catch { saved = false }
     return { kind: 'finish', job, elapsed, reward, record, saved }
   }
   function cancel() {
@@ -150,6 +163,7 @@ export function createJournal(read, write) {
   }
   return {
     get run() { return run },
+    get legacyFitness() { return fitnessSize > 0 && fitnessSize < fitness.length },
     // Only a completed set or a full petting stroke can advance these jobs.
     // Walking into the goal, redoing a set or changing rooms never counts.
     completeAction(action) {

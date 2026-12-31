@@ -2,7 +2,7 @@ import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { canvasMap } from './kit.js'
-import { exercises } from './trainingProgram.js'
+import { exercises, squatRack } from './trainingProgram.js'
 
 const steel = 0xb5c6cd, dark = 0x182631, rubber = 0x273843, gold = 0xffbe58
 const blue = 0x1464ae, green = 0x007861
@@ -44,10 +44,14 @@ function decal(parent, map, w, h, x, y, z, turn = 0) {
   parent.add(label)
 }
 
-function barbell(bench) {
+function barbell(id) {
   const { add, axle, box, finish } = assembly()
-  const plate = bench ? green : blue
+  const plate = id === 'squat' ? 0xb32e39 : id === 'bench' ? green : blue
   axle(0, 0, 0, 1.36, .0145, steel)
+  if (id === 'squat') {
+    axle(0, 0, 0, .36, .032, rubber)
+    for (const s of [-1, 1]) axle(.164 * s, 0, 0, .017, .033, gold)
+  }
   for (const s of [-1, 1]) {
     axle(.412 * s, 0, 0, .412, .015, 0x8c9ca6)
     for (const x of [.37, .405, .455, .572])
@@ -78,7 +82,7 @@ function barbell(bench) {
       g.fillText('Z J U', 0, -143)
       g.rotate(pi / 2)
       g.font = 'bold 49px Arial'
-      g.fillText(bench ? '10' : '20', 0, -142)
+      g.fillText(id === 'squat' ? '25' : id === 'bench' ? '10' : '20', 0, -142)
       g.rotate(pi / 2)
     }
   })
@@ -102,10 +106,49 @@ function dumbbell() {
   return mesh
 }
 
+function squatFrame({ box, axle }) {
+  const { y, z, safetyHeight } = squatRack
+  const post = z - .14
+  box(0, 2.028, post, 1.08, .128, .083, dark, .007)
+  box(0, 2.028, post + .043, .66, .027, .005, gold)
+  box(0, .08, -.963, 1.08, .076, .087, rubber)
+  for (const side of [-1, 1]) {
+    const x = side * .54
+    box(x, .061, -.209, .094, .092, 1.65, dark, .009)
+    for (const depth of [-.954, .534]) {
+      box(x, .033, depth, .146, .064, .166, rubber)
+      axle(x, .076, depth, .114, .017, steel, 6)
+    }
+    box(x, 1.08, post, .087, 2.04, .084, dark, .007)
+    box(x, 2.1, post, .092, .024, .091, gold)
+    box(x, 1.165, post + .046, .064, 1.465, .009, steel)
+    for (let i = 0; i < 25; i++) {
+      const h = .46 + .058 * i
+      box(x, h, post + .051, .014, .014, .002, rubber)
+      axle(x, h, post, .089, .009, 0x091419, 10)
+    }
+    // J-cups with a rubber saddle and raised retaining lip.
+    box(x, y - .044, post, .107, .162, .122, 0xa33a32, .006)
+    box(x, y - .041, z, .088, .042, .176, gold, .006)
+    box(x, y - .018, z, .084, .006, .14, rubber)
+    box(x, y - .014, z + .069, .088, .067, .021, gold, .006)
+    // Spotter arms are below the bottom of the measured bar path.
+    box(x, safetyHeight - .089, post, .112, .188, .132, rubber, .006)
+    box(x, safetyHeight - .061, -.143, .091, .095, .758, dark, .006)
+    box(x, safetyHeight - .009, -.14, .09, .018, .726, rubber)
+    box(x, safetyHeight - .028, .232, .098, .14, .03, gold, .004)
+    for (const height of [safetyHeight - .089, y - .08]) {
+      axle(x, height, post, .137, .021, steel, 6)
+      axle(x + side * .071, height, post, .024, .013, gold)
+    }
+  }
+}
+
 function platform(id) {
   const { box, axle, finish } = assembly()
   box(0, -.021, 0, 2.78, .04, 2.56, dark, .012)
-  if (id === 'deadlift') {
+  if (id === 'squat') squatFrame({ box, axle })
+  if (id === 'deadlift' || id === 'squat') {
     for (let i = -4; i <= 4; i++) box(i * .125, -.001, 0, .124, .004, 2.51, i % 2 ? 0xc89561 : 0xd3a671)
   }
   for (const s of [-1, 1]) {
@@ -183,7 +226,7 @@ export function trainingGear(scene, entry) {
     group.position.set(spec.x, 0, -9.5)
     group.add(platform(id))
     room.add(group)
-    const first = id === 'row' ? dumbbell() : barbell(id === 'bench')
+    const first = id === 'row' ? dumbbell() : barbell(id)
     group.add(first)
     const second = id === 'row' ? first.clone() : null
     if (second) group.add(second)
@@ -202,11 +245,18 @@ export function trainingGear(scene, entry) {
         first.position.set(.894, .665, 0)
         second.position.set(-.894, .665, 0)
       } else if (id === 'bench') first.position.set(0, 1.071, -.501)
+      else if (id === 'squat') first.position.set(0, squatRack.y, squatRack.z)
       else first.position.set(0, .225, .015)
     }
     rack()
-    function lift({ left, right }) {
+    function lift({ left, right, feet: ankles }) {
       feet.visible = true
+      if (id === 'squat') {
+        for (const [i, shadow] of feet.children.entries()) {
+          shadow.position.set(ankles[i].x, .005, ankles[i].z + .065)
+          shadow.scale.setScalar(1 - (ankles[i].y - .081) * 4)
+        }
+      }
       if (second) {
         first.position.copy(left)
         second.position.copy(right)

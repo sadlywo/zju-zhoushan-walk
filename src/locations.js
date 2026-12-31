@@ -1,4 +1,5 @@
 import { garageSpawn } from './garage.js'
+import { harbor } from './harbor.js'
 import sites from './lakeSites.json' with { type: 'json' }
 export const PIER = { x: 234.6, z: 229.82, yaw: 0, name: '皮划艇码头' }
 export const CHOIR = { x: 209, z: 264.5, yaw: 0, name: '启真湖畔合唱' }
@@ -29,6 +30,7 @@ export const stops = [
   ['网球场', 243.242, -89.57, .013674],
   ['体育馆', 197.806, -19.862, -.006913],
   [CHOIR.name, CHOIR.x, CHOIR.z, CHOIR.yaw],
+  harbor,
 ]
 
 // Keep saved numeric spawn IDs stable as new destinations are appended.
@@ -40,4 +42,5 @@ export const starts = {
   donghai: '东海实验室', market: '教育超市', stadium: '体育场', stroll: '体育场',
   pingpong: '体育馆', fitness: '体育馆', bench: '体育馆', deadlift: '体育馆', row: '体育馆',
   choir: CHOIR.name, snake: '启真湖钓台', pet: '教育超市',
+  squat: '体育馆', harbor: harbor[0], zijin: harbor[0],
 }

@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { Box3, Vector3 } from 'three'
-import { loadCats, breeds, coats } from '../src/catModel.js'
+import { loadCats, breeds, builds, coats } from '../src/catModel.js'
 
 async function offlineFactory(t) {
   const path = 'models/campus-cats.glb'
@@ -27,7 +27,7 @@ async function offlineFactory(t) {
   return make
 }
 
-test('四种猫体型、五套花色可以自由搭配，复用模型并保留独立骨骼', async (t) => {
+test('四种猫品种、五套花色可以自由搭配，复用模型并保留独立骨骼', async (t) => {
   const make = await offlineFactory(t)
   assert.equal(new Set(breeds).size, 4)
   assert.equal(new Set(coats).size, 5)
@@ -57,6 +57,38 @@ test('四种猫体型、五套花色可以自由搭配，复用模型并保留�
   assert.equal(shapes.size, breeds.length)
   assert.equal(colors.size, coats.length)
   assert.equal(reference.geometry, make(0, 0).root.getObjectByName('CampusCat').geometry)
+})
+
+test('各品种的腰宽与腹线随胖瘦变化，跨花色共享形体且脚掌与抚摸接触点不变', async (t) => {
+  const make = await offlineFactory(t)
+  assert.equal(builds.length, 3)
+  for (let breed = 0; breed < breeds.length; breed++) {
+    const mesh = (coat, build) => make(breed, coat, build).root.getObjectByName('CampusCat').geometry
+    const base = mesh(0).attributes
+    assert.equal(base.position, mesh(0, 1).attributes.position)
+    const sizes = builds.map((_, build) => {
+      const { position, normal, skinWeight } = mesh(0, build).attributes
+      assert.equal(position, mesh(3, build).attributes.position)
+      assert.equal(skinWeight, base.skinWeight)
+      assert.ok(normal.array.every(Number.isFinite))
+      const waist = new Box3()
+      const vertex = new Vector3()
+      for (let i = 0; i < position.count; i++) {
+        vertex.fromBufferAttribute(position, i)
+        if (Math.abs(vertex.z - 0.014) < 0.018) waist.expandByPoint(vertex)
+        const y = base.position.getY(i)
+        if (y < 0.034 || y > 0.334) {
+          assert.equal(vertex.x, base.position.getX(i))
+          assert.equal(vertex.y, y)
+          assert.equal(vertex.z, base.position.getZ(i))
+        }
+      }
+      return { width: waist.max.x - waist.min.x, belly: waist.min.y }
+    })
+    const [slim, regular, round] = sizes
+    assert.ok(slim.width < 0.83 * regular.width && round.width > 1.32 * regular.width)
+    assert.ok(slim.belly > regular.belly + 0.012 && round.belly < regular.belly - 0.024)
+  }
 })
 
 test('步态落脚、尾巴摆动和眯眼蹭手不改变寻路位置', async (t) => {
@@ -100,7 +132,7 @@ test('步态落脚、尾巴摆动和眯眼蹭手不改变寻路位置', async (t
 test('四种猫近景绒毛跟随骨骼，退出特写即释放额外网格', async (t) => {
   const make = await offlineFactory(t)
   for (let breed = 0; breed < breeds.length; breed++) {
-    const { root, portrait, animate } = make(breed, breed)
+    const { root, portrait, animate } = make(breed, breed, breed % 2 ? 0 : 2)
     const body = root.getObjectByName('CampusCat')
     assert.equal(root.getObjectByName('近景绒毛'), undefined)
     portrait(true)

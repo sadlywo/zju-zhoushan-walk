@@ -1,5 +1,7 @@
 import { below, sameLevel, grade } from './garage.js'
 import { inDonghai } from './donghai.js'
+import { canBoard, inHarbor, harbor } from './harbor.js'
+import { createVoyage } from './voyage.js'
 import { zhihaiDoor } from './libraryBase.js'
 import { createBoost } from './boost.js'
 import { createMissions } from './missions.js'
@@ -72,7 +74,7 @@ const search = location.search || document.documentElement.dataset.launch || ''
 const campus = chooseCampus(search, [xixi, huajiachi, zhijiang])
 const data = campus?.data ?? northCampusRoutes(osm)
 const stops = campus?.stops ?? homeStops
-const frameBounds = campus?.frame ?? { left: -280, right: 452, top: -500, bottom: 503, x: 64, z: 0 }
+const frameBounds = campus?.frame ?? { left: -450, right: 860, top: -500, bottom: 1610, x: 64, z: 0 }
 const maxDrone = campus ? Math.min(1600, campus.frame.size * 1.07) : 945
 if (campus) labelCampus(campus)
 const clamp = T.MathUtils.clamp
@@ -254,7 +256,8 @@ async function start() {
       basketball.drop()
       social?.cancel()
       walkingYaw = yaw
-      fly.set(frameBounds.x, 0, frameBounds.z)
+      if (!campus && pos.z>500) fly.set(pos.x,0,pos.z)
+      else fly.set(frameBounds.x, 0, frameBounds.z)
       drone = maxDrone
       yaw = campus ? 0 : 0.11
       pitch = campus ? -1.33 : -1.22
@@ -329,6 +332,12 @@ async function start() {
       -0.064, 0.068, -0.025, -0.255, 0.027, -0.267, 0, 0.04, 0.02, -0.048, -0.112, 0.025, 0.09, -0.09, -0.126,
       0.023, 0.023, -0.09, -0.19, -.15, -.065,
     ][i] ?? -.12
+    if (!campus && name===harbor[0]) {
+      distance = 10
+      pitch = -.18
+      camera.fov = camera.aspect<1 ? 77 : 64
+      camera.updateProjectionMatrix()
+    }
     if (!campus && i === 3 && camera.aspect < 0.85) {
       pitch = -0.23
       camera.fov = 67
@@ -341,7 +350,7 @@ async function start() {
     }
     normalFov = camera.fov
     map(pos.x, pos.z, yaw, true)
-    if (loading.classList.contains('done') && !(campus && i === 0)) notify('已到达 · ' + name)
+    if (loading.classList.contains('done') && !(campus && i === 0) && name!==harbor[0]) notify('已到达 · ' + name)
   }
   function visit(e, where) {
     clearTraveller()
@@ -521,7 +530,7 @@ async function start() {
     rides.refresh(pos, 0, false)
     interact()
   }
-  let activity, pingPong, training, choir, snakes
+  let activity, pingPong, training, choir, snakes, voyage
   function goToAction(id) {
     if (id === 'stroke') return life.go('cat', life.firstCat)
     visit(gym, stations.find(s => s.id === id))
@@ -537,6 +546,7 @@ async function start() {
   }
   function nearbyActivity() {
     if (campus || mode === 2 || rides.vehicle || deck || basketball.playing || leap.airborne) return
+    if (!room && canBoard(pos.x,pos.z)) return {id:'zijin',name:'驾驶紫金港号'}
     if (!room && Math.hypot(pos.x-CHOIR.x,pos.z-CHOIR.z) < 3.6)
       return {id:'choir',name:'合唱校歌'}
     return closestStation(room)
@@ -547,7 +557,7 @@ async function start() {
     endPortrait()
     touches.clear()
     stick.onlostpointercapture()
-    activity = spot.id === 'choir' ? choir : spot.id === 'pingpong' ? pingPong : training
+    activity = spot.id === 'zijin' ? voyage : spot.id === 'choir' ? choir : spot.id === 'pingpong' ? pingPong : training
     hud.inert = true
     document.body.classList.add('activity')
     walker.root.visible = activity === training
@@ -565,6 +575,7 @@ async function start() {
     document.body.classList.remove('activity')
     walker.root.visible = true
     setMode(0)
+    if (last===voyage) notify('已靠泊惠民桥码头 · 按 E 再次登船')
     if (last === training && missions.mainHint) notify(missions.mainHint)
   }
   function interact() {
@@ -961,6 +972,7 @@ async function start() {
     return (
       inside(x, z, data.boundary) ||
       inDonghai(x, z) ||
+      inHarbor(x,z) ||
       inNorthPlaza(x, z) ||
       (z >= 290 && z < 331 && x > -42 && x < 36)
     )
@@ -971,7 +983,13 @@ async function start() {
       activity.update(dt, camera)
       if (!activity) return
       missions.update(dt, {active:false})
-      if (activity === choir) {
+      if (activity===voyage) {
+        sun.position.sub(sun.target.position)
+        sun.target.position.copy(voyage.position)
+        sun.position.add(sun.target.position)
+        fill.intensity = 0
+        waterUpdate(time,camera)
+      } else if (activity === choir) {
         waterUpdate(time, camera)
         pedestrians.update(dt, camera)
         traffic.update(dt, pos, camera, pedestrians.people)
@@ -1278,6 +1296,7 @@ async function start() {
     pedestrians.update(dt, camera)
     snakes?.update(dt,pos)
     choir?.idle(dt,pos)
+    voyage?.idle(dt,camera)
     traffic.update(dt, pos, camera, pedestrians.people)
     cycles.update(dt, pos, camera, pedestrians.people)
     social.draw(camera, yaw, mode !== 2 && !vehicle && !basketball.playing, rides.nearby)
@@ -1363,6 +1382,7 @@ async function start() {
   })
   if (!campus) {
     const options = {scene, entry:gym, walker, notify, onExit:endActivity}
+    voyage = createVoyage({...options, wash:terrain.wash})
     pingPong = createPingPong(options)
     training = createTraining({...options, onComplete:missions.completeAction, completed:missions.completed})
     choir = createChoir({...options, surfaceHeight})
@@ -1460,9 +1480,9 @@ async function start() {
           interiors.update(pos, .1, false)
           startActivity(stations[1])
         }
-        if (gym && ['bench','deadlift','row'].includes(start)) goToAction(start)
+        if (gym && ['bench','deadlift','row','squat'].includes(start)) goToAction(start)
         if (!campus && ['fitness','pet'].includes(start)) missions.startMain(start)
-        if (!campus && start === 'choir') startActivity(nearbyActivity())
+        if (!campus && (start === 'choir' || start === 'zijin')) startActivity(nearbyActivity())
         if (!campus && start === 'snake') {
           const [x,z,yaw] = snakeStart
           setPosition({x,z,yaw,name:'草地访客',pitch:-.53})
