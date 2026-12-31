@@ -1,6 +1,7 @@
 import * as T from 'three'
-import { faces, defaultFace, wearFace } from './faces.js'
-import { hairFor } from './hair.js'
+import { faces, defaultFace, wearFace, fittedHair, bindHair } from './faces.js'
+import { studentOutfit } from './studentOutfits.js'
+import { hairFor, fringeFor } from './hair.js'
 import { sculptBody } from './physique.js'
 
 export const builds = ['匀称', '运动', '纤细']
@@ -275,6 +276,7 @@ function outfit(body, look, shirt, tone, build) {
   body.geometry = geometry
   body.material = cloth
   embroidery(body, source, look, build)
+  return source
 }
 
 // Additional meshes use millimetres in head/bag local coordinates. Swap their
@@ -312,7 +314,9 @@ export function dress(root, index, options = {}) {
   const tone = faces[face].tone
   const build = Number.isInteger(options.build) && builds[options.build] ? options.build : look
   bag.scale.fromArray(bagFit[build])
-  outfit(body, look, options.shirt, tone, build)
+  const source = outfit(body, look, options.shirt, tone, build)
+  const studentStyle = !options.npc && face >= 2 ? ['varsity', 'sailor', 'cardigan'][look] : undefined
+  studentOutfit(body, source, parts, options.outfit ?? studentStyle)
   const key = [look, face, build].join(':')
   let set = collections.get(key)
   if (!set) {
@@ -320,10 +324,18 @@ export function dress(root, index, options = {}) {
     collections.set(key, set)
   }
   const head = root.getObjectByName('head')
+  head.scale.setScalar(face >= 2 ? 1.046 : 1.025)
   wearFace(root, head, face)
   attach(root.getObjectByName('neck'), 'Collar', set.neck, set.solid)
-  const cut = hairFor(look, !!hat, face)
-  attach(head, 'Hair', cut.geometry, cut.material)
+  const cut = (!hat && fittedHair(look, face)) || hairFor(look, !!hat, face)
+  bindHair(root, attach(head, 'Hair', cut.geometry, cut.material))
+  if (!hat && (face >= 2 || look !== 2)) {
+    const layer = fringeFor(look, face)
+    attach(head, 'Fringe', layer.geometry, layer.material).visible = true
+  } else {
+    const layer = head.getObjectByName('Fringe')
+    if (layer) layer.visible = false
+  }
   attach(head, 'Jewellery', set.detail, set.solid).visible = look !== 0
   luggage(bag, cap, look)
 }

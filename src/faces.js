@@ -1,13 +1,15 @@
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { asset } from './assets.js'
+import { eyeMaterial } from './eyes.js'
 
-const url = (name) => asset('character/' + name)
+const url = (name) => asset('character/' + name) + (import.meta.env?.PROD && !globalThis.campusAssets ? '?v=41' : '')
 export const faces = [
   { name: '清朗', tone: '#e5a583', brow: '004', skin: 'male3' },
   { name: '砚川', tone: '#db9270', brow: '008', skin: 'male' },
   { name: '知夏', tone: '#edb299', brow: '002', skin: 'female3' },
   { name: '沐晴', tone: '#ebb39d', brow: '001', skin: 'female' },
+  { name: '清月', tone: '#e9aa90', brow: '004', skin: 'yue' },
 ].map((face, i) => ({ ...face, thumb: (look) => url('portrait-' + look + i + '.jpg') }))
 
 export function defaultFace(look) {
@@ -16,7 +18,66 @@ export function defaultFace(look) {
 
 const atlas = []
 const animation = new WeakMap()
+const cuts = []
+const cutsByLook = [[0, 1, null], [3, 4, 2]]
+const styles = [
+  ['short02', 0x817873], ['short01', 0xe4d0c3], ['ponytail01', 0x747d86],
+  ['bob02', 0x403435], ['long01', 0x817b80],
+]
+export function fittedHair(look, face) {
+  return cuts[cutsByLook[face >= 2 ? 1 : 0][look]]
+}
 
+// Movement falls off towards the roots. The ponytail pivots behind its tie,
+// while loose hair starts bending at the nape. Only weights vary per actor.
+function hairTargets(geometry, pony) {
+  const p = geometry.attributes.position
+  const side = new T.BufferAttribute(new Float32Array(p.count * 3), 3)
+  const back = side.clone()
+  for (let i = 0; i < p.count; i++) {
+    const y = p.getY(i), z = p.getZ(i)
+    const free = pony
+      ? T.MathUtils.smoothstep(-z, 94, 128) * T.MathUtils.smoothstep(-y, -87, 171)
+      : T.MathUtils.smoothstep(-y, 8, 345)
+    side.setX(i, free * (pony ? 59 : 33))
+    back.setXYZ(i, 0, free * 17, -free * (pony ? 49 : 37))
+  }
+  geometry.morphTargetsRelative = true
+  geometry.morphAttributes.position = [side, back]
+}
+
+export function bindHair(root, hair) {
+  const state = animation.get(root)
+  state.tail = null
+  if (!hair.geometry.morphAttributes.position) {
+    hair.morphTargetInfluences = hair.morphTargetDictionary = undefined
+    return
+  }
+  hair.updateMorphTargets()
+  state.tail = { hair, last: new T.Vector3(), forward: new T.Vector3(), first: true, velocity: 0 }
+}
+
+function sway(tail, dt) {
+  if (dt <= 0) return
+  const { hair, last, forward } = tail
+  const weights = hair.morphTargetInfluences
+  hair.parent.getWorldDirection(forward)
+  if (tail.first) last.copy(forward)
+  tail.first = false
+  const turn = forward.x * last.z - forward.z * last.x
+  const pitch = Math.abs(forward.y - last.y)
+  last.copy(forward)
+  const time = Math.min(dt, .08)
+  const target = T.MathUtils.clamp(.30 * turn / dt, -.95, .95)
+  // A damped spring continues moving briefly after a change of direction.
+  const steps = Math.ceil(time * 90), h = time / steps
+  for (let i = 0; i < steps; i++) {
+    tail.velocity += (151 * (target - weights[0]) - 15 * tail.velocity) * h
+    weights[0] = T.MathUtils.clamp(weights[0] + h * tail.velocity, -1, 1)
+  }
+  const lift = Math.min(1, .6 * pitch / dt + .32 * Math.abs(weights[0]))
+  weights[1] = T.MathUtils.damp(weights[1], lift, 10, time)
+}
 // Exporting a full set of normals for each pose would add 2 MB to the game.
 // Rebuild them once on the shared geometries. Normal offsets are relative,
 // just like positions, so the lighting follows the moving cheeks and lids.
@@ -48,18 +109,21 @@ function skinLighting(shader) {
 
 export async function loadPortraits() {
   const loader = new T.TextureLoader()
+  const assets = new Map()
   const read = async (name) => {
-    const map = await loader.loadAsync(url(name))
+    if (!assets.has(name)) assets.set(name, loader.loadAsync(url(name)))
+    const map = await assets.get(name)
     map.colorSpace = T.SRGBColorSpace
     map.anisotropy = 4
     return map
   }
-  const [{ scene }, iris, lash, skins, brows] = await Promise.all([
+  const [{ scene }, iris, lash, skins, brows, hair] = await Promise.all([
     new GLTFLoader().loadAsync(url('heads.glb')),
     read('iris.jpg'),
     read('lashes.png'),
     Promise.all(faces.map((face) => read('skin-' + face.skin + '.jpg'))),
     Promise.all(faces.map((face) => read('brow' + face.brow + '.png'))),
+    Promise.all(styles.map(([name]) => read(name + '.webp'))),
   ])
   const strands = (map) =>
     new T.MeshStandardMaterial({
@@ -73,36 +137,25 @@ export async function loadPortraits() {
     })
   const lashes = strands(lash)
   lashes.opacity = 0.81
-  const eyes = new T.MeshStandardMaterial({ map: iris, roughness: 0.39 })
-  // Both irises share the same catchlight direction. Use the iris UVs for
-  // the reflection so that the moving eyelids occlude it normally.
-  eyes.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace(
-      '#include <map_fragment>',
-      `
-      #include <map_fragment>
-      vec2 iris = vMapUv - (vMapUv.x < .5 ? vec2(.291,.292) : vec2(.709,.702));
-      float r = length(iris);
-      float lens = 1. - smoothstep(.10,.12,r);
-      float lid = 1. - .36 * smoothstep(.002,.074,iris.y);
-      vec3 amber = vec3(.50, .24, .11) * diffuseColor.r * smoothstep(.031,.049,r);
-      amber *= 1. - .64 * smoothstep(.088,.119,r);
-      diffuseColor.rgb = mix(diffuseColor.rgb * vec3(.88,.90,.91), amber, lens) * lid;
-      float glint = 1. - smoothstep(.005,.019,length(iris - vec2(.034,.031)));
-      glint += .22*(1. - smoothstep(.003,.014,length(iris + vec2(.042,.021))));
-      diffuseColor.rgb += vec3(1.49,1.63,1.77)*glint;
-    `,
-    )
+  const eyes = eyeMaterial(iris)
+  for (const [i, [name, color]] of styles.entries()) {
+    const material = new T.MeshPhysicalMaterial({
+      map: hair[i], color, side: T.DoubleSide, alphaTest: .34,
+      roughness: .68, specularIntensity: .26, anisotropy: .4, anisotropyRotation: Math.PI / 2,
+    })
+    const geometry = scene.getObjectByName(name).geometry
+    if (name === 'ponytail01' || name === 'long01') hairTargets(geometry, name === 'ponytail01')
+    cuts[i] = { geometry, material }
   }
   for (const [i] of faces.entries()) {
     const brow = strands(brows[i])
     brow.vertexColors = true
-    brow.color.set('#936e63')
+    brow.color.set(i < 2 ? '#936e63' : '#a6827b')
     const skin = new T.MeshStandardMaterial({
       map: skins[i],
       vertexColors: true,
-      roughness: 0.72,
-      color: ['#fff8f6', '#e5d9d4', '#fff7f4', '#fbeae7'][i],
+      roughness: 0.65,
+      color: ['#fff8f6', '#e5d9d4', '#fff7f4', '#fbeae7', '#fff1ed'][i],
     })
     skin.onBeforeCompile = skinLighting
     atlas[i] = ['Skin', 'Eyes', 'Brows', 'Lashes'].map((name, k) => {
@@ -154,6 +207,7 @@ export function wearFace(root, head, index) {
 export function updatePortrait(root, dt, greeting = false, restSmile = 0) {
   const state = animation.get(root)
   if (!state) return
+  if (state.tail) sway(state.tail, dt)
   state.next -= dt
   if (state.next < -0.235) state.next = 2.7 + Math.random() * 3.8
   const blink =

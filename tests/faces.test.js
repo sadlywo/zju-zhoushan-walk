@@ -10,7 +10,7 @@ const read = (url) => readFileSync(new URL('../public/' + url, import.meta.url))
 
 test('旧存档按原造型选脸，全部搭配都有各自的预览图', () => {
   assert.deepEqual([0, 1, 2, -1].map(defaultFace), [0, 1, 2, 0])
-  assert.equal(new Set(faces.map((face) => face.name)).size, 4)
+  assert.equal(new Set(faces.map((face) => face.name)).size, 5)
   const urls = new Set()
   for (const face of faces) {
     for (const i of looks.keys()) {
@@ -19,10 +19,10 @@ test('旧存档按原造型选脸，全部搭配都有各自的预览图', () =>
       urls.add(url)
     }
   }
-  assert.equal(urls.size, 12)
+  assert.equal(urls.size, 15)
 })
 
-test('四套头部网格可独立更换，表情不会串到预览或其他人物', async (t) => {
+test('五套头部网格可独立更换，表情不会串到预览或其他人物', async (t) => {
   t.mock.method(GLTFLoader.prototype, 'loadAsync', async function (path) {
     return this.parseAsync(Uint8Array.from(read(path)).buffer, '')
   })
@@ -85,5 +85,5 @@ test('四套头部网格可独立更换，表情不会串到预览或其他人�
     for (let frame = 0; frame < 60; frame++) updatePortrait(player, 1 / 60)
     assert(skin.morphTargetInfluences[1] < 0.01)
   }
-  assert.equal(geometries.size, 4)
+  assert.equal(geometries.size, 5)
 })

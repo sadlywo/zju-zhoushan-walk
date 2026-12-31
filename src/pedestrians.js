@@ -397,10 +397,14 @@ function makeActor(scene, walker) {
   function pose(p, dt) {
     if (this.person !== p) {
       this.person = p
-      const look = p.look ?? p.contact?.look ?? (p.volunteer ? 2 : p.index % 3)
-      const face = p.face ?? p.contact?.face ?? (p.volunteer ? 2 : (look === 2 ? 2 : 0) + (Math.floor(p.index / 3) % 2))
-      const build = p.strollGroup || p.contact || p.volunteer ? look : (p.index + Math.floor(p.index / 6)) % 3
-      dress(root, look, { npc: true, face, build, shirt: p.shirt, gear: p.gear })
+      // Vary everyday hair independently of face and build. The named students
+      // keep their own outfits even when a skeleton is reassigned mid-lap.
+      const variation = Math.floor(p.index / 3)
+      const student = p.index % 3 === 2
+      const look = p.look ?? p.contact?.look ?? (p.volunteer ? 2 : student ? variation % 3 : p.index % 3)
+      const face = p.face ?? p.contact?.face ?? (p.volunteer ? 2 : student ? 2 + Math.floor(variation / 3) % 3 : variation % 2)
+      const build = p.strollGroup ? 2 : p.contact || p.volunteer ? look : (p.index + Math.floor(p.index / 6)) % 3
+      dress(root, look, { npc: true, face, build, shirt: p.shirt, gear: p.gear, outfit: p.outfit })
       root.scale.set(p.width, p.height, p.width)
     }
     root.visible = true

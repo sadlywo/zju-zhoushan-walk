@@ -1,11 +1,11 @@
 // Rebuild just the heads from MakeHuman hm08 CC0 data (see character/CREDITS.md).
-// node tools/character/bake-faces.mjs path/to/makehuman/data path/to/system-assets
+// Arguments: makehuman/data, system assets, extra-targets/assets/faceunits01
 import fs from 'node:fs'
 import { join, basename } from 'node:path'
 import * as T from 'three'
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
 
-const [, , data, extras] = process.argv
+const [, , data, extras, expressionsDir = data] = process.argv
 const output = 'public/character'
 const lines = (path) => fs.readFileSync(path, 'utf8').trim().split(/\r?\n/)
 const average = (points) => points[0].map((_, k) => points.reduce((a, p) => a + p[k], 0) / points.length)
@@ -31,7 +31,8 @@ function blend(current, targets) {
   const p = current.map((v) => v.slice())
   for (const [name, weight] of Object.entries(targets)) {
     if (!changes.has(name)) {
-      const rows = lines(join(data, 'targets', name + '.target')).filter((r) => /^\d/.test(r))
+      const folder = name.startsWith('faceunits/') ? expressionsDir : data
+      const rows = lines(join(folder, 'targets', name + '.target')).filter((r) => /^\d/.test(r))
       changes.set(
         name,
         rows.map((l) => l.split(/\s+/).map(Number)),
@@ -357,14 +358,15 @@ const profiles = [
   [
     'female',
     0.69,
-    0.37,
-    100,
-    91,
+    0.26,
+    101,
+    93,
     99,
     {
       'head/head-invertedtriangular': 0.13,
-      'chin/chin-width-decr': 0.24,
-      'chin/chin-triangle': 0.14,
+      'chin/chin-width-decr': 0.16,
+      'chin/chin-triangle': 0.08,
+      'chin/chin-height-decr': 0.12,
       'chin/chin-jaw-drop-decr': 0.11,
       ...paired('cheek', 'cheek-trans-up', 0.22),
       ...paired('cheek', 'cheek-volume-incr', 0.12, 0.15),
@@ -384,12 +386,12 @@ const profiles = [
   [
     'female',
     0.92,
-    0.46,
+    0.32,
     104,
-    87,
+    91,
     99,
     {
-      'head/head-round': 0.32,
+      'head/head-round': 0.22,
       'chin/chin-height-decr': 0.11,
       'chin/chin-width-decr': 0.2,
       ...paired('cheek', 'cheek-volume-incr', 0.25, 0.2),
@@ -407,16 +409,42 @@ const profiles = [
       'mouth/mouth-upperlip-volume-incr': 0.22,
     },
   ],
+  [
+    'female', 0.84, 0.18, 98, 95, 101,
+    {
+      'head/head-oval': 0.33,
+      'chin/chin-width-decr': 0.25,
+      'chin/chin-prominent-incr': 0.13,
+      ...paired('cheek', 'cheek-volume-incr', 0.14, 0.1),
+      ...paired('cheek', 'cheek-bones-incr', 0.11),
+      ...paired('eyes', 'eye-epicanthus-in', 0.18),
+      ...paired('eyes', 'eye-eyefold-angle-up', 0.21, 0.25),
+      ...paired('eyes', 'eye-corner2-up', 0.12),
+      ...paired('eyes', 'eye-eyefold-up', 0.23, 0.27),
+      'eyebrows/eyebrows-trans-up': 0.09,
+      'nose/nose-width2-decr': 0.28,
+      'nose/nose-width3-decr': 0.19,
+      'nose/nose-point-width-decr': 0.33,
+      'nose/nose-greek-incr': 0.22,
+      'mouth/mouth-cupidsbow-incr': 0.23,
+      'mouth/mouth-scale-horiz-decr': 0.13,
+      'mouth/mouth-upperlip-height-decr': 0.07,
+      'mouth/mouth-dimples-in': 0.16,
+    },
+  ],
 ]
-const browNames = ['004', '008', '002', '001']
+const browNames = ['004', '008', '002', '001', '004']
+// Fit each style once on its representative head. All five heads share the
+// same eye plane and crown, so visitors can share the hair meshes as well.
+const styles = ['short02', 'short01', 'ponytail01', 'bob02', 'long01']
 for (const [i, [gender, asian, eye, sx, sy, sz, details]] of profiles.entries()) {
   const neutral = blend(base.pos, {
     ['macrodetails/asian-' + gender + '-young']: asian,
     ['macrodetails/caucasian-' + gender + '-young']: 1 - asian,
     ...paired('eyes', 'eye-scale-incr', eye),
     ...paired('eyes', 'eye-bag-decr', 0.23),
-    ...paired('eyes', 'eye-height2-incr', 0.4, 0.39),
-    'expression/units/asian/mouth-corner-puller': [0.065, 0.05, 0.1, 0.15][i],
+    ...paired('eyes', 'eye-height2-incr', 0.28, 0.27),
+    'expression/units/asian/mouth-corner-puller': [0.065, 0.05, 0.1, 0.15, 0.095][i],
     'expression/units/asian/mouth-compression': 0.1,
     ...details,
   })
@@ -427,11 +455,16 @@ for (const [i, [gender, asian, eye, sx, sy, sz, details]] of profiles.entries())
       'expression/units/asian/eye-right-closure': 1,
     }),
     blend(neutral, {
-      'expression/units/asian/mouth-corner-puller': [0.38, 0.45, 0.41, 0.32][i],
-      'expression/units/asian/eye-left-slit': 0.15,
-      'expression/units/asian/eye-right-slit': 0.15,
-      'expression/units/asian/eyebrows-left-up': 0.17,
-      'expression/units/asian/eyebrows-right-up': 0.21,
+      // The smile lifts the cheeks, narrows the lower lids and tugs each
+      // mouth corner independently. Keep some asymmetry even at full weight.
+      'faceunits/mouthSmileLeft': [0.48, 0.55, 0.58, 0.46, 0.65][i],
+      'faceunits/mouthSmileRight': [0.53, 0.49, 0.51, 0.52, 0.59][i],
+      'faceunits/cheekSquintLeft': 0.29,
+      'faceunits/cheekSquintRight': 0.26,
+      'faceunits/mouthDimpleLeft': 0.15,
+      'faceunits/mouthDimpleRight': 0.21,
+      'faceunits/browOuterUpLeft': 0.13,
+      'faceunits/browOuterUpRight': 0.16,
       ...paired('cheek', 'cheek-trans-up', 0.13),
     }),
   ]
@@ -454,6 +487,31 @@ for (const [i, [gender, asian, eye, sx, sy, sz, details]] of profiles.entries())
     for (const [j, delta] of lipOffsets) pose[j][1] += delta / sy
   }
   piece('Skin' + i, { positions: poses, faces: skinFaces, tex: skinTex }, fit, true, expressions)
+  const style = styles[i]
+  const hair = proxy('hair/' + style, [neutral])
+  // Unlike the scalp, the hair has free ends. Keep the proxy's own volume
+  // and clear the collar rather than applying the neck crop to the tips.
+  piece(style, hair, ([x, y, z]) => {
+    const Y = (y - eyeY) * sy + 47
+    const Z = (z - eyeZ) * sz + 76
+    const tail = T.MathUtils.smoothstep(-Y, 0, 135)
+    const crown = T.MathUtils.smoothstep(Y, 50, 150)
+    const tie = T.MathUtils.smoothstep(-Z, 78, 126)
+    const X = x * sx * 1.018
+    const lift = i === 2 ? 32 * tie + 7 * crown : i === 3 ? 10 * crown : 3 * crown
+    if (i === 3) {
+      // Comb the asymmetric bob over the temple, leaving both eyes clear.
+      // Work around the skull so the ends stay the same distance from the face.
+      const ease = T.MathUtils.smoothstep
+      const sweep = .88 * ease(Y, -42, 30) * (1 - ease(Y, 47, 105))
+      const az = Math.atan2(X / .88, Z)
+      const turn = sweep * ease(az, -1.61, .03) * (1 - ease(az, .32, .60))
+      const radius = Math.hypot(X / .88, Z)
+      return [.88 * radius * Math.sin(az - turn), Y + 2 + lift + 13 * turn, radius * Math.cos(az - turn)]
+    }
+    const length = i === 4 ? 1 - .37 * tail : 1
+    return [X, Y * length + 2 + lift, Z - (i === 2 || i === 4 ? tail * 38 : 0)]
+  }, true)
   // Drop the clear outer cornea. Its UV patch is opaque in a JPEG and would hide the iris.
   const eyes = proxy('eyes/high-poly', [neutral])
   eyes.faces = eyes.faces.filter((q) => q.every(([, j]) => eyes.tex[j][1] > 0.16 || eyes.tex[j][0] < 0.84))
@@ -481,9 +539,9 @@ for (const [i, [gender, asian, eye, sx, sy, sz, details]] of profiles.entries())
     (p) => {
       const v = fit(p)
       const arch = Math.exp(-(((Math.abs(v[0]) - 37) / 12) ** 2))
-      v[1] += (v[1] - 57) * [0.38, 0.12, 0.22, 0.19][i]
-      v[1] += [2.75, 1.5, 3.4, 2.55][i] * (1 - T.MathUtils.smoothstep(Math.abs(v[0]), 10, 40))
-      v[1] += arch * [1.3, 0.4, 1.5, 1.7][i]
+      v[1] += (v[1] - 57) * [0.38, 0.12, 0.16, 0.17, 0.08][i]
+      v[1] += [2.75, 1.5, 3.4, 2.55, 2.3][i] * (1 - T.MathUtils.smoothstep(Math.abs(v[0]), 10, 40))
+      v[1] += arch * [1.3, 0.4, 1.1, 1.3, 0.9][i]
       v[2] += 0.62
       return v
     },

@@ -140,7 +140,7 @@
 }
 #faces {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 4px;
 }
 #faces button {
@@ -574,8 +574,8 @@
     font-size: 11px;
   }
   #faces {
-    grid-template-columns: 1fr 1fr;
-    gap: 3px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 3px 1px;
   }
   #faces button {
     gap: 0;

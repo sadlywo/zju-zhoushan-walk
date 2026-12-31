@@ -65,13 +65,13 @@ function fibreAtlas() {
   })
 }
 
-function haircut(look, cap, narrow) {
+function haircut(look, cap, narrow, fringeOnly = false) {
   const random = sequence(317 + look)
   const positions = [],
     colors = [],
     coords = [],
     indices = []
-  const tone = new T.Color([0x30282a, 0x392927, 0x422d28][look])
+  const tone = new T.Color((fringeOnly ? [0x261e1e, 0x201e20, 0x2c2020] : [0x30282a, 0x392927, 0x422d28])[look])
   const width = narrow ? 0.962 : 1
   // Coordinates are millimetres in the head joint's local frame. The shorter
   // skull has a more anterior ear and nape, but the same brow and eye plane.
@@ -109,7 +109,7 @@ function haircut(look, cap, narrow) {
     return point(79 * r * sin(a), y, (cos(a) > 0 ? 110 : 111 - taper) * r * cos(a) - 1)
   }
   const centre = point(0, 61, -2)
-  row(64, 14, (u, t) => {
+  if (!fringeOnly) row(64, 14, (u, t) => {
     const a = 2 * PI * u
     const v = scalp(a, 1 - t)
     if (t === 0) v.lerp(centre, 0.145)
@@ -195,7 +195,7 @@ function haircut(look, cap, narrow) {
 
   const pony = look === 2
   const part = [-10, 29, -3][look]
-  for (const s of [-1, 1]) {
+  for (const s of fringeOnly ? [] : [-1, 1]) {
     const mirror = (path) => path.map(([x, y, z]) => [s * x, y, z])
     // Back and side locks taper in front of the ear and meet at the nape.
     for (let i = 0; i < 21; i++) {
@@ -310,8 +310,38 @@ function haircut(look, cap, narrow) {
       )
     }
   }
-  if (!cap) fringe(look, tuft)
-  if (pony && !cap) ponytail(tuft, lock)
+  if (!cap) {
+    if (fringeOnly && narrow && !pony) {
+      // Soften the bob's diagonal part and the longer style at the temples.
+      // Fine locks sit above the opaque fitted mesh, away from the eyes.
+      if (look === 0) {
+        for (let i = 0; i < 4; i++) {
+          const d = i * 3
+          tuft([[30,129,66],[23,112+d,97],[1,93+d,107],[-30,82+d,106],[-62,66+d,85],[-78,41+d,58]],
+            2 + i, 1.4, 1.8, 2)
+        }
+      } else {
+        for (const s of [-1, 1]) {
+          for (let i = 0; i < 3; i++) {
+            const d = i * 5
+            const path = [[2,129,74],[24+d,116,96],[49+d,88,88-d],[64+d,61,73-d],[65+d,22,73-d],[78+d,-32,46-d]]
+            tuft(path.map(([x,y,z]) => [s*x, y + 3*s, z]), 2.6+i, .94, 1.75, 2)
+          }
+        }
+      }
+    } else if (fringeOnly) {
+      fringe(look, (path, w, lift, shade, detail) => {
+        const guides = path.map(([x,y,z]) => {
+          const top = smooth(y, 106, 148)
+          return [x, y - top * 11, z - top * 9]
+        })
+        tuft(guides, w * (pony ? .61 : .78), lift * .67, shade * .93, detail)
+      })
+    } else {
+      fringe(look, tuft)
+      if (pony) ponytail(tuft, lock)
+    }
+  }
   const geometry = new T.BufferGeometry()
   geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
   geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
@@ -604,6 +634,11 @@ function ponytail(tuft, lock) {
 
 let material
 const styles = new Map()
+export function fringeFor(look, face) {
+  const key = 'fringe' + look + (face >= 2 ? 'n' : 'w')
+  if (!styles.has(key)) styles.set(key, haircut(look, false, face >= 2, true))
+  return { geometry: styles.get(key), material: (material ??= fibreAtlas()) }
+}
 export function hairFor(look, hat, face) {
   const key = look * 4 + (hat ? 2 : 0) + (face >= 2 ? 1 : 0)
   if (!styles.has(key)) styles.set(key, haircut(look, hat, face >= 2))

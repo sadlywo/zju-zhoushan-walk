@@ -131,6 +131,8 @@ test('hy、zj、zjx 沿操场外沿并肩散步一整圈，过弯不散、不占
     ['hy', 'zj', 'zjx'],
   )
   assert.equal(new Set(group.map((p) => p.look)).size, 3)
+  assert.deepEqual(group.map(p => p.face), [2, 3, 4])
+  assert.deepEqual(group.map(p => p.outfit), ['cardigan', 'varsity', 'sailor'])
   const middle = group[1]
   const neighbours = people.filter((p) => !p.strollGroup && p.position.y < -3)
   assert.ok(neighbours.length >= 11)

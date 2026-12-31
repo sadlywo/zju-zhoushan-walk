@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { AnimationMixer, TextureLoader, Texture, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
-import { loadPortraits, faces } from '../src/faces.js'
+import { loadPortraits, faces, updatePortrait } from '../src/faces.js'
 import { builds, looks, dress } from '../src/appearance.js'
 import { createGesture } from '../src/gestures.js'
 
@@ -14,7 +14,7 @@ globalThis.createImageBitmap = async () => ({})
 const { scene, animations } = await new GLTFLoader().parseAsync(read('character/student.glb'), '')
 
 // Exercise actual skinned geometry. Canvas drawing is tested in the browser.
-test('36 种脸型、体型和造型组合独立切换，刺绣跟随身材，换装不影响行人', async (t) => {
+test('45 种脸型、体型和造型组合独立切换，换装不影响行人和其他角色的发梢', async (t) => {
   const ctx = new Proxy({}, { get: () => () => {} })
   globalThis.document = { createElement: () => ({ getContext: () => ctx }) }
   globalThis.Path2D = class {}
@@ -38,9 +38,14 @@ test('36 种脸型、体型和造型组合独立切换，刺绣跟随身材，�
         const pack = face % 2 === 0
         dress(player, look, { build, face, pack })
         const { position, normal } = body.geometry.attributes
-        const decal = player.getObjectByName('Varsity').geometry
-        assert.equal(position, decal.attributes.position)
-        assert.equal(normal, decal.attributes.normal)
+        const decal = player.getObjectByName('Varsity')
+        assert.equal(decal.visible, face < 2)
+        if (decal.visible) {
+          assert.equal(position, decal.geometry.attributes.position)
+          assert.equal(normal, decal.geometry.attributes.normal)
+        } else {
+          assert.equal(body.material.name, 'Campus knit')
+        }
         assert.equal(player.getObjectByName('Daypack').visible, pack)
         assert.equal(npcBody.geometry.attributes.position, original)
         assert.notEqual(body.geometry.attributes.color, npcBody.geometry.attributes.color)
@@ -51,11 +56,34 @@ test('36 种脸型、体型和造型组合独立切换，刺绣跟随身材，�
       }
     }
   }
-  assert.equal(count, 36)
-  assert.equal(fits.size, 3)
-  assert.equal(skins.size, 4)
+  assert.equal(count, 45)
+  assert.equal(fits.size, 12)
+  assert.equal(skins.size, 5)
+  for (const look of [2, 1]) {
+    dress(player, look, { face: 4 })
+    const other = clone(player)
+    dress(other, look, { face: 4 })
+    const hair = player.getObjectByName('Hair')
+    const twin = other.getObjectByName('Hair')
+    assert.equal(hair.geometry, twin.geometry)
+    updatePortrait(player, .016)
+    for (let i = 0; i < 22; i++) {
+      player.rotateY(.05)
+      updatePortrait(player, .016)
+    }
+    assert(hair.morphTargetInfluences[0] > .5)
+    assert.deepEqual(twin.morphTargetInfluences, [0, 0])
+    for (let i = 0; i < 90; i++) updatePortrait(player, .016)
+    assert(Math.abs(hair.morphTargetInfluences[0]) < .001)
+    dress(player, 0, { face: 3 })
+    assert.equal(hair.morphTargetInfluences, undefined)
+  }
+  dress(player, 2, { build: 2 })
+  const cardigan = body.geometry.attributes.position
   dress(player, 2, { build: 57 })
-  assert.equal(body.geometry.attributes.position, original)
+  assert(body.geometry.attributes.position === cardigan)
+  dress(player, 2, { build: 57, face: 0 })
+  assert(body.geometry.attributes.position === original)
   assert.equal(npc.getObjectByName('Baseball_cap').visible, true)
   assert.equal(player.getObjectByName('Baseball_cap').visible, false)
 })
