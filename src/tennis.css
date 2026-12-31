@@ -20,7 +20,7 @@ body.tennis #hud, body.tennis #toast { display:none }
   gap:10px;
 }
 #tennisUI footer { inset:auto var(--edge) max(var(--edge),env(safe-area-inset-bottom)); align-items:center; color:inherit; font:inherit; margin:0 }
-.tnScore, .tnStatus, .tnHelp, #leaveTennis, #tnEnd {
+.tnScore, .tnStatus, .tnHelp, #leaveTennis, #tnEnd, #tnDifficulty {
   background:var(--panel);
   backdrop-filter:blur(14px);
   box-shadow:0 4px 18px #0b20382e;
@@ -43,6 +43,25 @@ body.tennis #hud, body.tennis #toast { display:none }
 #tennisUI[data-server="1"] [data-player="1"] i,
 #tennisUI[data-server="-1"] [data-player="-1"] i { background:var(--lime) }
 .tnRow b { margin-left:auto; font-size:20px; font-family:Arial,sans-serif }
+#tnLevel { color:var(--lime); font-size:12px; font-weight:500 }
+#tnDifficulty {
+  position:absolute;
+  bottom:calc(max(var(--edge),env(safe-area-inset-bottom)) + 64px);
+  left:var(--edge);
+  padding:9px 11px;
+}
+#tnDifficulty div { display:flex; align-items:center; gap:5px }
+#tnDifficulty b { font-size:13px; padding:0 7px }
+#tnDifficulty button {
+  padding:8px 13px;
+  border-radius:10px;
+  background:#e4fff512;
+  color:#eefbf7;
+  gap:6px;
+}
+#tnDifficulty button:hover { background:#ffffff30 }
+#tnDifficulty button[aria-pressed="true"] { background:var(--lime); color:#15372f; font-weight:700 }
+#tnDifficulty small { display:block; font-size:12px; margin:7px 7px 1px; color:#cde5ea }
 .tnStatus { display:flex; align-items:center; padding:6px 16px 6px 6px; gap:12px; font-weight:600; white-space:nowrap }
 .tnStatus b { background:#274952; color:var(--lime); padding:6px 12px; border-radius:10px }
 .tnHit .tnStatus { background:var(--lime); color:#103227 }
@@ -63,6 +82,12 @@ body.tennis #hud, body.tennis #toast { display:none }
   .tnStatus { position:absolute; left:50%; transform:translateX(-50%) }
 }
 @media (pointer:coarse), (max-width:799px) {
+  #tnDifficulty {
+    bottom:calc(max(var(--edge),env(safe-area-inset-bottom)) + 110px);
+    left:50%; transform:translateX(-50%); padding:7px; text-align:center;
+  }
+  #tnDifficulty button { min-height:38px; padding:8px clamp(10px,3.4vw,22px) }
+  #tnDifficulty b { white-space:nowrap; padding:0 5px }
   .tnHelp,#tennisUI kbd {display:none}
   #tnStick {
     display:grid; place-items:center;
@@ -84,6 +109,12 @@ body.tennis #hud, body.tennis #toast { display:none }
   .tnStatus { position:absolute; top:106px; left:50%; transform:translateX(-50%); font-size:13px }
 }
 @media (max-height:500px) {
+  #tnDifficulty { top:94px; bottom:auto; padding:5px; left:var(--edge); transform:none }
+  #tnDifficulty button { padding:7px 12px; font-size:13px }
+  #tnDifficulty small,#tnDifficulty kbd,.tnHelp { display:none }
+  #tennisUI footer { pointer-events:none }
+  #tennisUI footer > * { pointer-events:auto }
+  #tnSwing { margin-left:auto }
   #tennisUI header { top:7px }
   #tennisUI footer { bottom:7px }
   .tnScore {width:144px; padding:3px 9px}
@@ -93,4 +124,10 @@ body.tennis #hud, body.tennis #toast { display:none }
   .tnTouch {display:none}
   .tnStatus {font-size:12px; padding:3px 9px 3px 3px}
   #tnStick {width:86px;height:86px}
+}
+@media (max-height:500px) and (max-width:649px) {
+  #tnDifficulty { top:auto; bottom:7px; left:50%; transform:translateX(-50%) }
+  #tnDifficulty b { display:none }
+  #tnDifficulty button { padding:5px 8px }
+  #tnStick,#tnSwing { width:72px; height:72px }
 }

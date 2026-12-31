@@ -9,6 +9,7 @@ import { advanceFlight, createFallPose, launch, shortRecoil } from './knockback.
 import { clearPath } from './encounters.js'
 import { moveWithCollisions, strideLength } from './walker.js'
 import { contacts } from './contacts.js'
+import { createStroll, createStrollPose } from './stroll.js'
 
 const { PI } = Math
 const { smoothstep, clamp } = THREE.MathUtils
@@ -86,6 +87,7 @@ function population(entries, walks) {
       p.yaw = p.heading
     }
     people.push(p)
+    return p
   }
   const stand = (x, z, yaw) => add([[x, z]], 0, yaw)
   function chat(x, z, yaw = 1.13) {
@@ -109,7 +111,7 @@ function population(entries, walks) {
     Object.assign(people.at(-1), {
       volunteer: true, name: '小潮', gear: 'cap', shirt: new THREE.Color(0xe84132), height: 0.966,
     })
-    return people
+    return { people }
   }
 
   // Meet the first student from the starting point, leaving a clear line to the gate.
@@ -265,7 +267,7 @@ function population(entries, walks) {
       contact, name: contact.name, gear: contact.gear, shirt: new THREE.Color(contact.shirt),
     })
   }
-  return people
+  return { people, stroll: createStroll(stand) }
 }
 
 function samplePath(person, distance, out) {
@@ -391,12 +393,13 @@ function makeActor(scene, walker) {
     run = action('run')
   const gesture = createGesture(root)
   const fall = createFallPose(root)
+  let strollPose
   function pose(p, dt) {
     if (this.person !== p) {
       this.person = p
-      const look = p.contact?.look ?? (p.volunteer ? 2 : p.index % 3)
-      const face = p.contact?.face ?? (p.volunteer ? 2 : (look === 2 ? 2 : 0) + (Math.floor(p.index / 3) % 2))
-      const build = p.contact || p.volunteer ? look : (p.index + Math.floor(p.index / 6)) % 3
+      const look = p.look ?? p.contact?.look ?? (p.volunteer ? 2 : p.index % 3)
+      const face = p.face ?? p.contact?.face ?? (p.volunteer ? 2 : (look === 2 ? 2 : 0) + (Math.floor(p.index / 3) % 2))
+      const build = p.strollGroup || p.contact || p.volunteer ? look : (p.index + Math.floor(p.index / 6)) % 3
       dress(root, look, { npc: true, face, build, shirt: p.shirt, gear: p.gear })
       root.scale.set(p.width, p.height, p.width)
     }
@@ -416,18 +419,23 @@ function makeActor(scene, walker) {
     const cycle = running ? run : walk
     const stride = p.width * strideLength(running ? 1 : 0)
     cycle.time = ((p.distance / stride) % 1) * cycle.getClip().duration
+    strollPose?.reset()
     fall.reset()
     gesture.reset()
     mixer.update(0)
-    updatePortrait(root, dt, p.action?.kind === 'wave')
+    updatePortrait(root, dt, p.action?.kind === 'wave', p.link ? .28 : 0)
     if (p.action?.kind === 'fall') fall.apply(p)
     else gesture.apply(p.action?.kind ?? null, p.action?.elapsed ?? 0)
   }
-  return { root, pose, person: null }
+  function link(middle) {
+    strollPose ??= createStrollPose(root)
+    strollPose.apply(this.person, middle)
+  }
+  return { root, pose, link, person: null }
 }
 
 export function createPedestrians(scene, walker, colliders, surfaceHeight, entries, walks) {
-  const people = population(entries, walks)
+  const { people, stroll } = population(entries, walks)
   const volunteer = people.find((p) => p.volunteer)
   const hosts = people.filter((p) => p.volunteer || p.contact)
   for (const p of people) {
@@ -504,17 +512,25 @@ export function createPedestrians(scene, walker, colliders, surfaceHeight, entri
       if (p.action?.kind === 'fall' && !p.airborne) vehicles.push(p.action.footprint)
     }
     const player = walker.root.position
+    const step = p => advance(p, dt, player, vehicles, surfaceHeight, next)
+    stroll?.advance(dt, player, vehicles, surfaceHeight, step)
+    let groupPriority = Infinity
     for (const p of people) {
-      advance(p, dt, player, vehicles, surfaceHeight, next)
+      if (!p.strollGroup) step(p)
       const dist = camera.position.distanceToSquared(p.position)
       if (dist > (p.lane ? 212 : 105) ** 2) continue
       bounds.center.copy(p.position).y += 0.91
       const close = player.distanceToSquared(p.position) < 6.2 ** 2
       if (!close && !view.intersectsSphere(bounds)) continue
       p.priority = dist - (close ? 220 : 0) - (p.action ? 440 : 0) - (p.rendered ? 16 : 0)
-      nearby.push(p)
+      if (p.link) groupPriority = Math.min(groupPriority, p.priority)
+      else nearby.push(p)
     }
     nearby.sort((a, b) => a.priority - b.priority)
+    // Reserve three adjacent slots as a unit so a linked hand is never
+    // gripping an invisible person at the edge of the view or actor budget.
+    const trioVisible = groupPriority < (nearby[budget - 3]?.priority ?? Infinity)
+    if (trioVisible) nearby.unshift(...stroll.group)
     nearby.length = Math.min(nearby.length, budget)
     // Retain current assignments before recycling any off-camera skeleton.
     for (const actor of actors) {
@@ -532,6 +548,12 @@ export function createPedestrians(scene, walker, colliders, surfaceHeight, entri
       }
       actor.pose(p, dt)
       p.rendered = true
+    }
+    if (trioVisible) {
+      const [left, middle, right] = stroll.group.map(p => actors.find(a => a.person === p))
+      middle.link()
+      left.link(middle.root)
+      right.link(middle.root)
     }
   }
   return { people, update, react, volunteer, canTalk, speaker }

@@ -24,6 +24,7 @@ import { branchStart, loadCampusCars } from './branches/cars.js'
 import { hallViews } from './halls.js'
 import { asset } from './assets.js'
 import { createPedestrians } from './pedestrians.js'
+import { strollMeeting } from './stroll.js'
 import osm from './osm.json' with { type: 'json' }
 import { buildSpiritStone } from './spiritStone.js'
 import { makeKit } from './kit.js'
@@ -392,11 +393,12 @@ async function start() {
     map(x, Z, yaw, true, room, deck)
     if (jumpUp) notify('启真塔 · 观景台')
   }
+  const findFriends = () => strollMeeting(pedestrians.people.filter(p => p.strollGroup))
   const map = setupMap(data, travelTo, entries, visit, rides.vehicles, (vehicle) => {
     const point = rides.getPoint(vehicle.bike, vehicle)
     if (point) setPosition(point)
     else notify('车旁空间不足，请选择其他车辆')
-  }, campus, setPosition, boundary)
+  }, campus, setPosition, boundary, findFriends)
   function setPosition(p) {
     clearTraveller()
     room = near = null
@@ -1347,6 +1349,7 @@ async function start() {
           stops.findIndex(([name]) => name === starts[start === 'zhihai' ? 'library' : start])
       if (index !== -1) {
         spawn.startAt(index)
+        if (!campus && start === 'stroll') setPosition(findFriends().destination)
         if (living) {
           if (start === 'cats') life.go('cat',life.firstCat)
           else if (start === 'album') life.open('album')

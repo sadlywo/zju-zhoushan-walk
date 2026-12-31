@@ -51,7 +51,7 @@ export function notify(msg) {
 }
 import { stops as homeStops, STONE } from './locations.js'
 const buildingName = (s) => s === '医务楼' ? '校医院' : s.replace('舟山校区', '')
-export function setupMap(data, jump, entries, visit, vehicles, locateVehicle, campus, meet, perimeter) {
+export function setupMap(data, jump, entries, visit, vehicles, locateVehicle, campus, meet, perimeter, findFriends) {
   const stops = campus?.stops ?? homeStops
   const buildings = campus ? data.buildings : [...data.buildings, ...donghaiFootprints]
   const frame = campus?.frame ?? { x: 72, z: 0, size: 1056 }
@@ -372,12 +372,18 @@ export function setupMap(data, jump, entries, visit, vehicles, locateVehicle, ca
     return { row, dot, v }
   })
   function populatePeople() {
-    if ($('#personList').childElementCount) return
-    for (const person of contacts) {
+    const group = findFriends?.()
+    if ($('#personList').childElementCount) {
+      if (group) placePin($('#strollPin'),group.x,group.z)
+      return
+    }
+    const list = group ? [{ ...group, role:'散步', place:'体育场外侧步道 · G 打招呼' }, ...contacts] : contacts
+    for (const person of list) {
       const row = document.createElement('button'), pin = document.createElement('button')
       const { x, z, face, look, role, name, place } = person
       const image = faces[face].thumb(look)
       pin.title = name + ' · ' + place
+      if (person.destination) pin.id = 'strollPin'
       pin.innerHTML = '<img alt="" src="'+image+'">'
       placePin(pin,x,z)
       row.innerHTML = pin.innerHTML + '<span><b>'+name+' · '+role+'</b><small>'+place+'</small></span>'
@@ -385,7 +391,7 @@ export function setupMap(data, jump, entries, visit, vehicles, locateVehicle, ca
       row.onmouseleave = () => pin.classList.remove('selected')
       pin.onclick = row.onclick = () => {
         atlas.close()
-        meet({x, z:z+2.35, yaw:0, name:place+' · '+name})
+        meet(person.destination ? findFriends().destination : {x, z:z+2.35, yaw:0, name:place+' · '+name})
       }
       $('#personPins').append(pin)
       $('#personList').append(row)

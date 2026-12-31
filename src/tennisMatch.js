@@ -28,11 +28,11 @@ export function tennisCourt(site) {
 }
 
 // Launch towards a chosen first bounce. Vary pace independently of court size,
-// while keeping the parabola above the tape, even for short cross-court volleys.
-export function strike(ball, x, z, duration, serve, side) {
+// clearing the tape on clean shots, even for short cross-court volleys.
+export function strike(ball, x, z, duration, serve, side, clipped = false) {
   const p = ball.z / (ball.z - z)
   const rise = netHeight + radius + .13 - (ball.y * (1-p) + radius * p)
-  duration = Math.max(duration, Math.sqrt(Math.max(0, 2*rise / (gravity*p*(1-p)))))
+  if (!clipped) duration = Math.max(duration, Math.sqrt(Math.max(0, 2*rise / (gravity*p*(1-p)))))
   Object.assign(ball, {
     side, serve, xGoal: x, zGoal: z, bounces: 0,
     vx: (x - ball.x) / duration, vz: (z - ball.z) / duration,
@@ -78,12 +78,24 @@ function move(p, x, z, dt, speed) {
   p.z += p.vz*dt
 }
 
-export function createMatch(court, random = Math.random) {
+// Reaction delay (s), sprint speed (m/s), lateral error (m), target width
+// (fraction of a singles half), return flight (s) and base mishit risk.
+export const tennisLevels = [
+  { id:'easy', name:'休闲', delay:.42, speed:2.33, error:.99, wide:.51, flight:1.18, risk:.105 },
+  { id:'normal', name:'标准', delay:.365, speed:2.76, error:.78, wide:.535, flight:1.14, risk:.071 },
+  { id:'hard', name:'挑战', delay:.26, speed:3.14, error:.65, wide:.615, flight:1.08, risk:.042 },
+]
+
+export function createMatch(court, random = Math.random, difficulty = 'normal') {
+  let level = tennisLevels.find(v => v.id === difficulty) ?? tennisLevels[1]
   const { length, singles, box } = court
   const player = actor(1), cpu = actor(-1), b = {}
-  const state = { player, cpu, ball:b, points:0, opponent:0, best:0 }
+  const state = { player, cpu, ball:b, points:0, opponent:0, best:0, difficulty:level.id }
   const baseline = length - .21
   const pace = Math.sqrt(length / 8.5)
+  // The widest courts are twice the width of the first Zhoushan court.
+  // Scale the chase to flight time and keep ordinary shots in running range.
+  const footwork = singles / (3 * pace)
   let buffer = 0, direction = 0, aiDelay, cover
 
   function setup() {
@@ -104,6 +116,14 @@ export function createMatch(court, random = Math.random) {
     buffer = direction = 0
   }
   setup()
+  function setDifficulty(id) {
+    if (!['ready', 'point', 'final'].includes(state.stage)) return false
+    const next = tennisLevels.find(v => v.id === id)
+    if (!next) return false
+    level = next
+    state.difficulty = level.id
+    return true
+  }
   function press(x=0) {
     if (state.stage === 'final') {
       state.points = state.opponent = 0
@@ -127,7 +147,7 @@ export function createMatch(court, random = Math.random) {
     p.contactX = (b.x - p.x)*side
     p.contactY = b.y
     p.contactZ = (p.z - b.z)*side
-    let x, depth, duration
+    let x, depth, duration, clipped = false
     if (serve) {
       const width = me ? .46 + aim*b.serviceBox*.22 : .38 + random()*.3
       x = b.serviceBox * singles * width
@@ -142,27 +162,39 @@ export function createMatch(court, random = Math.random) {
     } else {
       const wide = state.rally > 2
       const flank = wide && Math.abs(player.x) > singles*.4 ? -Math.sign(player.x) : random()<.5 ? -1 : 1
-      x = singles * flank * ((wide ? .59 : .12) + .38*random())
+      const spread = Math.min(singles, (level.id === 'easy' ? 3 : 3.2) * pace)
+      x = spread * flank * ((wide ? level.wide : .1) + .36*random())
       depth = length*(.57 + random()*.24)
-      duration = (1.16+.19*random())*pace
-      // A hurried return from outside the singles line can land long.
-      if ((Math.abs(cpu.x) > singles*.85 || state.rally > 6) && random()<.17) depth = length + .4
+      duration = (level.flight+.19*random())*pace
+      // Under pressure the CPU can overhit or catch the ball low on the
+      // strings. Only the actual flight and bounce can give the player a point.
+      const pressure = Math.abs(cpu.x)/singles + Math.min(1, state.rally/10)
+      if (random() < level.risk*(.42+pressure)) {
+        clipped = random() < .55
+        if (clipped) depth *= .12 + .16*random()
+        else depth += length*(.26+.2*random())
+      }
     }
     // Limit the flight time on long courts. Otherwise the steep initial
     // descent can make the first rebound jump over a standing player's head.
-    strike(b, x, -side*depth, Math.min(1.42,duration), serve, side)
+    duration = Math.min(1.42,duration)
+    strike(b, x, -side*depth, clipped ? .72*duration : duration, serve, side, clipped)
     state.rally++
     state.best = Math.max(state.rally, state.best)
     state.stage = 'live'
     state.age = 0
     state.reachable = state.cue = false
     buffer = direction = 0
-    aiDelay = serve ? .16 : .36 + random()*.23
-    // Predict the useful contact near the baseline, including the first
-    // bounce. A finite reaction time and running speed make passing shots work.
+    // Predict a contact after the first bounce. Sample uncertainty once per
+    // player shot so the CPU commits to a run, independent of frame rate.
     const z = Math.min(baseline-.42, depth+length*.28)
     const predicted = x + (z-depth)*b.vx/Math.abs(b.vz)
     cover = { x: predicted - Math.sign(predicted)*.51, z: z+.48 }
+    if (me) {
+      const fatigue = Math.max(0, state.rally-10)*.04
+      aiDelay = level.delay*(serve ? .4 : 1) + random()*.22 + fatigue
+      cover.x += (2*random()-1)*level.error*(serve ? .55 : 1)
+    }
   }
   function point(result) {
     if (result.winner === 1) state.points++
@@ -203,7 +235,7 @@ export function createMatch(court, random = Math.random) {
       dt, x || z ? stride : 2.05*pace)
     const reacting = !incoming && state.age >= aiDelay
     move(cpu, reacting ? cross : 0, reacting ? -cover.z : -baseline, dt,
-      reacting ? (b.serve ? 5.5 : 2.85)*pace : 1.85*pace)
+      (reacting ? (b.serve ? 5.5 : level.speed) : 1.85)*footwork)
     const lateral = Math.abs(b.x-runner.x)
     const valid = inRange && lateral < (incoming ? 1.24 : 1.01) && b.y < 1.92 && b.y > .26
       && (!b.serve || b.bounces === 1)
@@ -212,11 +244,11 @@ export function createMatch(court, random = Math.random) {
     const seconds = Math.max(0,reach-.58) / Math.abs(b.vz)
     state.cue = incoming && (valid || (reach > 0 && seconds < .27 &&
       Math.abs(b.x + seconds*b.vx - runner.x) < 1.32))
-    if (!valid || (incoming && !buffer && !held)) return
+    if (!valid || (incoming ? !buffer && !held : !reacting)) return
     if (reach < .69 || lateral > .85) hit(runner,false,x||direction,buffer>0)
   }
   return {
-    state, press,
+    state, press, setDifficulty,
     cancel() { buffer = 0 },
     step(dt, x=0, z=0, held=false) {
       const count = Math.ceil(dt*120)

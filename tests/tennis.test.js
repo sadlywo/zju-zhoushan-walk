@@ -3,13 +3,14 @@ import assert from 'node:assert/strict'
 import campus from '../src/osm.json' with { type: 'json' }
 import xixi from '../src/branches/xixi.json' with { type: 'json' }
 import huajiachi from '../src/branches/huajiachi.json' with { type: 'json' }
-import { createMatch, flyBall, radius, strike, tennisCourt, win } from '../src/tennisMatch.js'
+import { zhijiang } from '../src/branches/zhijiang.js'
+import { createMatch, flyBall, radius, strike, tennisCourt, tennisLevels, win } from '../src/tennisMatch.js'
 
-const courts = [campus, xixi, huajiachi].flatMap(data =>
+const courts = [campus, xixi, huajiachi, zhijiang.data].flatMap(data =>
   data.sports.filter(s => s.kind === 'tennis').map(tennisCourt))
 
-test('三个校区的网球场入口、底线和中网跟随实际球场的长轴、角度和尺寸', () => {
-  assert.equal(courts.length, 8)
+test('四个校区的网球场入口、底线和中网跟随实际球场的长轴、角度和尺寸', () => {
+  assert.equal(courts.length, 10)
   for (const c of courts) {
     const {x, z, w, d, angle} = c.site
     const p = c.place({}, 0, 0, c.length - .24)
@@ -20,6 +21,78 @@ test('三个校区的网球场入口、底线和中网跟随实际球场的长�
     assert.ok(Math.abs(w < d ? dx : dz) < 1e-6)
     assert.ok(!c.near(c.place({}, c.width+2, 0, 0)))
     assert.ok(!c.near(c.place({}, 0, 0, -c.length-2)))
+  }
+})
+
+test('三档陪练默认使用标准难度，未知档位回退到标准', () => {
+  assert.deepEqual(tennisLevels.map(v => v.id), ['easy', 'normal', 'hard'])
+  assert.equal(createMatch(courts[0]).state.difficulty, 'normal')
+  assert.equal(createMatch(courts[0], Math.random, 'missing').state.difficulty, 'normal')
+})
+
+test('发球前、分间和赛后可切换难度且保留比分，抛球和对打中拒绝切换', () => {
+  const game = createMatch(courts[0], () => .48)
+  const s = game.state
+  assert.equal(game.setDifficulty('missing'), false)
+  assert.equal(s.difficulty, 'normal')
+  assert.equal(game.setDifficulty('easy'), true)
+  assert.equal(game.setDifficulty('easy'), true)
+  game.press()
+  assert.equal(s.stage, 'toss')
+  assert.equal(game.setDifficulty('normal'), false)
+  game.step(.8)
+  assert.equal(s.stage, 'live')
+  assert.equal(game.setDifficulty('hard'), false)
+  assert.equal(s.difficulty, 'easy')
+  for (let i = 0; i < 100 && !s.winner; i++) game.step(.05)
+  assert.equal(s.stage, 'point')
+  assert.equal(game.setDifficulty('hard'), true)
+  assert.deepEqual([s.points,s.opponent,s.stage], [0,1,'point'])
+  for (let i = 0; i < 800 && s.stage !== 'final'; i++) {
+    if (s.stage === 'ready') game.press()
+    game.step(.05)
+  }
+  assert.equal(s.difficulty, 'hard')
+  assert.equal(game.setDifficulty('normal'), true)
+  assert.deepEqual([s.points,s.opponent,s.stage], [0,win,'final'])
+  game.press()
+  assert.deepEqual([s.difficulty,s.points,s.opponent,s.stage], ['normal',0,0,'ready'])
+})
+
+// Use the same seed, held return and neutral stick at every difficulty.
+// Count real rallies including the alternating serves and match resets.
+function steadyReturns(court, difficulty, rounds) {
+  let seed = 1654
+  const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2**32
+  const game = createMatch(court, random, difficulty), s = game.state
+  let wins = 0, missed = 0
+  for (let i = 0; i < rounds; i++) {
+    if (s.stage !== 'ready') game.press()
+    assert.equal(s.difficulty, difficulty)
+    game.press()
+    for (let f = 0; f < 20 * 90 && !s.winner; f++) game.step(.05, 0, 0, true)
+    assert.ok(s.stage === 'point' || s.stage === 'final')
+    if (s.winner !== 1) continue
+    wins++
+    if (s.reason === '二次落地') {
+      missed++
+      assert.equal(s.ball.bounces, 2)
+    } else if (s.reason === '下网') {
+      assert.equal(s.ball.z, 0)
+    } else {
+      assert.equal(s.reason, '出界')
+      assert.ok(s.ball.z > court.length)
+    }
+  }
+  return { wins, missed }
+}
+
+test('各场地的长按稳妥回球均可得分，三档陪练的漏接和失分有明显梯度', () => {
+  for (const court of courts) {
+    const [easy, normal, hard] = tennisLevels.map(level => steadyReturns(court, level.id, 64))
+    assert.ok(easy.wins >= 48 && hard.wins > 0)
+    assert.ok(easy.wins > normal.wins + 8 && normal.wins > hard.wins + 8)
+    assert.ok(easy.missed > normal.missed && normal.missed > hard.missed)
   }
 })
 

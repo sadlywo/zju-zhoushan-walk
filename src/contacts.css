@@ -17,6 +17,27 @@
   z-index: 1;
 }
 #personPins img { width: 100%; border-radius: 50% }
+#strollPins span {
+  position: absolute;
+  transform: translate(-50%,-85%);
+  pointer-events: none;
+  background: #0b2b3be0;
+  color: #fff;
+  font: 600 14px/1.2 system-ui,sans-serif;
+  white-space: nowrap;
+  padding: 5px 9px;
+  border-radius: 9px;
+  box-shadow: 0 2px 6px #0918202b;
+  border: 1px solid #ffffff63;
+}
+#strollPins span::after {
+  content: '';
+  position: absolute;
+  left: calc(50% - 4px);
+  top: 100%;
+  border: 4px solid transparent;
+  border-top-color: #0b2b3be0;
+}
 #personPanel {
   max-height: min(55vw,66vh,620px);
   overflow: auto;

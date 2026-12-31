@@ -86,6 +86,14 @@ export function encounters(peds, pos, walls, notify) {
   const banner = document.getElementById('callout'),
     carPin = document.getElementById('vehiclePin'),
     hostPin = document.getElementById('hostPin')
+  const tags = document.getElementById('strollPins')
+  const friends = peds.people.filter(p => p.strollGroup)
+  const groupTitle = friends.map(p => p.name).join(' · ')
+  const labels = tags && friends.map(() => {
+    const label = document.createElement('span')
+    tags.append(label)
+    return label
+  })
   const projection = new Vector3()
   function pin(el, p, offset, camera) {
     projection.copy(p).addScaledVector(up, offset).project(camera)
@@ -94,6 +102,25 @@ export function encounters(peds, pos, walls, notify) {
     el.style.top = 50 * (1 - projection.y) + '%'
   }
   const up = new Vector3(0, 1, 0)
+  function labelFriends(camera) {
+    if (friends.length !== 3 || friends[1].position.distanceToSquared(pos) > 14 ** 2) return
+    if (!clearPath(pos, friends[1].position, walls)) return
+    let last = Infinity, crowded = false
+    for (const [i, p] of friends.entries()) {
+      const el = labels[i]
+      pin(el, p.position, 1.81 * p.height + .01, camera)
+      if (!p.rendered || p.airborne || p.action?.kind === 'fall' || (clock > 0 && subject === p)) el.hidden = true
+      if (el.hidden) continue
+      if (el.textContent !== p.name) el.textContent = p.name
+      if (Math.abs(projection.x - last) * innerWidth < 90) crowded = true
+      last = projection.x
+    }
+    if (crowded && !labels[1].hidden && friends.every(p => p.link > .9)) {
+      labels[0].hidden = labels[2].hidden = true
+      labels[1].textContent = groupTitle
+    }
+    return true
+  }
   function begin(kind, yaw) {
     const kick = kind === 'kick'
     if (action && !((kind === 'punch' || kick) && action.kind === 'wave')) return
@@ -160,7 +187,7 @@ export function encounters(peds, pos, walls, notify) {
     ) {
       if (peds.react(p, greeting ? 'wave' : kick ? 'kick' : 'hit', pos) === false) return
       phrase = greeting
-        ? ['你好呀！', '嗨，同学！', '一起去湖边吧！', '今天风真舒服！'][p.name.charCodeAt(0) % 4]
+        ? p.greeting ?? ['你好呀！', '嗨，同学！', '一起去湖边吧！', '今天风真舒服！'][p.name.charCodeAt(0) % 4]
         : kick
           ? '哇！'
           : '哎呀！'
@@ -172,6 +199,10 @@ export function encounters(peds, pos, walls, notify) {
   function draw(camera, yaw, enabled, vehicle) {
     banner.hidden = carPin.hidden = true
     if (hostPin) hostPin.hidden = true
+    if (tags) {
+      const hidden = !enabled || !labelFriends(camera)
+      if (tags.hidden !== hidden) tags.hidden = hidden
+    }
     if (!enabled) return
     const host = hostPin && peds.speaker?.(pos, 15)
     if (host && !(clock > 0 && subject === host)) {
@@ -180,13 +211,14 @@ export function encounters(peds, pos, walls, notify) {
       pin(hostPin, host.position, 2.01, camera)
     }
     const p = clock > 0 ? subject : targetFor(pos, yaw, peds.people, walls)
-    if (p && (clock > 0 || p !== host) && clearPath(pos, p.position, walls)) {
+    if (p && (clock > 0 || (p !== host && !p.strollGroup)) && clearPath(pos, p.position, walls)) {
       const content = clock > 0 ? phrase : p.name + '  ·  ' + pos.distanceTo(p.position).toFixed(1) + ' m'
       if (banner.textContent !== content) banner.textContent = content
       banner.classList.toggle('reply', clock > 0)
       banner.classList.toggle('impact', clock > 0 && (phrase === '哎呀！' || phrase === '哇！'))
       const fall = p.action?.kind === 'fall' ? p.action : null
-      pin(banner, p.position, fall ? 2.03 - 1.35 * Math.min(fall.elapsed / fall.flight, 1) : 2.03, camera)
+      const height = p.strollGroup ? 1.8 * p.height : 2.03
+      pin(banner, p.position, fall ? 2.03 - 1.35 * Math.min(fall.elapsed / fall.flight, 1) : height, camera)
     }
     if (vehicle) {
       carPin.textContent = vehicle.model?.label ?? (vehicle.kayak

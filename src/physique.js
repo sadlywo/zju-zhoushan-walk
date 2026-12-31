@@ -20,25 +20,26 @@ const fold = t => bell(t) - .63 * bell(t - 1.24)
 
 function hood(x, y, z) {
   const edge = ease(abs(x), 120, 236) * ease(y, 510, 650)
-  return [x * (1 - .04 * edge), y - 16 * edge, z + 3 * edge]
+  return [x * (1 - .086 * edge), y - 30 * edge, z + 5 * edge]
 }
 
 function jacket(x, y, z, p) {
   const a = abs(x), s = sign(x)
   const front = ease(z, -105, 58)
-  const hip = 1 - ease(y, 21, 180)
+  const hip = 1 - ease(y, 34, 230)
   const rib = ease(y, 229, 453)
-  const torsoWidth = lerp(p.waist + 18, p.chest + 10, rib)
-  const torsoDepth = lerp(p.waistDepth + 19, p.chestDepth + 9, rib)
-  const waist = lerp(torsoWidth / lerp(180, 197, rib), (209 + (p.hips - 190) * .4) / 224, hip)
+  const torsoWidth = lerp(p.waist + 12, p.chest + 4, rib)
+  const torsoDepth = lerp(p.waistDepth + 10, p.chestDepth + 7, rib)
+  const waist = lerp(torsoWidth / lerp(180, 197, rib), (198 + (p.hips - 190) * .29) / 224, hip)
+    + .049 * bell((y - 153) / 41) - .013 * bell((y - 4) / 56)
   const fit = 1 - ease(y, 488, 655)
-  const depth = lerp(torsoDepth / 136, 1, hip)
+  const depth = lerp(torsoDepth / 136, .84, hip)
   const chest = bell((y - 437) / 89) * bell((a - 80) / 88)
   const drape = (1 - ease(a, 145, 194)) * front
   // Shoulder seams carry the weight of the hood. Build the fabric up over
   // the deltoids without changing the attachment at the base of the neck.
   const shoulder = (p.shoulders - 289) * ease(a, 64, 185) * bell((y - 587) / 112)
-  const slope = 18 * ease(a, 133, 252) * ease(y, 468, 597)
+  const slope = 32 * ease(a, 98, 254) * ease(y, 468, 611)
   const hem = ease(y, -25, 46) * (1 - ease(y, 188, 327))
   const folds = hem * (
     3.1 * fold((y - 71 - .14 * x + 19 * sin(x * .021)) / 22) +
@@ -46,7 +47,9 @@ function jacket(x, y, z, p) {
     2.4 * cos(.061 * x + .013 * y)
   )
   const torsoX = x * (1 + (waist - 1) * fit) + s * (.62 * shoulder + folds * .64 * ease(a, 71, 148))
-  const torsoY = y - slope + 3.5 * sin(.022 * x) * hip
+  // The original ribbing hung well below the hip. Raise the hem and its
+  // pocket together, blending out before the embroidery and drawstrings.
+  const torsoY = y - slope + 53 * (1 - ease(y, 20, 345)) + 9 * hip * (1 - ease(a, 0, 182))
   const torsoZ = z + (z + 34) * (depth - 1) * fit * lerp(.62, .28, front)
     + folds * (front * 2 - 1) + drape * chest * 2.5
   const t = (a - y + 811) * .5
@@ -61,18 +64,18 @@ function jacket(x, y, z, p) {
   const cap = 1 - ease(t, 227, 332)
   const forearm = ease(t, 382, 447)
   const cuff = ease(t, 516, 591)
-  const radius = lerp(p.biceps + 11, p.forearm + 13, forearm)
-  const crown = .84 + (p.shoulders - 289) * .004
-  const cut = lerp(lerp(radius / lerp(60, 71, forearm), crown, cap), 1, cuff)
+  const radius = lerp(p.biceps + 6, p.forearm + 7, forearm)
+  const crown = .77 + (p.shoulders - 289) * .005
+  const cut = lerp(lerp(radius / lerp(60, 71, forearm), crown, cap), .92, cuff)
   const bend = (t - 445 + 14 * cos(angle + .31 * s)) / 19
   const scrunch = (t - 559 - 13 * sin(angle * 2 + s)) / 14
   const roll = 4.8 * fold(bend) - 3.9 * fold(bend + 1.9) + 3.6 * fold(scrunch)
     + 2.3 * sin(5 * angle + .008 * t) * ease(t, 275, 371) * (1 - cuff)
-  const shift = ((p.shoulders - 289) * .49 - 1) * (1 - ease(t, 255, 557))
+  const shift = ((p.shoulders - 289) * .48 - 11) * (1 - ease(t, 255, 557))
   const lift = ((cut - 1) * cross + shift + roll * cos(angle)) * SQRT1_2
   return [
     lerp(torsoX, x + s * lift, sleeve),
-    lerp(torsoY, y + lift - 22 * cap, sleeve),
+    lerp(torsoY, y + lift - 33 * cap, sleeve),
     lerp(torsoZ, center + (z - center) * cut + roll * sin(angle), sleeve),
   ]
 }
@@ -90,10 +93,12 @@ function trousers(x, y, z, p, joint) {
   const axisX = 104 + 7 * calf
   const axisZ = -34 + 10 * knee - 21 * calf
   const angle = atan2(z - axisZ, a - axisX)
-  const thigh = lerp((p.thigh + 1) / 100, (p.knee + 14) / 97, knee)
-  const lower = lerp((p.calf + 12) / 91, (p.calf * .34 + 44) / 76, ankle)
+  const thigh = lerp((p.thigh - 4) / 100, (p.knee + 7) / 97, knee)
+  const lower = lerp((p.calf + 5) / 91, (p.calf * .34 + 33) / 76, ankle)
   const scale = lerp(thigh, lower, calf)
-  const pair = ease(h, 71, 227)
+  // Delay the independent taper near the centre seam until the two
+  // trouser legs split. This avoids folding narrow triangles back on themselves.
+  const pair = lerp(ease(h, 110, 281), ease(h, 71, 227), ease(a, 45, 125))
   const bend = (h - 438 + 27 * cos(angle) - 11 * sin(angle * 2)) / 26
   const breakLine = (h - 834 + 14 * sin(angle + x * .009)) / 18
   const foldDepth = 4 * fold(bend) - 4 * fold(bend - 2)
@@ -102,12 +107,25 @@ function trousers(x, y, z, p, joint) {
   // Ease the inseam to keep adjacent thighs separate in a planted stride.
   const inner = ease(a, 0, 65)
   const width = (scale - 1) * (a - axisX) + foldDepth * cos(angle)
-  const hip = (p.hips - 208) * .45 * ease(a, 50, 185)
+  const hip = ((p.hips - 208) * .35 - 9) * ease(a, 50, 185)
   const dx = lerp(hip, width * (width < 0 ? inner : 1), pair)
   const dz = (scale - 1) * (z - axisZ) + foldDepth * sin(angle)
   const cuff = ease(h, 611, 919)
-  const rise = lerp(59, 40, ease(z, -114, 3))
-  return [x + side * dx, y + rise * cuff, z + dz * pair]
+  const rise = lerp(45, 31, ease(z, -114, 3))
+  const inseam = 44 * (1 - ease(a, 60, 191)) * ease(h, -40, 136) * (1 - ease(h, 240, 418))
+  return [x + side * dx, y + rise * cuff + inseam, z + dz * pair]
+}
+
+function trainer(x, y, z) {
+  // Taper the outsole around the ankle, keeping the heel and the toe hinge
+  // in place for the authored foot rolls, pedal strokes and jump landings.
+  const axis = sign(x) * (111 + .105 * (z + 46))
+  return [axis + (x - axis) * .92, y, z - 25 * ease(z, 99, 220)]
+}
+
+function ankle(x, y, z) {
+  const axis = sign(x) * 111
+  return [axis + .86 * (x - axis), y - 14 * (1 - ease(y, -909, -855)), -40 + .84 * (z + 40)]
 }
 
 function copyXYZ(attribute) {
@@ -155,6 +173,8 @@ export function sculptBody(source, parts, build) {
   const position = copyXYZ(source.attributes.position)
   const changed = []
   const garments = { [parts.hood]: hood, [parts.sweater]: jacket, [parts.trousers]: trousers }
+  for (const id of parts.shoes) garments[id] = trainer
+  for (const id of parts.ankles) garments[id] = ankle
   for (let i = 0; i < position.count; i++) {
     const sculpt = garments[source.labels[i]]
     if (!sculpt) continue
@@ -163,8 +183,8 @@ export function sculptBody(source, parts, build) {
       source.attributes.skinIndex.getX(i),
     )
     position.setXYZ(i, x / 1000, y / 1000, z / 1000)
-    // Preserve the folded hood's authored hard edges and normal map.
-    if (sculpt !== hood) changed.push(i)
+    // Preserve the hard edges of the hood and shoes and their normal maps.
+    if (sculpt === jacket || sculpt === trousers) changed.push(i)
   }
   return { position, normal: garmentNormals(source, position, changed) }
 }
