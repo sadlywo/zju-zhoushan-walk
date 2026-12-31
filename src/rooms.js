@@ -6,6 +6,8 @@ import { furnish } from './furniture.js'
 import { buildMarket } from './market.js'
 import { gym, gymUpstairs } from './gym.js'
 import { buildGym } from './gymInterior.js'
+import { dormRoomAt, fitDorm, isDorm } from './dorms.js'
+import { fitSpecial } from './interiorLayouts.js'
 
 // Coordinates in each entry are relative to its threshold. Negative Z leads in.
 export const labs = {
@@ -61,6 +63,11 @@ export function insideEntry(entry, x, z) {
   return Math.abs(x) < (entry.kind !== 'link' && z < -15.25 ? 2.22 : entry.half)
 }
 export function roomName(e, x, z, deck = false) {
+  if (e.residence) {
+    const bedroom = dormRoomAt(e.kind, x, z)
+    if (bedroom) return bedroom.name + ' · ' + bedroom.capacity + '人间'
+    return z < -4.7 ? '宿舍走廊' : x < -7 ? '入住登记处' : '公共区'
+  }
   if (e.gym) {
     if (gymUpstairs(x, z)) return '二楼篮球场'
     if (Math.abs(x) <= 2.22 && z < -gym.foot) return '通往二楼的楼梯'
@@ -82,7 +89,7 @@ export function roomName(e, x, z, deck = false) {
 }
 
 // The same local coordinates drive the mesh and its walking boundaries.
-export function fitRoom(k, e, m) {
+export function fitRoom(k, e, m, zhoushan = false) {
   const { box: B, cylinder: C, obstacle: hit, poster: print } = k
   const { kind, half: H, d: D } = e
   const [left, right, en, accent] = programs[kind]
@@ -264,6 +271,12 @@ export function fitRoom(k, e, m) {
     } else lightPanel(0, 3.17, -D + 0.16, 2, 0.47, '出口', 'EXIT', 0, 0x256d58)
     return
   }
+  if (zhoushan && isDorm(kind)) {
+    e.residence = true
+    fitDorm(k, e, m)
+    return
+  }
+  if (zhoushan && fitSpecial(k, e, m)) return
   // Room modules use the wall planes at ±4 and ±5 m as their references.
   for (const s of both) {
     const x = 6.4 * s

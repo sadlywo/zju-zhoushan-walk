@@ -168,6 +168,7 @@ export function createSpawn(walker, map, handlers, campus) {
     add(String(i), pt[0], '#choices', '<b>' + String(i + 1).padStart(2, '0') + '</b>' + pt[0], pt),
   )
   if (!campus) add('pool', '圆池馆', '#special', icon('pin') + '圆池馆')
+  const home = !campus && add('home','我的宿舍','#special',icon('pin')+'我的宿舍')
   const mainCar = campus ? '宝马 M4' : '郭少的 M4'
   add('car', mainCar + ' 旁', '#special', icon('car') + mainCar)
   add('bike', '单车旁', '#special', icon('bike') + '单车旁')
@@ -229,6 +230,10 @@ export function createSpawn(walker, map, handlers, campus) {
     $('#again').hidden = !begun
     $('#saveHere').disabled = !handlers.capture()
     marker.hidden = !custom
+    if (home) {
+      home.hidden = !handlers.hasHome()
+      if (home.hidden && anchor === 'home') anchor = '0'
+    }
     if (custom) marker.title = custom.name
     viewer.reset()
     draftPack = pack
@@ -247,7 +252,7 @@ export function createSpawn(walker, map, handlers, campus) {
   }
   function respawn() {
     if (anchor === 'saved' && custom) handlers.restore(custom)
-    else if (anchor === 'pool' || anchor === 'car' || anchor === 'bike') handlers.special(anchor)
+    else if (['pool','car','bike','home'].includes(anchor)) handlers.special(anchor)
     else handlers.jump(Number(anchor))
   }
   function wear() {

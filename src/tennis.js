@@ -1,8 +1,22 @@
-import { createMatch, tennisCourt, win } from './tennisMatch.js'
+import { createMatch, tennisCourt, tennisLevels, win } from './tennisMatch.js'
 import { tennisRig } from './tennisRig.js'
 import './tennis.css'
 
 const result = s => s.stage === 'point' || s.stage === 'final'
+const levelKey = 'zju.tennis.difficulty.1'
+const descriptions = {
+  easy: '慢速对拉，陪练更容易漏接',
+  normal: '左右调动陪练，找空当得分',
+  hard: '回球更快，注意防守边线',
+}
+
+function savedLevel() {
+  try {
+    const id = localStorage.getItem(levelKey)
+    if (tennisLevels.some(level => level.id === id)) return id
+  } catch { /* Storage is optional for local play. */ }
+  return 'normal'
+}
 function prompt(s) {
   if (result(s)) return (s.winner===1 ? '你得分' : '对手得分') + ' · ' + s.reason
   if (s.stage==='ready') return s.server===1 ? '轮到你发球 · 斜线发球' : '对手发球 · 准备接球'
@@ -25,11 +39,17 @@ export function createTennis(scene, sports, walker, enter, leave) {
       <div class="tnScore">
         <div class="tnRule"><i></i>网球单打<span>先得 ${win} 分</span></div>
         <div class="tnRow" data-player="1"><i></i>你 <b></b></div>
-        <div class="tnRow" data-player="-1"><i></i>陪练 <b></b></div>
+        <div class="tnRow" data-player="-1"><i></i>陪练<span id="tnLevel"></span><b></b></div>
       </div>
       <div class="tnStatus"><b id="tnRally"></b><span id="tnPrompt" role="status"></span></div>
       <button id="leaveTennis">离场 <kbd>E</kbd></button>
     </header>
+    <div id="tnDifficulty" role="group" aria-label="陪练难度">
+      <div><b>陪练难度</b>
+      ${tennisLevels.map(({id,name},i) =>
+        `<button data-level="${id}" title="${descriptions[id]}" aria-keyshortcuts="${i+1}"><kbd>${i+1}</kbd>${name}</button>`).join('')}</div>
+      <small></small>
+    </div>
     <footer>
       <div id="tnStick" aria-label="移动和瞄准"><i></i></div>
       <div class="tnHelp"><b>W A S D　移动</b><span>左右选落点，按住空格回球，迎球轻按可打快球</span></div>
@@ -40,7 +60,9 @@ export function createTennis(scene, sports, walker, enter, leave) {
   document.body.append(ui)
   const $=selector=>ui.querySelector(selector)
   const stick=$('#tnStick'), swing=$('#tnSwing'), end=$('#tnEnd')
+  const levels=$('#tnDifficulty')
   const keys=new Set()
+  let selected = savedLevel()
   let court, game, rig, touch=false, sx=0, sz=0
   const axis=(key,arrow)=>Number(keys.has(key) || keys.has(arrow))
   const direction=()=>axis('KeyD','ArrowRight')-axis('KeyA','ArrowLeft') || sx
@@ -58,13 +80,31 @@ export function createTennis(scene, sports, walker, enter, leave) {
     enter()
     court=target
     court.place(walker.root.position,0,.005,court.length-.24)
-    game=createMatch(court)
+    game=createMatch(court, Math.random, selected)
+    updateLevel()
     rig??=tennisRig(scene,walker)
     rig.start(court)
     reset()
     document.body.classList.add('tennis')
     ui.hidden=false
     refresh()
+  }
+  function updateLevel() {
+    const level=tennisLevels.find(item=>item.id===game.state.difficulty)
+    selected=level.id
+    for (const btn of levels.querySelectorAll('button'))
+      btn.setAttribute('aria-pressed', btn.dataset.level===selected)
+    show('#tnLevel',level.name)
+    show('#tnDifficulty small',descriptions[selected])
+  }
+  function changeLevel(id) {
+    if (ui.hidden || levels.hidden || !game.setDifficulty(id)) return
+    updateLevel()
+    try { localStorage.setItem(levelKey, selected) } catch { /* Session-only choice. */ }
+  }
+  levels.onclick=e=>{
+    const btn=e.target.closest('button')
+    if (btn) changeLevel(btn.dataset.level)
   }
   function stop() {
     if (ui.hidden) return
@@ -81,6 +121,8 @@ export function createTennis(scene, sports, walker, enter, leave) {
     if (e.code==='Space' || e.code.startsWith('Arrow')) e.preventDefault()
     if (e.type==='keyup') { keys.delete(e.code); return }
     if (e.repeat) return
+    const choice=/^(?:Digit|Numpad)([123])$/.exec(e.code)
+    if (choice) return changeLevel(tennisLevels[Number(choice[1])-1].id)
     keys.add(e.code)
     if (e.code==='Escape' || e.code==='KeyE') stop()
     else if (e.code==='Space') game.press(direction())
@@ -116,7 +158,10 @@ export function createTennis(scene, sports, walker, enter, leave) {
   }
   function refresh() {
     const s=game.state
-    if (ui.dataset.phase!==s.stage) ui.dataset.phase=s.stage
+    if (ui.dataset.phase!==s.stage) {
+      ui.dataset.phase=s.stage
+      levels.hidden=s.stage!=='ready' && s.stage!=='point'
+    }
     if (ui.dataset.server!==String(s.server)) ui.dataset.server=s.server
     show('[data-player="1"] b', String(s.points))
     show('[data-player="-1"] b', String(s.opponent))
@@ -129,7 +174,7 @@ export function createTennis(scene, sports, walker, enter, leave) {
     if (!end.hidden) {
       show('#tnEnd span',s.winner===1 ? '单打获胜' : '陪练获胜')
       show('#tnEnd strong',s.points+'  :  '+s.opponent)
-      show('#tnEnd small','最长回合 '+s.best+' 拍')
+      show('#tnEnd small',$('#tnLevel').textContent+' · 最长回合 '+s.best+' 拍')
     }
   }
   return {

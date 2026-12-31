@@ -2,7 +2,9 @@
 
 ![傍晚的南门、校名石与启真塔](zhoushan-gate.jpg)
 
-安装依赖后运行 `npm run dev`，在终端给出的网址后加上 `?start=south`，从南门广场出发。要离线游玩，运行 `npm run offline` 后双击 `dist/ZJU-Zhoushan.html`。这个单文件包含四个校区，约 98 MiB，进入相应校区时才解码所需模型。首次安装依赖的命令为 `npm ci`。
+安装依赖后运行 `npm run dev`，在终端给出的网址后加上 `?start=south`，从南门广场出发。要离线游玩，运行 `npm run offline` 后双击 `dist/ZJU-Zhoushan.html`。这个单文件包含四个校区，约 105 MiB，进入相应校区时才解码所需模型。首次安装依赖的命令为 `npm ci`。
+
+想先选床位、找藏品或撸猫，可以按 **I** 打开[舟山生活手账](life.md)。
 
 ## 三条步行路线
 
@@ -12,7 +14,7 @@
 | --- | --- |
 | ![图书馆红砖深窗与高台](zhoushan-library.jpg) | ![角色从大台阶进入自动门](zhoushan-steps.jpg) |
 | 门厅吊顶、导视和地面嵌条 | 夜间的中庭和凝思亭 |
-| ![图书馆室内](zhoushan-foyer.jpg) | ![八角亭与夜间窗灯](zhoushan-pavilion.jpg) |
+| ![图书馆室内布局预览](life/library.jpg) | ![八角亭与夜间窗灯](zhoushan-pavilion.jpg) |
 
 **从启真湖看教学楼。** 由教学楼门口走向湖边，回头看浮雕和水中的倒影。按 **B** 搜索海工楼，选择西侧门进入庭院通道。再搜索圆池馆，点楼名直接进入操纵性水池，点「门口」可从室外看门廊。
 

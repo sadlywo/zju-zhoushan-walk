@@ -156,7 +156,7 @@ function artwork(title, subtitle, mode = 'sea') {
   }
 }
 
-export function furnish(kit, kind, side) {
+export function furnitureTools(kit, side) {
   const { box, cylinder, obstacle, poster } = kit
   const left = side < 0
   const wood = left ? ASH : OAK
@@ -292,6 +292,15 @@ export function furnish(kit, kind, side) {
       box(x + (s * (w - 0.36)) / 4, 0.397, z + dir * 0.046, (w - 0.38) / 2, 0.145, 0.622, color)
     }
   }
+
+  return { solid, panel, cabinet, desk, chair, display, notebook, plant, bookshelf, lounge, wood, accent }
+}
+
+export function furnish(kit, kind, side) {
+  const { box, cylinder, obstacle, poster } = kit
+  const left = side < 0
+  const { solid, panel, cabinet, desk, chair, display, notebook, plant, bookshelf, lounge, wood, accent } =
+    furnitureTools(kit, side)
 
   function readingRoom() {
     panel(kind === 'reading' ? '期刊阅览室' : '海洋文献阅览室', kind === 'reading' ? 'PERIODICALS' : 'MARINE SCIENCES    /    READING ROOM', 'sea', 0, 0, 2.27, 4.2, 1.62)

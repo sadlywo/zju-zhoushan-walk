@@ -16,7 +16,7 @@ export function labelCampus(campus) {
   const activity = stories[campus.id].game
   for (const dt of document.querySelectorAll('#guide dt')) {
     const dd = dt.nextElementSibling
-    if (['新增区域', '皮划艇', '启真湖垂钓', '进出与登塔'].includes(dt.textContent)) {
+    if (['新增区域', '皮划艇', '启真湖垂钓', '进出与登塔', '舟山生活手账'].includes(dt.textContent)) {
       dt.remove()
       dd.remove()
     } else if (dt.textContent === '主车与车流') {

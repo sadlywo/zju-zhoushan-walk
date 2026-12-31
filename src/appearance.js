@@ -69,6 +69,7 @@ function components({ attributes: { position }, index }) {
 const parts = {
   head: 120,
   hands: [1996, 2838],
+  ankles: [3690, 3767],
   shoes: [4309, 5258],
   trousers: 6197,
   sweater: 10278,
@@ -194,7 +195,7 @@ function knit(material, attributes, labels) {
           diffuseColor.rgb = vec3(1.);
         } else if (section > .5 && section < 1.5) {
           float wrist = (x - g.y + .812) * .5;
-          float hem = x > .32 ? .604 - wrist : g.y - .016;
+          float hem = x > .32 ? .604 - wrist : g.y - .072;
           float rib = x > .32 ? x + g.y : g.x;
           float edge = max(.0005,fwidth(hem));
           float fade = 1.-smoothstep(.001,.004,fwidth(rib));
@@ -202,7 +203,7 @@ function knit(material, attributes, labels) {
           diffuseColor.rgb *= 1. - .19 * stripe - (1.-smoothstep(-edge,edge,hem)) *
             (.1 + .09 * fade * cos(rib * 1760.));
           float front = smoothstep(.01,.056,g.z);
-          float panel = max(max(g.y-.237,.054-g.y),max(x-.142,x+.36*g.y-.178));
+          float panel = max(max(g.y-.262,.103-g.y),max(x-.131,x+.36*g.y-.182));
           float seam = abs(panel);
           float width = max(.0007,fwidth(panel));
           float pocket = 1.-smoothstep(.001,.001+width,seam);
@@ -249,7 +250,8 @@ function outfit(body, look, shirt, tone, build) {
       y = old.getY(i),
       z = old.getZ(i)
     tint.setScalar(1)
-    if (part === parts.sweater || part === parts.hood) {
+    if (parts.ankles.includes(part)) tint.copy(pants)
+    else if (part === parts.sweater || part === parts.hood) {
       tint.copy(jacket)
       const wrist = (x - y + 0.812) / 2
       const cuff = x > 0.28 && wrist > 0.577
@@ -291,6 +293,8 @@ function attach(bone, name, geometry, material) {
   return node
 }
 
+// Fit the shoulder straps without overriding the walk and run tracks for the bag.
+const bagFit = [[.92, .93, .94], [.96, .95, .96], [.88, .92, .90]]
 const collections = new Map()
 export function dress(root, index, options = {}) {
   const body = root.getObjectByName('casual-walker')
@@ -307,6 +311,7 @@ export function dress(root, index, options = {}) {
   const face = Number.isInteger(options.face) && faces[options.face] ? options.face : defaultFace(look)
   const tone = faces[face].tone
   const build = Number.isInteger(options.build) && builds[options.build] ? options.build : look
+  bag.scale.fromArray(bagFit[build])
   outfit(body, look, options.shirt, tone, build)
   const key = [look, face, build].join(':')
   let set = collections.get(key)

@@ -124,6 +124,49 @@ test('各钓点首次鱼获保持易钓，新手提竿后持续按住即能成�
   }
 })
 
+test('上鱼后锁定展示，收线余下的输入和等待不会跳过鱼获或重复记账，放流后才可抛投', () => {
+  const saves = []
+  const game = play(() => 0, () => null, (s) => saves.push(JSON.parse(s)))
+  const { state } = game
+  game.reset('草湾', 9)
+  game.select('玉米')
+  cast(game)
+  game.press()
+  assert.equal(game.releaseCatch(), false)
+  assert.equal(state.phase, 'fight')
+  game.update(8)
+  assert.equal(state.phase, 'caught')
+  assert.equal(state.held, false)
+  const fish = state.fish
+  assert(fish && state.first && state.record)
+  for (let i = 0; i < 4; i++) {
+    game.release()
+    game.press()
+    assert.equal(game.select('活虾'), false)
+    game.update(60)
+    assert.equal(state.phase, 'caught')
+    assert.equal(state.fish, fish)
+    assert.equal(state.held, false)
+  }
+  assert.equal(saves.length, 1)
+  assert.equal(saves[0][fish.species.id].count, 1)
+  assert.equal(game.releaseCatch(), true)
+  assert.equal(game.releaseCatch(), false)
+  game.release()
+  assert.equal(state.phase, 'ready')
+  assert.equal(state.zone, '草湾')
+  assert.equal(state.bait, '玉米')
+  assert.equal(state.fish, null)
+  assert(!state.first && !state.record)
+  assert.equal(saves.length, 1)
+  cast(game, 1.5)
+  assert.equal(state.castDistance, 9)
+  reel(game)
+  assert.equal(state.phase, 'caught')
+  assert.equal(saves.length, 2)
+  assert.equal(saves[1][fish.species.id].count, 2)
+})
+
 test('五星大鱼冲刺时一直拉紧会断线，按张力收放可钓起，低帧率下同样有效', () => {
   const game = play(() => 0.999)
   cast(game)
@@ -134,6 +177,7 @@ test('五星大鱼冲刺时一直拉紧会断线，按张力收放可钓起，�
   assert.match(game.state.reason, /断/)
   const times = []
   for (const dt of [1 / 60, 0.1]) {
+    if (game.state.phase === 'caught') game.releaseCatch()
     cast(game, 1.1, dt)
     times.push(reel(game, true, dt))
     assert.equal(game.state.phase, 'caught')
@@ -162,6 +206,7 @@ test('逐个钓点与饵料可钓齐全部鱼种，习性影响上钩概率，�
         assert(weight >= species.weight[0] && weight <= species.weight[1])
         if (species.zone === zone && species.bait === bait) preferred++
         caught.add(species.id)
+        game.releaseCatch()
       }
       assert(preferred >= 9)
     }

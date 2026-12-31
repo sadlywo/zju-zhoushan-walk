@@ -422,6 +422,8 @@
   background: inherit;
 }
 #callout.reply {
+  z-index: 4;
+  pointer-events: none;
   color: #12384a;
   background: white;
   font-weight: bold;

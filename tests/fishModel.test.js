@@ -1,8 +1,48 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { Box3, Vector3 } from 'three'
+import { Box3, PerspectiveCamera, Scene, Vector3 } from 'three'
 import { createFishModel } from '../src/fishModel.js'
 import { fishSpecies } from '../src/fishSpecies.js'
+import { fishingRig } from '../src/fishingRig.js'
+
+test('起鱼沿用水中的同一条鱼，鱼线跟随鱼嘴，放流后才移除鱼身', () => {
+  const scene = new Scene()
+  const rig = fishingRig(scene)
+  rig.place({ x: 200, z: 260, yaw: -.16 })
+  const root = scene.children[0]
+  const line = root.children.find(child => child.isLine)
+  const points = line.geometry.attributes.position
+  for (const [id, aspect] of [['bleak', 16/9], ['bream', 9/16], ['predator', 9/16]]) {
+    const species = fishSpecies.find(s => s.id === id)
+    const camera = new PerspectiveCamera(aspect < 1 ? 67 : 52, aspect, .08, 100)
+    const s = {
+      phase: 'fight', age: 4, tension: .56, lateral: 0, distance: 1.4, dip: 1,
+      fish: { species, length: species.length[1] },
+    }
+    rig.update(s, .1, 4, camera)
+    const model = root.getObjectByName('fish/' + id)
+    assert.ok(model)
+    let disposed = 0
+    model.children[0].geometry.addEventListener('dispose', () => disposed++)
+    s.phase = 'caught'
+    for (let i = 0; i <= 36; i++) {
+      rig.update(s, 1/30, 4+i/30, camera, i/30)
+      model.updateMatrix()
+      const mouth = model.children[0].getVertexPosition(0, new Vector3()).applyMatrix4(model.matrix)
+      const hook = new Vector3().fromBufferAttribute(points, points.count-1)
+      assert.ok(line.visible && hook.distanceTo(mouth) < .00001)
+    }
+    assert.equal(root.getObjectByName(model.name), model)
+    assert.equal(disposed, 0)
+    assert.ok(new Box3().setFromObject(model, true).min.y > 0)
+    camera.updateMatrixWorld()
+    const centre = model.getWorldPosition(new Vector3()).project(camera)
+    assert.ok(Math.abs(centre.x) < .8 && Math.abs(centre.y) < .8 && Math.abs(centre.z) < 1)
+    rig.update({ ...s, phase: 'ready', fish: null }, .1, 6, camera)
+    assert.ok(!line.visible && !model.parent)
+    assert.equal(disposed, 1)
+  }
+})
 
 test('24 种鱼分别建模，朝向与体长单位一致，每种均可独立释放资源', () => {
   assert.equal(fishSpecies.length, 24)
