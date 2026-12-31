@@ -253,6 +253,23 @@ export function setupMap(data, jump, entries, visit, vehicles, locateVehicle, ca
       g.lineWidth = 2
       g.stroke()
     }
+    if (crewPins && heading!==null)for(const {x,z,name} of crewPins.values()){
+      g.save()
+      g.translate(x,z)
+      g.scale(1/scale,1/scale)
+      g.beginPath()
+      g.arc(0,0,10,0,2*Math.PI)
+      g.fillStyle='#006b5a'
+      g.fill()
+      g.strokeStyle='#effdf9'
+      g.lineWidth=3
+      g.stroke()
+      g.textAlign='center'
+      g.font='bold 19px Microsoft YaHei'
+      g.strokeText(name,0,-17)
+      g.fillText(name,0,-17)
+      g.restore()
+    }
     if (heading !== null) {
       g.translate(px, pz)
       g.rotate(heading)
@@ -561,6 +578,8 @@ export function setupMap(data, jump, entries, visit, vehicles, locateVehicle, ca
     })
     for (const id of [...layers, '#paper']) observer.observe($(id))
   }
+  let crewPins=null
+  update.showCrew=pins=>{crewPins=pins;last=''}
   update.placePin = placePin
   update.mark = (point) => {
     if (goal?.x === point?.x && goal?.z === point?.z) return

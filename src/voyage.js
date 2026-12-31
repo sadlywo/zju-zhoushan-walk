@@ -1,14 +1,15 @@
 import * as T from 'three'
 import { berth, buoys, quayAngle, worldPoint, islands, seaOutline, quays } from './harbor.js'
 import { createZijinVessel, vesselSpec } from './zijinVessel.js'
-import { knot, newVoyage, sail, topSpeed } from './voyageMotion.js'
+import { knot, topSpeed } from './voyageMotion.js'
+import { createOceanClass, drawStations } from './oceanClass.js'
 import { waterline } from './channel.js'
 import './voyage.css'
 
 const { clamp } = T.MathUtils
 const toDegrees = 180 / Math.PI
 const north = 26.7 / toDegrees - quayAngle
-function chart(g, state) {
+function chart(g, state, cruise) {
   const { u, v, yaw } = state
   const scale = 0.91
   g.fillStyle = '#123d50'
@@ -44,6 +45,7 @@ function chart(g, state) {
   g.beginPath()
   g.arc(u, v, 100, 0, Math.PI * 2)
   g.stroke()
+  drawStations(g, cruise, scale)
   g.save()
   g.translate(u, v)
   g.rotate(-yaw)
@@ -67,7 +69,7 @@ function chart(g, state) {
   g.fillText('N', 150, 29)
 }
 
-export function createVoyage({ scene, wash, onExit }) {
+export function createVoyage({ scene, wash, onExit, team, missions }) {
   const boat = createZijinVessel(),
     root = boat.root
   scene.add(root)
@@ -91,7 +93,9 @@ export function createVoyage({ scene, wash, onExit }) {
   const keys = new Set(),
     fingers = new Map()
   const drive = { KeyW: 1, KeyA: 1, KeyS: 1, KeyD: 1, ArrowUp: 1, ArrowLeft: 1, ArrowDown: 1, ArrowRight: 1, Space: 1 }
-  let state = newVoyage(),
+  const { session } = team
+  const ocean = createOceanClass({ scene, root, panel, team, missions, resetInput })
+  let state = { ...session.state.boat },
     clock = 0,
     bridge = false,
     spin = 0,
@@ -128,7 +132,7 @@ export function createVoyage({ scene, wash, onExit }) {
   function hud() {
     const { u, v, speed, yaw, log, rudder, warning } = state
     const d = Math.hypot(u - berth.u, v - berth.v)
-    chart(ctx, state)
+    chart(ctx, state, session.state)
     find('.plot span').textContent = '惠民桥  ·  ' + Math.round(d) + ' m'
     find('#knots').textContent = (speed / knot).toFixed(1)
     find('#bearing').textContent =
@@ -155,15 +159,36 @@ export function createVoyage({ scene, wash, onExit }) {
     for (const btn of panel.querySelectorAll('[data-code]')) btn.classList.remove('held')
   }
   const read = (a, b) => Number(keys.has(a) || keys.has(b) || [...fingers.values()].includes(a))
+  function tick(dt, paused) {
+    if (paused) resetInput()
+    const input =
+      paused || panel.hidden || ocean.immersed
+        ? undefined
+        : [
+            read('KeyW', 'ArrowUp') - read('KeyS', 'ArrowDown'),
+            read('KeyA', 'ArrowLeft') - read('KeyD', 'ArrowRight'),
+            !!read('Space'),
+          ]
+    if (!paused || team.net.connected) session.update(dt, input)
+    const b = session.state.boat
+    if (session.authority || session.state.phase >= 0 || Math.hypot(state.u - b.u, state.v - b.v) > 6) {
+      Object.assign(state, b)
+    } else {
+      const { u, v, yaw } = state
+      Object.assign(state, b)
+      for (const [key, value] of [
+        ['u', u],
+        ['v', v],
+        ['yaw', yaw],
+      ])
+        state[key] = T.MathUtils.damp(value, b[key], 14, dt)
+    }
+  }
   function update(dt, camera) {
-    sail(
-      state,
-      dt,
-      read('KeyW', 'ArrowUp') - read('KeyS', 'ArrowDown'),
-      read('KeyA', 'ArrowLeft') - read('KeyD', 'ArrowRight'),
-      !!read('Space'),
-    )
     place(dt)
+    if (ocean.update(dt, camera)) return
+    panel.classList.toggle('passenger', !session.pilot)
+    find('#berth').textContent = session.count > 1 ? '离船 · E' : '返港下船 · E'
     const fov = bridge ? 70 : camera.aspect < 1 ? 65 : 50
     const near = bridge ? 0.035 : 0.24
     if (camera.fov !== fov || camera.near !== near) {
@@ -196,7 +221,8 @@ export function createVoyage({ scene, wash, onExit }) {
     }
   }
   function start() {
-    state = newVoyage()
+    session.seat(true)
+    state = { ...session.state.boat }
     root.visible = true
     resetInput()
     setView(false)
@@ -205,8 +231,10 @@ export function createVoyage({ scene, wash, onExit }) {
     hud()
   }
   function stop() {
+    ocean.close()
     resetInput()
-    state = newVoyage()
+    session.seat(false)
+    state = { ...session.state.boat }
     place(0)
     panel.hidden = true
   }
@@ -215,7 +243,7 @@ export function createVoyage({ scene, wash, onExit }) {
     if (root.visible) place(dt)
   }
   window.addEventListener('keydown', (e) => {
-    if (panel.hidden || e.ctrlKey || e.altKey || e.metaKey) return
+    if (panel.hidden || ocean.immersed || e.ctrlKey || e.altKey || e.metaKey) return
     if (!e.repeat && (e.code === 'KeyC' || e.code === 'KeyV')) setView(!bridge)
     if (e.code === 'Digit1' || e.code === 'Digit2') setView(e.code === 'Digit2')
     if (drive[e.code]) {
@@ -226,6 +254,25 @@ export function createVoyage({ scene, wash, onExit }) {
   window.addEventListener('keyup', (e) => keys.delete(e.code))
   window.addEventListener('blur', resetInput)
   document.addEventListener('visibilitychange', resetInput)
+  // Browsers suspend animation frames in other tabs. Keep a guest's helm
+  // responsive when the host is looking at a different tab, within the
+  // browser's timer limits. Never replay a long sleep as a large movement.
+  let backgroundTimer
+  document.addEventListener('visibilitychange', () => {
+    clearInterval(backgroundTimer)
+    if (!document.hidden) return
+    let last = performance.now()
+    backgroundTimer = setInterval(() => {
+      const now = performance.now()
+      let dt = Math.min(1, (now - last) / 1000)
+      last = now
+      if (!team.net.connected || !session.authority || !session.count || !team.net.peers.length) return
+      while (dt > 0.001) {
+        session.update(Math.min(dt, 0.1))
+        dt -= 0.1
+      }
+    }, 250)
+  })
   find('#bridgeView').onclick = () => setView(!bridge)
   find('#berth').onclick = onExit
   panel.onpointerdown = (e) => {
@@ -257,5 +304,17 @@ export function createVoyage({ scene, wash, onExit }) {
     range = clamp(range * Math.exp(e.deltaY * 0.001), 21, 72)
   }
   place(0)
-  return { start, stop, idle, update, position: root.position }
+  return {
+    start,
+    stop,
+    idle,
+    update,
+    tick,
+    key: ocean.key,
+    root,
+    get immersed() {
+      return ocean.immersed
+    },
+    position: root.position,
+  }
 }

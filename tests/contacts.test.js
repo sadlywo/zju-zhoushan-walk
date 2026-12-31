@@ -19,10 +19,11 @@ function setup(walks) {
   }
 }
 
-test('舟山八处联络人可接取所有委托，活动涵盖钓鱼、划艇和篮球，其他校区仅生成原志愿者', () => {
+test('舟山八处常驻联络人和随船老师可接取所有委托，其他校区仅生成原志愿者', () => {
   const { crowd, player } = setup()
   const npcs = crowd.people.filter((p) => p.contact)
   assert.equal(npcs.length, 8)
+  assert.equal(contacts.find(p=>p.aboard)?.mission,'ocean')
   assert.equal(new Set(crowd.people.map((p) => p.name)).size, crowd.people.length)
   assert.deepEqual(new Set(contacts.map((p) => p.mission).filter(Boolean)), new Set(missions.map((m) => m.id)))
   assert.deepEqual(new Set(contacts.map((p) => p.activity).filter(Boolean)), new Set(['fishing', 'paddling', 'basketball']))

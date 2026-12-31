@@ -1,3 +1,14 @@
+import { worldPoint } from './harbor.js'
+
+const [x,z]=worldPoint(-6.5,0)
+export const nearInstructor=p=>Math.hypot(p.x-x,p.z-z)<2.6
+export const instructor={ x,z,aboard:true,
+  place:'惠民桥码头',role:'海洋实习指导',name:'林老师',look:1,face:1,mission:'ocean',
+  greeting:'今天我们一起出海。先在港外区分雷达和声呐，再测水温、盐度和流速，最后取一管沉积物。我会在甲板上逐步讲解。',
+  question:'如何到站？组队时怎么分工？',
+  reply:'到船边按 E 登船。按海图上的青色标记掌舵，或选择辅助航行。进圈后按住空格停稳。组队时一人掌舵，其他人可布放仪器、推进步骤和判读数据。所有人都能看见同一次实验。',
+}
+
 // Fictional characters on the Zhoushan map. Positions are beside the
 // approach to each activity, outside doors, marked lanes and the boat slips.
 export const contacts = [
@@ -65,4 +76,5 @@ export const contacts = [
     reply: '隔壁还有拿铁和墨点，宿舍楼下也有猫。你可以按 I 翻开生活手账去找它们。哪只愿意让你摸都算。',
     mission: 'pet',
   },
+  instructor,
 ]

@@ -1,6 +1,7 @@
 import { gates } from './kayak.js'
 import { trailStart, trailCheckpoints } from './towerTrail.js'
 import { exercises } from './trainingProgram.js'
+import { oceanRoute } from './expedition.js'
 
 const towerDoor = trailCheckpoints.at(-1)
 const lantern = { ...towerDoor, label: '观景台点灯' }
@@ -57,6 +58,11 @@ export const missions = [
     id: 'pet', title: '猫咪的信任', icon: 'paw', reward: 60, main: true,
     detail: '去教超门口找金桔，也可找其他校园猫。按 E 靠近后，按住撸猫键或在猫身上轻滑，完成三次抚摸。',
     route: ['stroke', 'stroke', 'stroke'],
+  },
+  {
+    id: 'ocean', title: '紫金港号科考航次', icon: 'kayak', reward: 180, main: true,
+    detail: '到惠民桥码头，驾驶紫金港号依次完成声呐与雷达、CTD 布放、流速剖面和垂直贯入取样。可与队友分工掌舵和操作仪器。',
+    route: oceanRoute,
   },
 ]
 
@@ -168,6 +174,7 @@ export function createJournal(read, write) {
     // Walking into the goal, redoing a set or changing rooms never counts.
     completeAction(action) {
       if (!run?.job.main) return
+      if (run.job.id==='ocean' && run.job.route[run.next]!==action) return
       const i = run.job.route.findIndex((step, n) => step === action && !run.done.has(n))
       if (i < 0) return
       run.done.add(i)

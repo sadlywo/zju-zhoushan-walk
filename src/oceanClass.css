@@ -1,0 +1,353 @@
+#voyage.studying,
+#voyage.passenger :is(.helmKeys, .engineKeys, .shipKeys) {
+  display: none;
+}
+#seaRoute,
+#seaLesson {
+  --mint: #7cebd3;
+  --gold: #ffd48d;
+  --edge44: clamp(12px, 1.7vw, 30px);
+  position: fixed;
+  z-index: 14;
+  right: var(--edge44);
+  color: #f6fcff;
+  background: linear-gradient(145deg, #103d50f5, #061e31f7);
+  backdrop-filter: blur(12px);
+  border: 1px solid #cbeffd38;
+  box-shadow: 0 10px 34px #061d3030;
+  border-radius: 18px;
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+  overscroll-behavior: contain;
+}
+#seaRoute {
+  top: calc(68px + var(--edge44));
+  padding: 15px;
+  width: 258px;
+  max-height: calc(100dvh - 112px);
+  overflow-y: auto;
+}
+#seaRoute b {
+  display: block;
+  font-size: 16px;
+  letter-spacing: 0.5px;
+}
+#seaRoute p,
+#seaRoute em,
+.seaRange {
+  display: block;
+  font-size: 13px;
+  line-height: 1.6;
+  margin: 6px 0 10px;
+  color: #cce6ed;
+  font-style: normal;
+}
+#seaRoute em {
+  color: var(--gold);
+}
+#seaRoute button,
+#seaLesson button {
+  font-size: 13px;
+  line-height: 1.4;
+  border-radius: 10px;
+  border: 1px solid #e4ffff33;
+  min-height: 37px;
+  padding: 6px 11px;
+  background: #32657560;
+  touch-action: manipulation;
+}
+#seaRoute > button {
+  width: 100%;
+  margin: 2px 0;
+}
+#seaRoute footer,
+#seaLesson footer,
+#seaLesson header,
+.scope > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+}
+#seaRoute footer {
+  margin-top: 10px;
+  color: var(--mint);
+  font-size: 12px;
+}
+#seaRoute footer span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#seaRoute footer button {
+  min-height: 30px;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+#seaRoute button.seaGo,
+#seaLesson button.seaGo {
+  background: var(--mint);
+  color: #072b37;
+  font-weight: 700;
+}
+#seaRoute button:hover,
+#seaLesson button:hover {
+  filter: brightness(1.14);
+  border-color: var(--mint);
+}
+#seaRoute button:active,
+#seaLesson button:active {
+  transform: scale(0.98);
+}
+.seaLog {
+  border-top: 1px solid #b1e0ee42;
+  padding-top: 8px;
+  line-height: 1.85;
+  font-size: 12px;
+  color: #b4e8ee;
+}
+#seaLesson:not([hidden]) {
+  display: flex;
+}
+#seaLesson {
+  top: 50%;
+  transform: translateY(-50%);
+  width: clamp(308px, 30vw, 425px);
+  max-width: 42vw;
+  max-height: calc(100dvh - 2 * var(--edge44));
+  display: none;
+  flex-direction: column;
+  padding: 18px 20px;
+  overflow: hidden;
+}
+#seaLesson header {
+  position: static;
+  font-size: 13px;
+  letter-spacing: 0.7px;
+  color: var(--mint);
+  font-weight: 600;
+}
+#seaLesson .instrumentType {
+  display: block;
+  font-size: 12px;
+  margin-top: 8px;
+  color: var(--mint);
+  line-height: 1.45;
+}
+#seaLesson header button {
+  min-height: 32px;
+  font-size: 12px;
+  padding: 5px 8px;
+  color: white;
+}
+#seaLesson h2 {
+  font-size: clamp(20px, 1.7vw, 27px);
+  letter-spacing: 0.8px;
+  margin: 0 0 12px;
+}
+.seaSteps {
+  display: flex;
+  gap: 6px;
+  margin: 12px 0 18px;
+}
+.seaSteps i {
+  height: 3px;
+  background: #ffffff30;
+  flex: 1;
+  border-radius: 3px;
+}
+.seaSteps i.lit {
+  background: var(--mint);
+}
+.seaCopy {
+  overflow-y: auto;
+  min-height: 0;
+  touch-action: pan-y;
+  scrollbar-width: thin;
+  scrollbar-color: #5fadb866 transparent;
+}
+.teacherTalk {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.teacherTalk img {
+  width: 45px;
+  height: 45px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.teacherTalk p {
+  line-height: 1.7;
+  color: #e0ebee;
+}
+.teacherTalk b {
+  color: var(--gold);
+  margin-right: 9px;
+}
+.scope {
+  background: #031c2e;
+  border: 1px solid #41929370;
+  border-radius: 11px;
+  padding: 10px 11px 6px;
+  margin: 15px 0 6px;
+}
+.scope > div {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--mint);
+}
+.scope canvas {
+  width: 100%;
+  margin-top: 5px;
+  display: block;
+}
+#seaLesson small {
+  font-size: 11px;
+  color: #abc6d2;
+}
+#seaLesson footer {
+  margin-top: 15px;
+  color: #b9d3df;
+  font-size: 12px;
+  gap: 16px;
+}
+#seaLesson footer button {
+  min-height: 42px;
+}
+#seaLesson progress {
+  width: auto;
+  max-width: 75%;
+  height: 8px;
+  accent-color: var(--mint);
+  flex: 1;
+}
+.seaQuiz {
+  padding-top: 14px;
+  display: grid;
+  gap: 7px;
+}
+.seaQuiz b {
+  line-height: 1.6;
+}
+#seaLesson .seaQuiz button {
+  justify-content: flex-start;
+  color: #f7fcff;
+  text-align: left;
+  white-space: normal;
+}
+#seaLesson .seaQuiz button.miss {
+  border-color: #ff935b;
+  background: #e6855726;
+}
+.seaQuiz p {
+  color: var(--gold);
+  font-size: 12px;
+}
+@media (max-width: 850px), (max-height: 570px) {
+  #seaRoute {
+    width: 201px;
+    top: 66px;
+    padding: 10px;
+    max-height: calc(100dvh - 172px);
+  }
+  #seaRoute b {
+    font-size: 13px;
+  }
+  #seaRoute p,
+  .seaRange,
+  #seaRoute em {
+    font-size: 12px;
+    line-height: 1.45;
+  }
+  #seaRoute footer {
+    margin-top: 6px;
+  }
+  #seaRoute footer span {
+    font-size: 10px;
+  }
+  #seaRoute footer button {
+    font-size: 11px;
+    padding: 4px;
+  }
+  #seaLesson {
+    padding: 10px 14px;
+  }
+  #seaLesson h2 {
+    font-size: 18px;
+    margin-bottom: 7px;
+  }
+  #seaLesson header {
+    font-size: 12px;
+  }
+  #seaLesson footer {
+    margin-top: 7px;
+  }
+  .seaSteps {
+    margin: 7px 0;
+  }
+  .teacherTalk {
+    font-size: 13px;
+    gap: 8px;
+  }
+  .teacherTalk img {
+    width: 34px;
+    height: 34px;
+  }
+  .teacherTalk p {
+    line-height: 1.55;
+  }
+  .scope {
+    margin: 8px 0 4px;
+    padding: 7px 10px;
+  }
+  .scope canvas {
+    max-height: 58px;
+  }
+}
+@media (max-aspect-ratio: 9/10) {
+  #seaLesson {
+    width: auto;
+    max-width: none;
+    top: auto;
+    bottom: max(8px, env(safe-area-inset-bottom));
+    left: 10px;
+    right: 10px;
+    max-height: 44dvh;
+    transform: none;
+  }
+  #seaLesson:has(.seaQuiz) {
+    max-height: 54dvh;
+  }
+  #seaRoute {
+    top: max(80px, calc(env(safe-area-inset-top) + 65px));
+    width: min(56vw, 260px);
+    max-height: 35dvh;
+  }
+  #seaRoute:has(.seaLog) {
+    max-height: 52dvh;
+  }
+  #seaLesson .seaQuiz button {
+    min-height: 36px;
+  }
+  #seaLesson .instrumentType {
+    margin-top: 5px;
+    font-size: 11px;
+  }
+}
+@media (max-height: 480px) {
+  #seaRoute {
+    top: 57px;
+    max-height: calc(100dvh - 146px);
+  }
+  #seaLesson {
+    max-width: 34vw;
+  }
+  #seaLesson header {
+    letter-spacing: 0;
+    font-size: 11px;
+  }
+  .teacherTalk img {
+    display: none;
+  }
+}

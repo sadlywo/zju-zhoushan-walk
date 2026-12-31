@@ -340,5 +340,5 @@ export function createSpawn(walker, map, handlers, campus) {
     dress(walker.root, selected, { face, build, pack })
     respawn()
   }
-  return { open, pin, respawn, startAt, draw: viewer.draw }
+  return { open, pin, respawn, startAt, draw: viewer.draw, get outfit() { return {look:selected,face,build,pack} } }
 }

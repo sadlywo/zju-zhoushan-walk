@@ -16,6 +16,36 @@
 
 ## 舟山校区
 
+### v4.4.0 紫金港号科考航次与联机组队
+
+[直接出海做实验](https://sadlywo.github.io/zju-zhoushan-walk/?start=expedition&v=44)　·　[在惠民桥码头组队](https://sadlywo.github.io/zju-zhoushan-walk/?start=crew&v=44)
+
+按 **M → 找人 → 林老师**，靠近按 **E** 听取任务说明。接取「紫金港号科考航次」后，按 **E** 登船。也可以按 **N** 接主线，或直接上船按 **F** 加入科考。每站都有四段可重播的演示和一道读图题。答错可以再试，答对后写入航次记录，完成全部四站首次奖励 **180 分**。
+
+| 站位 | 动手做什么 | 看懂什么 |
+| --- | --- | --- |
+| 港外测线 · 声呐与雷达 | 看雷达扫过海面，切到船底，跟踪声脉冲发射和返回 | 用声速和回波往返时间算出换能器到海底的距离 |
+| 混合水域 · CTD 布放 | 把采水架吊出舷，降到 24 米，再提升到 8 米闭瓶 | 比较连续温盐剖面与特定深度的瓶样 |
+| 潮流断面 · ADCP 测流 | 调平探头，观察四束声波和悬浮颗粒的散射 | 结合剖面上的箭头判断不同水层的流向和流速 |
+| 湾内沉积区 · 垂直贯入取样 | 下放重力取样器，观察管口贯入、抓芯瓣闭合和柱样回收 | 区分水深、贯入量和回收样长 |
+
+| CTD 回升闭瓶 | 取样器回收分层柱样 |
+| --- | --- |
+| ![林老师讲解八米闭瓶与温盐剖面](docs/activities/ctd.jpg) | ![回收后的取样器与柱样顶底方向](docs/activities/core.jpg) |
+
+**操船与实验**　按 **W / S** 控制推进，**A / D** 转舵，按住空格制动。按 **F** 可辅助航行到下一站，手动操船可接管。驶入半径 23 米的青色站圈并减速到 0.35 米/秒以内，按 **F** 开始实验。每段结束后按 **空格 / Enter** 继续，按 **R** 重播，按 **1 / 2 / 3** 答题。看完记录按 **F** 继续。触屏直接点对应按钮。
+
+**和同学一起玩**
+
+1. 在舟山校区按 **O** 或点「组队」。房主输入昵称、创建房间，看到「跨设备房间已开启」后复制邀请链接给同学。房间最多容纳 6 人，包含房主。
+2. 队友打开邀请链接，输入昵称并点「加入」，也能手动输入 12 位房间码。进入后按 **M** 查看队友位置。只把邀请发给可信的人，点对点连接可能向队友暴露网络地址。
+3. 每名队员都到 **23 号惠民桥码头** 按 **E** 登船并加入科考。先登船的人掌舵，可以点「交接船舵」。队友可轮流操作仪器、推进演示和答题，共用同一份航次进度。个人奖励保存在各自浏览器中。
+4. 在岸上也可一起按 **N** 接取「力量四项」或「猫咪的信任」，之后完成的对应动作会计入同任务队友的进度。
+
+**联机范围**　[GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages) 提供静态网页。创建或加入房间后，浏览器通过 [PeerJS](https://peerjs.com/client/faq) 公共信令建立 WebRTC 连接，同一浏览器的标签页也可通过 BroadcastChannel 通信。房主负责转发队员状态、模拟船舶和判定实验步骤。房主离开会解散队伍，部分网络环境可能无法连接。路人、普通交通和场景碰撞仍在各自设备上模拟。单人模式不需要连接组队服务。
+
+**建模依据**　采水架参照 [Sea-Bird SBE 32 规格表](https://www.seabird.com/hubfs/Product%20Assets/SBE%2032/Datasheets/datasheet-32-Jul16.pdf?hsLang=en) 的 12 瓶、每瓶 5 升配置。四束流速计参照 [Teledyne Workhorse II](https://www.teledynemarine.com/en-us/products/SiteAssets/RD%20Instruments/wh_ii_datasheet_04_2023.pdf)。取样管参照 [KC Denmark 重力取样器](https://www.kc-denmark.dk/products/sediment-samplers/gravity-corer/gravity-corer-oe101%2C6-mm.aspx)。原理可查阅 NOAA 的[声呐测距](https://oceanservice.noaa.gov/facts/sonar.html)与[多普勒测流](https://origin.oceanexplorer.noaa.gov/technology/acoust-doppler/)介绍。以上为教学参考机型，未核实紫金港号实际搭载的具体型号。站位和读数为模拟数据，动画时间、剖面比例和局部结构为便于观察做了调整。
+
 ### v4.3.0 惠民桥码头与紫金港号
 
 [在惠民桥码头出生](https://sadlywo.github.io/zju-zhoushan-walk/?start=harbor)　·　[直接掌舵](https://sadlywo.github.io/zju-zhoushan-walk/?start=zijin)　·　[杠铃深蹲](https://sadlywo.github.io/zju-zhoushan-walk/?start=squat)　·　[看猫咪](https://sadlywo.github.io/zju-zhoushan-walk/?start=cats)
@@ -116,6 +146,7 @@
 | 逐风 | 篮球场西侧 | 询问投篮技巧，前往罚球位 |
 | 林跃 | 体育馆门廊 | 接取力量四项 |
 | 小榆 | 教育超市东侧 | 接取猫咪的信任 |
+| 林老师 | 惠民桥码头、紫金港号 | 接取科考航次，学习四站海洋实验 |
 
 ![舟山校区找人地图](docs/people.jpg)
 
@@ -376,7 +407,7 @@ npm run dev
 | `npm run offline` | 重新构建，并生成可直接双击的 `dist/ZJU-Zhoushan.html` |
 | `npm run zhijiang` | 生成常规离线版和根目录的 `浙江大学四校区漫游.html` 之江直达版 |
 
-在线版由 GitHub Pages 发布，使用 `gh-pages` 分支根目录。源码在 `main`。更新在线版时运行 `npm run build`，用 `dist` 中的静态文件更新发布分支，保留 `.nojekyll` 和 Three.js 许可。线下使用的 `ZJU-Zhoushan.html` 单独放在 Releases。
+在线版由 GitHub Pages 发布，使用 `gh-pages` 分支根目录。v4.4 源码在 [codex/zhoushan-student-models](https://github.com/sadlywo/zju-zhoushan-walk/tree/codex/zhoushan-student-models)。更新在线版时运行 `npm run build`，用 `dist` 中的静态文件更新发布分支，保留 `.nojekyll` 和 Three.js 许可。离线单文件 `ZJU-Zhoushan.html` 无需复制到发布分支。
 
 ## 还原范围
 

@@ -147,7 +147,7 @@ export function createMissions({
             : `<button data-mission="${job.id}" ${run ? 'disabled' : ''}>${best ? '再来一次' : '接取委托'}</button>`}
         </article>`
       }).join('')}</div>
-      <footer>${run ? '先完成或放弃当前委托，再接取下一项。' : '接取后将前往起点。'}路线挑战途中请勿传送。仅保留已完成的成绩。</footer>`
+      <footer>${run ? '先完成或放弃当前委托，再接取下一项。' : '接取后将前往起点。'}按 O 组队，接同一主线可分工完成。路线挑战途中请勿传送。仅保留已完成的成绩。</footer>`
     board.showModal()
   }
   hub.onclick = () => open()
@@ -177,7 +177,7 @@ export function createMissions({
     if (btn.classList.contains('resume') && journal.run?.job.main) return goToAction(nextAction())
     const id = btn.dataset.mission
     if (!id || journal.run) return
-    if (id === 'fitness' || id === 'pet') return startMain(id)
+    if (missions.some(job=>job.id===id && job.main)) return startMain(id)
     if (id === 'beacon') return startBeacon()
     if (id === 'courier') {
       if (!rides.vehicle?.bike) {
@@ -195,14 +195,16 @@ export function createMissions({
     const { job, done } = journal.run
     return job.route.find((_,i) => !done.has(i))
   }
-  function startMain(id) {
+  function startMain(id,stay=false) {
     if (!missions.some(job => job.main && job.id === id) || !journal.start(id)) return
-    goToAction(nextAction())
+    if (!stay) goToAction(nextAction())
     showHub()
     notify('已接取主线 · ' + journal.run.job.title)
   }
-  function completeAction(action) {
+  let share
+  function completeAction(action,remote=false) {
     const result = journal.completeAction(action)
+    if (result && !remote) share?.(action)
     if (result?.kind === 'finish') {
       finish(result)
       return '主线完成 · ' + result.job.title + (result.reward ? '  +' + result.reward + ' 分' : '')
@@ -283,6 +285,9 @@ export function createMissions({
   }
   return {
     update, reset, startMain, completeAction, welcome: (person) => open(true, person?.contact), startBeacon, ignite,
+    onSharedAction(cb) { share=cb },
+    get current() { return journal.run?.job.id },
+    get count() { return journal.run?.next ?? 0 },
     completed(id) {
       const run = journal.run
       return !!run?.job.main && run.done.has(run.job.route.indexOf(id))

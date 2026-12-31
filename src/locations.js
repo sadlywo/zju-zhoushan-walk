@@ -43,4 +43,5 @@ export const starts = {
   pingpong: '体育馆', fitness: '体育馆', bench: '体育馆', deadlift: '体育馆', row: '体育馆',
   choir: CHOIR.name, snake: '启真湖钓台', pet: '教育超市',
   squat: '体育馆', harbor: harbor[0], zijin: harbor[0],
+  expedition: harbor[0], crew: harbor[0],
 }

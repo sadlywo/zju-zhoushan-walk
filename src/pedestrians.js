@@ -262,6 +262,7 @@ function population(entries, walks) {
     volunteer: true, name: '小潮', gear: 'cap', shirt: new THREE.Color(0xe84132), height: 0.966,
   })
   for (const contact of contacts) {
+    if (contact.aboard) continue // This guide also rides on the moving vessel.
     stand(contact.x, contact.z, contact.yaw)
     Object.assign(people.at(-1), {
       contact, name: contact.name, gear: contact.gear, shirt: new THREE.Color(contact.shirt),

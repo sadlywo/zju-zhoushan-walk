@@ -2,6 +2,9 @@ import { below, sameLevel, grade } from './garage.js'
 import { inDonghai } from './donghai.js'
 import { canBoard, inHarbor, harbor } from './harbor.js'
 import { createVoyage } from './voyage.js'
+import { teamPlay } from './teamPlay.js'
+import { oceanRoute } from './expedition.js'
+import { instructor, nearInstructor } from './contacts.js'
 import { zhihaiDoor } from './libraryBase.js'
 import { createBoost } from './boost.js'
 import { createMissions } from './missions.js'
@@ -530,12 +533,14 @@ async function start() {
     rides.refresh(pos, 0, false)
     interact()
   }
-  let activity, pingPong, training, choir, snakes, voyage
+  let activity, pingPong, training, choir, snakes, voyage, team
   function goToAction(id) {
+    if (oceanRoute.includes(id)) return travelTo(stops.indexOf(harbor))
     if (id === 'stroke') return life.go('cat', life.firstCat)
     visit(gym, stations.find(s => s.id === id))
   }
   function actionGoal(id) {
+    if (oceanRoute.includes(id)) return {x:harbor[1],z:harbor[2],label:'登上紫金港号'}
     if (id === 'stroke') {
       const {x, z} = life.firstCat.root.position
       return {x, z, label:'摸摸金桔'}
@@ -546,13 +551,15 @@ async function start() {
   }
   function nearbyActivity() {
     if (campus || mode === 2 || rides.vehicle || deck || basketball.playing || leap.airborne) return
-    if (!room && canBoard(pos.x,pos.z)) return {id:'zijin',name:'驾驶紫金港号'}
+    if (!room && nearInstructor(pos)) return {id:'instructor',name:'请教林老师'}
+    if (!room && canBoard(pos.x,pos.z)) return {id:'zijin',name:team?.session.count?'登船加入队友':'驾驶紫金港号'}
     if (!room && Math.hypot(pos.x-CHOIR.x,pos.z-CHOIR.z) < 3.6)
       return {id:'choir',name:'合唱校歌'}
     return closestStation(room)
   }
   function startActivity(spot) {
     if (activity || !spot) return
+    if (spot.id==='instructor') return missions.welcome({contact:instructor})
     clearTraveller()
     endPortrait()
     touches.clear()
@@ -575,7 +582,7 @@ async function start() {
     document.body.classList.remove('activity')
     walker.root.visible = true
     setMode(0)
-    if (last===voyage) notify('已靠泊惠民桥码头 · 按 E 再次登船')
+    if (last===voyage) notify('已返回惠民桥码头 · 按 E 再次登船')
     if (last === training && missions.mainHint) notify(missions.mainHint)
   }
   function interact() {
@@ -742,6 +749,8 @@ async function start() {
   window.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return
     if (activity) {
+      if (document.querySelector('dialog[open]')) return
+      if (activity===voyage && voyage.key(e)) return
       if (!e.repeat && (e.code === 'Escape' || e.code === 'KeyE')) {
         e.preventDefault()
         endActivity()
@@ -1382,7 +1391,8 @@ async function start() {
   })
   if (!campus) {
     const options = {scene, entry:gym, walker, notify, onExit:endActivity}
-    voyage = createVoyage({...options, wash:terrain.wash})
+    team = teamPlay({scene,walker,spawn,map,missions,notify})
+    voyage = createVoyage({...options, wash:terrain.wash,team,missions})
     pingPong = createPingPong(options)
     training = createTraining({...options, onComplete:missions.completeAction, completed:missions.completed})
     choir = createChoir({...options, surfaceHeight})
@@ -1428,6 +1438,7 @@ async function start() {
     const delta = (now - previous) / 1000
     const dt = clamp(delta, 0.001, 0.1)
     previous = now
+    if(!document.hidden)voyage?.tick(dt,!!document.querySelector('dialog[open]'))
     if (document.hidden || document.querySelector('dialog[open]')) {
       basketball.cancel()
       keys.clear()
@@ -1440,6 +1451,7 @@ async function start() {
     if (!hud.inert) sample(now, delta)
     elapsed += dt
     update(dt, elapsed, !hud.inert && !vista && !fishing.active && !tennis.active)
+    team?.update(dt,camera,voyage,{vehicle:rides.vehicle,pos,yaw:bodyAngle,speed,gesture:social.action,leap,inside:!!room})
     render()
     if (photo) {
       photo = false
@@ -1482,6 +1494,11 @@ async function start() {
         }
         if (gym && ['bench','deadlift','row','squat'].includes(start)) goToAction(start)
         if (!campus && ['fitness','pet'].includes(start)) missions.startMain(start)
+        if (!campus && start==='expedition') {
+          missions.startMain('ocean',true)
+          startActivity(nearbyActivity())
+        }
+        if (!campus && start==='crew') team.net.open()
         if (!campus && (start === 'choir' || start === 'zijin')) startActivity(nearbyActivity())
         if (!campus && start === 'snake') {
           const [x,z,yaw] = snakeStart
