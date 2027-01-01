@@ -1,3 +1,4 @@
+import {eastApproach} from './eastApproach.js'
 import * as T from 'three'
 import { random } from './kit.js'
 
@@ -14,7 +15,11 @@ const flights = [
   [foot - run, landing],
 ]
 
+export const eastAxis=4.5
+const eastOffset=1.6
+const eastLower=foot-eastOffset
 export function libraryHeight(x, z) {
+  if (x>32.5&&x<=eastLower&&Math.abs(z-eastAxis)<=5.95) return libraryHeight(0,x+eastOffset)
   const u = Math.abs(x), d = Math.abs(z)
   if (d <= facade && u <= 32.5) return LIBRARY_RISE
   if (u > halfWidth + cheekWidth || d > foot) return
@@ -25,7 +30,9 @@ export function libraryHeight(x, z) {
   return y - step * rise
 }
 
-export function buildLibrarySteps({ box, obstacle, grouped, stone }) {
+export function buildLibrarySteps(kit) {
+  const { box, obstacle, grouped, stone } = kit
+  eastApproach(kit,eastAxis,libraryHeight)
   const limestone = 0xd7d3c9, joint = 0x888581, iron = 0x3b484a, bronze = 0xb79967
   const paint = new T.MeshLambertMaterial({ vertexColors: true })
   const rand = random(193604)

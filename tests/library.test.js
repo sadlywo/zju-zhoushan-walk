@@ -10,6 +10,8 @@ import { createInteriors } from '../src/interiors.js'
 import { createJump } from '../src/jump.js'
 import { makeKit } from '../src/kit.js'
 import { libraryHeight, LIBRARY_RISE } from '../src/librarySteps.js'
+import { stops } from '../src/locations.js'
+import { bridgePoints, bridgeRoom, bridgeSpot, createBridge } from '../src/oceanBridge.js'
 import { driving } from '../src/traffic.js'
 import { moveWithCollisions } from '../src/walker.js'
 
@@ -57,12 +59,60 @@ function libraryScene(t) {
     addCampusDetails(scene, kit, campus, ground)
     createBikes(scene, kit, campus, surfaceHeight)
     const rooms = createInteriors(scene, kit, entries)
-    return { kit, entries, surfaceHeight, rooms }
+    const bridge = createBridge(scene, kit)
+    return { kit, entries, surfaceHeight, rooms, bridge }
   } finally {
     if (previous === undefined) delete globalThis.document
     else globalThis.document = previous
   }
 }
+
+test('从东门直行能穿过两段台阶进入中庭，左右侧门可步行进出', (t) => {
+  const { kit, entries, surfaceHeight, rooms } = libraryScene(t)
+  const [, x, z, yaw] = stops.find(([name]) => name === '东门')
+  assert.equal(yaw, -Math.PI / 2)
+  const p = new Vector3(x, surfaceHeight(x, z), z)
+  function walkTo(target) {
+    const n = Math.ceil(Math.abs(p.x - target) / 0.2)
+    const stride = (target - p.x) / n
+    for (let i = 0; i < n; i++) {
+      moveWithCollisions(p, stride, 0, kit.colliders)
+      const h = surfaceHeight(p.x, p.z, p.y)
+      assert(Math.abs(h - p.y) < 0.22, '通道有高差 ' + p.toArray())
+      p.y = h
+    }
+    assert(Math.abs(p.x - target) < 0.001, '通道有遮挡 ' + p.toArray())
+    return rooms.update(p, 1 / 30, false).room?.e
+  }
+  const steps = Array.from({ length: 201 }, (_, i) => libraryHeight(51 - i / 10, z) ?? 0.023)
+  assert.equal(new Set(steps).size, 29)
+  walkTo(4)
+  assert(Math.abs(p.y - LIBRARY_RISE) < 0.1)
+  walkTo(54)
+  for (const [kind, sign] of [['oceanLab', 1], ['maxwell', -1]]) {
+    const door = entries.find(e => e.kind === kind)
+    assert((door.z - z) * sign > 6 && door.base < 0.2)
+    p.set(54, 0, door.z)
+    assert.equal(walkTo(24.57), door)
+    assert.equal(walkTo(39), undefined)
+  }
+})
+
+test('海创空间连廊两端可步行到达，地面和连廊上层互不干扰', (t) => {
+  const { e, operate } = libraryScene(t).bridge
+  const p = new Vector3(e.x, e.base, e.z + bridgePoints.south[1])
+  const action = () => bridgeSpot(bridgeRoom(e, p), p)?.id
+  assert.equal(action(), 'toLibrary')
+  const walk = z => moveWithCollisions(p, 0, e.z + z - p.z, e.floorWalls)
+  walk(bridgePoints.center[1])
+  assert.equal(action(), 'windLab')
+  assert.equal(new Set(Array.from({length: 4}, operate)).size, 4)
+  assert.equal(bridgeRoom(e, { x: p.x, y: 0, z: p.z }), undefined)
+  walk(bridgePoints.north[1])
+  assert.equal(action(), 'toFood')
+  walk(bridgePoints.south[1])
+  assert.equal(action(), 'toLibrary')
+})
 
 test('图书馆可经大台阶穿过中庭，下楼右转可步行进入智海楼', (t) => {
   const { kit, entries, surfaceHeight, rooms } = libraryScene(t)

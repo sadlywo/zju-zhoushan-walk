@@ -16,6 +16,25 @@
 
 ## 舟山校区
 
+### v4.7.0 南门到码头竞速、图书馆东台阶与体育馆新项目
+
+[开 M4 跑码头赛](https://sadlywo.github.io/zju-zhoushan-walk/?start=roadRace&v=4.7.0)　·　[图书馆东台阶](https://sadlywo.github.io/zju-zhoushan-walk/?start=eastSteps&v=4.7.0)　·　[二楼书亭](https://sadlywo.github.io/zju-zhoushan-walk/?start=lobby&v=4.7.0)　·　[四楼自习](https://sadlywo.github.io/zju-zhoushan-walk/?start=study4&v=4.7.0)　·　[海创空间](https://sadlywo.github.io/zju-zhoushan-walk/?start=makers&v=4.7.0)　·　[麦斯威](https://sadlywo.github.io/zju-zhoushan-walk/?start=maxwell&v=4.7.0)　·　[打台球](https://sadlywo.github.io/zju-zhoushan-walk/?start=billiards&v=4.7.0)　·　[游泳](https://sadlywo.github.io/zju-zhoushan-walk/?start=swim&v=4.7.0)
+
+**南门到惠民桥码头**　独自驾驶汽车时按 **Q** 选赛道。东线滨海快线约 1.55 公里，经过 17 道门，西线连续弯道约 1.01 公里，经过 14 道门。辅助驾驶时按住 **W** 或向前推摇杆，左右转向可接管方向。也可以选择手动驾驶。穿门按钮亮绿时按 **Q**，成功穿门减 0.8 秒。**R** 复位加 3 秒，**Esc** 退赛。与领航幻影比拼用时，按路线、车型和驾驶模式分别保存个人纪录。比赛为单人计时，联机搭乘时请先让乘客下车。
+
+**东门到图书馆**　从东门直行，正对图书馆时，左边是[智海楼东侧门](https://sadlywo.github.io/zju-zhoushan-walk/?start=zhihaiEast&v=4.7.0)，右边是一楼麦斯威。按 **E** 预览三款拿铁和三种甜品，用校园卡付款，可直接享用或打包到 **Z** 餐袋。登上两段共 28 级石阶，穿过东侧门洞到中庭，再进图书馆主厅。一楼可归架，二楼共享大堂设有木构书亭，四楼有五个自习座位。按 **4**、**5** 选择屏幕上对应楼层，或在西侧电梯前按 **E**。自习计入校园卡的每日学习时长。
+
+**图书馆到知味馆**　二楼从书亭往北走，按 **E** 进入空中连廊。沿廊步行，在海创空间调节风机、观察水下机器人模型。走到尽头按 **E** 下楼到食堂，也可按 **4** 回图书馆、按 **5** 去知味馆。在知味馆按 **7** 返回连廊。按 **B** 可搜索建筑和海创空间。本次室内、展品和通道按校园方位及功能设计，尺寸和店内定价均为游戏设定。
+
+**体育馆一楼**　前往台球室或泳池入口按 **E**。台球用鼠标或触屏瞄准，**A / D** 微调，按住空格蓄力、松开击球。16 杆内先清五颗彩球，最后打黑 8。自由泳用 **A / D** 交替划水，在 25 米池壁按空格转身，完成 50 米折返。两项均支持触屏，**V** 切换视角，**R** 重开，**E** 或 **Esc** 离开。
+
+| 南门发车 | 东门方向的图书馆 |
+| --- | --- |
+| ![南门起跑灯与领航车](docs/activities/port-race.jpg) | ![东台阶、智海楼与麦斯威入口](docs/activities/library-east.jpg) |
+| ![二楼海韵书亭](docs/activities/library-lobby.jpg) | ![四楼自习](docs/activities/library-study.jpg) |
+| ![海创空间连廊](docs/activities/makers-bridge.jpg) | ![麦斯威拿铁点单](docs/activities/maxwell-coffee.jpg) |
+| ![体育馆台球室](docs/activities/billiards.jpg) | ![泳池自由泳](docs/activities/swim.jpg) |
+
 ### v4.6.0 校园卡、单人静室与联机搭乘
 
 [打开校园卡](https://sadlywo.github.io/zju-zhoushan-walk/?start=term&v=46)　·　[归架赚餐费](https://sadlywo.github.io/zju-zhoushan-walk/?start=books&v=46)　·　[东海实验室单人静室](https://sadlywo.github.io/zju-zhoushan-walk/?start=quiet&v=46)　·　[骑电瓶车](https://sadlywo.github.io/zju-zhoushan-walk/?start=scooter&v=46)　·　[驾驶蓝色 M4](https://sadlywo.github.io/zju-zhoushan-walk/?start=m4&v=46)
@@ -146,7 +165,7 @@
 | --- | --- |
 | ![两人间的独立书桌和床位](docs/life/double.jpg) | ![抚摸橘白猫](docs/life/stroke.jpg) |
 
-本分支加入七组舟山地标精模和 [Blender 校园总装](models/ZhoushanCampus.blend)。从南门走上图书馆大台阶，穿过门厅就能到凝思亭。按 **B** 可选 36 个入口，按 **T** 看夜景。运行 `npm run offline`，双击 `dist/ZJU-Zhoushan.html` 即可离线游玩。实机截图、重建步骤与模型范围见[舟山地标指南](docs/zhoushan.md)。
+本分支加入七组舟山地标精模和 [Blender 校园总装](models/ZhoushanCampus.blend)。从南门走上图书馆大台阶，穿过门厅就能到凝思亭。按 **B** 可选 38 个建筑入口和海创空间连廊，按 **T** 看夜景。运行 `npm run offline`，双击 `dist/ZJU-Zhoushan.html` 即可离线游玩。实机截图、重建步骤与模型范围见[舟山地标指南](docs/zhoushan.md)。
 
 ![从启真湖看教学楼的浮雕、红砖窗间墙与瓦檐](docs/zhoushan-lake.jpg)
 
@@ -458,7 +477,7 @@ npm run dev
 | `npm run offline` | 重新构建，并生成可直接双击的 `dist/ZJU-Zhoushan.html` |
 | `npm run zhijiang` | 生成常规离线版和根目录的 `浙江大学四校区漫游.html` 之江直达版 |
 
-在线版由 GitHub Pages 发布，使用 `gh-pages` 分支根目录。v4.6 源码在 [codex/zhoushan-student-models](https://github.com/sadlywo/zju-zhoushan-walk/tree/codex/zhoushan-student-models)。更新在线版时运行 `npm run build`，用 `dist` 中的静态文件更新发布分支，保留 `.nojekyll` 和 Three.js 许可。离线单文件 `ZJU-Zhoushan.html` 无需复制到发布分支。
+在线版由 GitHub Pages 发布，使用 `gh-pages` 分支根目录。v4.7 源码在 [codex/zhoushan-campus-47](https://github.com/sadlywo/zju-zhoushan-walk/tree/codex/zhoushan-campus-47)。更新在线版时运行 `npm run build`，用 `dist` 中的静态文件更新发布分支，保留 `.nojekyll` 和 Three.js 许可。离线单文件 `ZJU-Zhoushan.html` 无需复制到发布分支。
 
 ## 还原范围
 

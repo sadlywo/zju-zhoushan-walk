@@ -2,6 +2,7 @@ import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { createRiderRig } from './cycling.js'
+import { librarySeats } from './libraryLevels.js'
 import { privateSeat } from './quietRoom.js'
 import { chairs, machines } from './serviceRooms.js'
 import { drinks } from './serviceSession.js'
@@ -217,7 +218,7 @@ export function serviceScene(scene, walker) {
       }
       actor.body.visible = true
       const study = id === 'study'
-      const [x, z, a] = study ? (chairs[index] || privateSeat) : [3.46, -14.523, 0.21]
+      const [x, z, a] = study ? (entry.libraryLevel===4 ? librarySeats[index] : chairs[index] || privateSeat) : [3.46, -14.523, 0.21]
       actor.body.position.set(x, study ? 0.027 : 0, z)
       actor.body.rotation.y = a
       const lift = Math.sin(Math.PI * blend) ** 2

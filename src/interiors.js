@@ -5,6 +5,8 @@ import { gym } from './gym.js'
 import { fitFoyer } from './foyerDetails.js'
 import { isDorm, furnishDorm } from './dorms.js'
 import { furnishLayout } from './interiorLayouts.js'
+import { libraryAt } from './libraryLevels.js'
+import { fitLibraryLevel, libraryLift } from './libraryInterior.js'
 
 function surfaces() {
   const rnd = random(1910)
@@ -176,6 +178,26 @@ export function createInteriors(scene, kit, entries, zhoushan = false) {
   ]
   scene.add(...lamps)
   const sets = []
+  const library = zhoushan && entries.find(e => e.kind === 'library')
+  const upperRooms = new Map()
+  // Build the reading rooms only on the first visit and never register their
+  // walls in the campus-wide XZ collision list.
+  function showUpper(e) {
+    if (e && !upperRooms.has(e)) {
+      const group = new T.Group()
+      group.name = '图书馆 / ' + e.libraryLevel + 'F'
+      group.position.set(e.x, e.base, e.z)
+      group.rotation.y = e.rot
+      const k = makeKit(group, null, kit)
+      fitLibraryLevel(k, e.libraryLevel, m)
+      k.finish()
+      contacts(group, m, k.colliders.filter(b => b.h < 4))
+      e.floorWalls.splice(0, e.floorWalls.length, ...k.colliders.map(b => transformed(e, b)))
+      upperRooms.set(e, group)
+      scene.add(group)
+    }
+    for (const [level, group] of upperRooms) group.visible = level === e
+  }
   function build(kind, s) {
     const key = kind + s
     if (!templates.has(key)) {
@@ -190,6 +212,7 @@ export function createInteriors(scene, kit, entries, zhoushan = false) {
     return templates.get(key)
   }
   for (const e of entries) {
+    if (e.kind === 'makers') continue
     const group = new T.Group()
     group.name = e.name + (e.gym ? ' / 门厅与二楼篮球场' : ' / 首层')
     group.position.set(e.x, e.base, e.z)
@@ -197,6 +220,7 @@ export function createInteriors(scene, kit, entries, zhoushan = false) {
     scene.add(group)
     const k = makeKit(group, null, kit)
     const hall = fitRoom(k, e, m, zhoushan)
+    if (e === library) libraryLift(k, 1, m)
     if (zhoushan && !e.residence && !e.openPlan) fitFoyer(k, e, m)
     const animate = hall?.(group)
     k.finish()
@@ -263,6 +287,9 @@ export function createInteriors(scene, kit, entries, zhoushan = false) {
       doors[0].position.x = -shift
       doors[1].position.x = shift
     }
+    const level = libraryAt(library, pos)
+    showUpper(flying ? null : level?.e)
+    if (level) room = level
     if (room) entry = room.e
     const upstairs = room?.e.gym && room.z < -gym.foot && (Math.abs(room.x) < 2.22 || room.z < -gym.front)
     const enabled = entry && !flying && (upstairs || nearest < 28)
@@ -297,6 +324,7 @@ export function createInteriors(scene, kit, entries, zhoushan = false) {
       spots = [[0, -2.68], [-6.4, z], [6.4, z]]
     }
     if (room && entry === room.e) {
+      if (entry.libraryLevel) spots = [[0, -9.8, 3.78], [-5.25, -7.1, 3.48], [5.25, -12.25, 3.48]]
       if (entry.studyDepth && room.z < -13) spots = [[0,-20.5],[-6.8,-21.1],[6.8,-21.1]]
       if (entry.kind === 'market' && room.z < -10) spots = [[0,-12.9],[-5,-16.6],[4.5,-15.7]]
       if (['parcel','laundry','canteen'].includes(entry.kind)) {

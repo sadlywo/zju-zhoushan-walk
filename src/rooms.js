@@ -3,6 +3,8 @@ import { PI, local } from './kit.js'
 import { buildHall } from './halls.js'
 import { furnishLab } from './labRooms.js'
 import { furnish } from './furniture.js'
+import { bridgeLift } from './oceanBridge.js'
+import { fitEastWing } from './eastWing.js'
 import { buildMarket } from './market.js'
 import { buildCanteen } from './canteen.js'
 import { fitService, fitStudy } from './serviceRooms.js'
@@ -26,6 +28,9 @@ export const programs = {
   round: ['操纵性水池', '回转桥观测区', 'MANOEUVRING BASIN', 0x0e5177],
   acoustic: ['消声水池', '水听器测量区', 'ACOUSTIC TANK', 0x2d4364],
   coastal: ['大型断面水槽', '环形水槽', 'COASTAL FLUMES', 0x1b635e],
+  oceanLab:['智海楼门厅','水下机器人','OCEAN ENGINEERING',0x215767],
+  maxwell:['咖啡吧台','甜品与座席','MAXWELL COFFEE',0x663b32],
+  makers:['图书馆','知味馆','OCEAN MAKERSPACE',0x115c61],
   library: ['海洋文献阅览室', '开架书库', 'LIBRARY', 0x235362],
   humanities: ['文学讲堂', '读书会', 'HUMANITIES', 0x284f6e],
   agriculture: ['植物学讲堂', '课程研讨室', 'BOTANY', 0x286751],
@@ -58,6 +63,7 @@ export function relative(entry, x, z) {
   return local(0, 0, -entry.rot, x - entry.x, z - entry.z)
 }
 export function insideEntry(entry, x, z) {
+  if (entry.kind==='makers'||entry.kind==='maxwell'||entry.kind==='oceanLab'||entry.libraryLevel) return z<=0&&z>=-entry.d&&Math.abs(x)<entry.half
   if (entry.gym && z <= -gym.front) return z > -gym.back && Math.abs(x) < gym.half
   if (entry.studyDepth || entry.twinDepth) return z <= 0 && z > -(entry.studyDepth || entry.twinDepth) && Math.abs(x) < entry.half
   if (['market','parcel','laundry','engineeringSide'].includes(entry.kind) || (entry.openPlan && entry.kind === 'canteen'))
@@ -68,12 +74,17 @@ export function insideEntry(entry, x, z) {
   return Math.abs(x) < (entry.kind !== 'link' && z < -15.25 ? 2.22 : entry.half)
 }
 export function roomName(e, x, z, deck = false) {
+  if (e.libraryLevel) return e.libraryLevel===4?'四楼自习室':'二楼共享大堂'
+  if (e.kind==='makers')return Math.abs(z+e.d/2)<10?'海创空间':'空中连廊'
+  if (e.kind==='maxwell')return z < -7?'咖啡吧台':'窗边座席'
+  if (e.kind==='oceanLab')return z < -6?'水下机器人展厅':'智海楼门厅'
   if (e.residence) {
     const bedroom = dormRoomAt(e.kind, x, z)
     if (bedroom) return bedroom.name + ' · ' + bedroom.capacity + '人间'
     return z < -4.7 ? '宿舍走廊' : x < -7 ? '入住登记处' : '公共区'
   }
   if (e.gym) {
+    if (Math.abs(x)>11 && z> -4.7) return x>0?'游泳馆入口':'台球室入口'
     if (gymUpstairs(x, z)) return '二楼篮球场'
     if (Math.abs(x) <= 2.22 && z < -gym.foot) return '通往二楼的楼梯'
   }
@@ -222,7 +233,7 @@ export function fitRoom(k, e, m, zhoushan = false) {
   }
   const gate = kind === 'gate',
     link = kind === 'link' || kind === 'engineeringSide'
-  const full = ['market','parcel','laundry'].includes(kind) || (kind === 'canteen' && zhoushan)
+  const full = ['market','parcel','laundry','maxwell','oceanLab'].includes(kind) || (kind === 'canteen' && zhoushan)
   const depth = e.studyDepth || e.twinDepth || (e.passage || gate || full ? D : 15.25)
   const high = gate ? 3.58 : 3.86
   B(0, -0.039, -depth / 2, 2 * H, 0.078, depth, m.tile)
@@ -239,8 +250,10 @@ export function fitRoom(k, e, m, zhoushan = false) {
   }
   if (full) {
     wall(0, -D + 0.09, H * 2, 0.18)
+    if (kind==='maxwell'||kind==='oceanLab')return fitEastWing(k,m,e)
     if (kind === 'canteen') {
       e.openPlan = true
+      bridgeLift(k,true)
       return buildCanteen(k, m, e)
     }
     if (kind === 'market') buildMarket(k, m, e)
@@ -292,6 +305,7 @@ export function fitRoom(k, e, m, zhoushan = false) {
     fitDorm(k, e, m)
     return
   }
+  if (zhoushan && kind==='student')bridgeLift(k,false)
   if (zhoushan && fitSpecial(k, e, m)) return
   // Room modules use the wall planes at ±4 and ±5 m as their references.
   for (const s of both) {

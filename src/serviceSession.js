@@ -8,6 +8,8 @@ export const serviceStarts = {
   twin: ['dorm3'],
   twinNorth: ['dorm4'],
   shop: ['market', -5.93, -1.23, 0],
+  maxwell: ['maxwell',0,-4.65,0],
+  zhihaiEast: ['oceanLab',0,-2.9,0],
   books: ['library', 0, -3.15, 0],
   quiet: ['dhData', -8.55, -19.18, 0],
   study: ['dhData', 0, -17.94, 0],

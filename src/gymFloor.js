@@ -7,6 +7,9 @@ export const stations = [
 ].map(s => ({ ...s, z: -9.5, stand: -6.95 }))
 
 export function closestStation(room) {
+  if (room?.e.gym && room.z > -4.7 && room.z < -.35 && Math.abs(room.x)>11) {
+    return room.x<0 ? {id:'billiards',name:'进入台球室'} : {id:'swim',name:'进入游泳馆'}
+  }
   if (!room?.e.gym || room.z < -14.8 || room.z > -5.75) return
   let closest, distance = 2.32
   for (const s of stations) {
@@ -66,6 +69,22 @@ export function groundFloor({box:b, obstacle:hit}, m, label) {
     for (const j of [-1,1]) b(18.73*s,.21,-5.68+j*1.05,.5,.42,.1,ink)
     for (let j=-1;j<=1;j++) b(18.73*s+j*.185,.465,-5.68,.171,.09,2.7,birch)
     hit(18.73*s,-5.68,.6,2.7,0,.52)
+    // Access to the two halls under the basketball court. The doors stay
+    // flush with the side walls to preserve the continuous lobby aisle.
+    const angle=-s*Math.PI/2, sign=s<0?'台球室':'游泳馆', en=s<0?'BILLIARDS':'25 M   /   SWIMMING'
+    label(10.48*s,3.12,-3.5,4.86,.77,s<0?'←  台球室':'游泳馆  →',en,0,ink)
+    for(const dx of [-1.8,1.8]) b(10.48*s+dx,3.67,-3.53,.028,.36,.03,ink)
+    b(s*19.27,1.41,-2.33,.13,2.82,2.98,ink)
+    label(s*19.18,3.11,-2.33,3.06,.66,sign,en,angle,teal)
+    for(const j of [-1,1]){
+      const z=-2.33+j*.695
+      b(s*19.17,1.37,z,.06,2.69,1.344,accent)
+      b(s*19.13,1.72,z,.043,1.566,1.17,m.frost)
+      b(s*19.08,.954,z,.035,.118,1.17,ink)
+      b(s*19.048,1.157,z-j*.508,.087,.448,.042,birch)
+      b(s*19.113,.194,z,.04,.207,1.19,ink)
+    }
+    for(let i=0;i<5;i++)for(const j of [-1,1])b(s*(9.71+i*1.8),.015,-2.36+.236*j,.11,.011,.66,accent,-s*j*.675)
   }
   for (const {x,z,id,name} of stations) {
     const table=id==='pingpong'

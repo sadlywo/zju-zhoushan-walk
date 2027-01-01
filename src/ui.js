@@ -177,6 +177,14 @@ export function setupMap(data, jump, entries, visit, vehicles, locateVehicle, ca
       g.fillRect(-19, -2.5, 38, 5)
       g.restore()
     }
+    if (!campus){
+      g.fillStyle='#74a29e'
+      g.fillRect(18.9,-89.72,8.4,55.52)
+      g.fillStyle='#f4e3cd'
+      g.fillRect(32.5,-1.4,17.3,11.8)
+      g.fillStyle='#a79a87'
+      for(let j=0;j<7;j++)g.fillRect(38+j*1.75,-1.4,.49,11.8)
+    }
     if (!isBig && !campus) {
       for (const s of [-1, 1]) {
         g.fillStyle = '#e3daca'
@@ -484,13 +492,15 @@ export function setupMap(data, jump, entries, visit, vehicles, locateVehicle, ca
     let found = 0
     entries.forEach((e, i) => {
       const aliases = [e.name, buildingName(e.name), ...programs[e.kind].slice(0, 3)]
-      if(e.kind==='library')aliases.push('归架','勤工助学')
+      if(e.kind==='library')aliases.push('归架','勤工助学','大堂','自习','连廊','四楼')
+      if(e.kind==='makers')aliases.push('空中连廊','食堂','风力发电')
+      if(e.kind==='maxwell')aliases.push('拿铁','甜品','咖啡','Maxwell')
       if(e.kind==='market') aliases.push('食品','教超','库迪小站','咖啡','COTTI')
       if(e.studyDepth) aliases.push('自习','学生休息交流室','单人静室','私密自习室','会议桌')
       if(e.kind==='canteen') aliases.push('食堂','点菜','海鲜小炒')
       if(e.kind==='parcel') aliases.push('取件','包裹','快递')
       if (e.residence) aliases.push('宿舍', '两人间', '三人间', ...dormRooms(e.kind).map(r => r.name))
-      if (e.gym) aliases.push('二楼篮球场', '2F', '二层', '乒乓球', '健身房', '卧推', '硬拉', '划船', '深蹲')
+      if (e.gym) aliases.push('二楼篮球场', '2F', '二层', '乒乓球', '台球', '游泳', '健身房', '卧推', '硬拉', '划船', '深蹲')
       const hide = !aliases.join(' ').toLowerCase().includes(q)
       rows[i].hidden = $('#entryDots').children[i].hidden = hide
       if (!hide) found++
@@ -508,10 +518,12 @@ export function setupMap(data, jump, entries, visit, vehicles, locateVehicle, ca
     const row = document.createElement('div')
     const dot = document.createElement('button')
     const label = e.twinDepth ? '入住登记 · 101–106 · 103–106 双人间' : e.residence ? '入住登记 · 101–104 · 两人间 / 三人间' :
-      !campus && e.kind==='library' ? '勤工助学 · 图书归架 · 开架书库' :
+      !campus && e.kind==='library' ? '一楼归架 · 二楼大堂 · 四楼自习' :
       e.studyDepth ? '观测数据 · 交流室 · 单人静室' : e.kind==='market' ? '库迪小站 · 鲜食 · 文具日用' :
-      e.kind==='canteen' ? '学生食堂 · 入口左侧海鲜小炒' :
-      programs[e.kind].slice(0, 2).filter(Boolean).join(' · ') + (e.gym ? ' · 二楼篮球场' : '')
+      e.kind==='makers'?'图书馆 ⟷ 知味馆 · 海上风电实验' :
+      e.kind==='maxwell'?'拿铁 · 甜品 · 校园卡点单' :
+      e.kind==='canteen' ? '海鲜小炒 · 图书馆连廊' :
+      programs[e.kind].slice(0, 2).filter(Boolean).join(' · ') + (e.gym ? ' · 台球 · 游泳 · 二楼篮球场' : '')
     const name = !campus && e.kind === 'medical' ? '校医院（医务楼）' : e.name
     row.innerHTML =
       '<button class="enter" title="直接进入' +
@@ -623,7 +635,7 @@ function floorPlan(canvas, { e, x, z }, heading, deck) {
     h = canvas.height
   const upper = e.gym && gymUpstairs(x, z)
   const width = upper ? gym.half : e.half,
-    depth = upper ? gym.back - gym.top : e.studyDepth || e.twinDepth || (e.hall || e.passage || width < 10 || e.kind==='canteen'&&e.openPlan ? e.d : 15.25)
+    depth = upper ? gym.back - gym.top : e.libraryLevel ? e.d : e.studyDepth || e.twinDepth || (e.hall || e.passage || width < 10 || e.kind==='canteen'&&e.openPlan ? e.d : 15.25)
   if (upper) z += gym.top
   const scale = Math.min((w - 58) / (width * 2), (h - 54) / depth)
   const roomPrograms = programs[e.kind]
@@ -638,7 +650,22 @@ function floorPlan(canvas, { e, x, z }, heading, deck) {
   g.fillRect(-1.24, -0.22, 2.48, 0.46)
   g.font = 'bold ' + 18 / scale + 'px Microsoft YaHei'
   g.textAlign = 'center'
-  if (upper) {
+  if(e.kind==='makers'){
+    g.fillStyle='#154550'
+    g.fillText('知味馆',0,-depth+4,7.7)
+    g.fillStyle='#79c6be';g.fillRect(-4,-37,8,18)
+    g.fillStyle='#153c47';g.fillText('海创',0,-26,7.7)
+    g.fillText('图书馆',0,-2.6,7.7)
+  }else if(e.libraryLevel){
+    g.fillStyle='#15535e'
+    g.fillText(e.libraryLevel===4?'四楼 · 自习室':'二楼 · 共享大堂',0,-10,18)
+    g.fillText('电梯',-7.89,-3.2,4.3)
+    if(e.libraryLevel===2)g.fillText('连廊',0,-16.2,6.3)
+  }else if(e.kind==='oceanLab'||e.kind==='maxwell'){
+    g.fillStyle='#195467'
+    g.fillText(e.kind==='maxwell'?'点单吧台':'水下机器人',0,-10,11)
+    g.fillText(e.kind==='maxwell'?'窗边座位':'智海楼',0,-4.8,9)
+  }else if (upper) {
     const mid = gym.center + gym.top
     g.fillStyle = '#d29d6a'
     g.fillRect(-14.56, mid - 7.94, 29.12, 15.88)
@@ -721,6 +748,7 @@ function floorPlan(canvas, { e, x, z }, heading, deck) {
         g.fillRect(s * 10.8 - 8.3, -15, 16.6, 10)
         g.fillStyle = '#18394a'
         g.fillText(roomPrograms[+(s > 0)], s * 10.8, -12.1, 12)
+        g.fillText(s>0?'游泳馆':'台球室',s*13.8,-1.73,8.5)
         const labels = s < 0 ? ['03','02','01'] : ['卧推','硬拉','划船','深蹲']
         labels.forEach((name,i)=>g.fillText(name,s*10.8+((i+.5)/labels.length-.5)*16,-7.8,3.6))
         continue

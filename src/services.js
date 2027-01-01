@@ -73,7 +73,8 @@ export function createServices({ scene, walker, notify, end, student }) {
   }
   function draw() {
     const { id, index, stage: step, parcel, drink, iced, program } = m
-    const [place, title] = id === 'study' && index === 5 ? ['东海实验室　/　资料室', '单人静室'] : meta[id]
+    const library=m.e.libraryLevel===4
+    const [place, title] = library ? ['图书馆　/　4F','四楼自习室'] : id === 'study' && index === 5 ? ['东海实验室　/　资料室', '单人静室'] : meta[id]
     let body = ''
     const finish = primary('out', '完成')
     const progress = '<progress max="1"></progress>'
@@ -82,9 +83,9 @@ export function createServices({ scene, walker, notify, end, student }) {
         body =
           caption(index === 5 ? '单人位 · 静下心整理潮位观测数据。' : '选一把椅子，坐下来做一段海洋观测笔记。') +
           choices('chair', ['01', '02', '03', '04', '05'], index) +
-          '<div class="svChoice">' +
+          (library?'':'<div class="svChoice">' +
           button('chair5', '单人静室 · 06', index === 5 ? 'chosen' : '') +
-          '</div>' +
+          '</div>') +
           primary('read', '开始自习') +
           caption(
             '今日 ' + Math.floor(student.s.study) + ' / ' + studyGoal + ' 秒　·　累计 ' + clock(student.s.totalStudy),

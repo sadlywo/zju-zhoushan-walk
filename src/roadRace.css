@@ -1,0 +1,379 @@
+#roadRaceMenu {
+  width: 572px;
+  color: #163947;
+  border: 1px solid #fbfdfc;
+  padding: 23px 26px;
+  background: #f8f9f4;
+  font-size: 14px;
+  line-height: 1.5;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+#roadRaceMenu button {
+  background: #e6eeeb;
+  color: #215a5d;
+  border-radius: 11px;
+  font-weight: 650;
+  padding: 11px 15px;
+  font-size: 14px;
+}
+#roadRaceMenu button:hover {
+  filter: brightness(0.94);
+}
+#roadRaceMenu h2 {
+  font-size: 26px;
+  letter-spacing: 0.2px;
+}
+#roadRaceMenu p {
+  margin: 5px 0 11px;
+  line-height: 1.65;
+  font-size: 14px;
+  color: #526d76;
+}
+#roadRaceMenu svg {
+  height: 76px;
+  width: 71px;
+  flex-shrink: 0;
+  stroke: #6cae9e;
+  stroke-width: 6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#roadRaceMenu circle {
+  fill: #e4973e;
+  stroke: #f8ffff;
+  stroke-width: 2;
+}
+.rrhead,
+.rrroutes,
+.rrlevel,
+.rrfoot,
+.rrsummary,
+.rrtimes {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: space-between;
+}
+.rrhead {
+  color: #176c60;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+#roadRaceMenu .rrhead button {
+  padding: 6px 11px;
+  font-size: 13px;
+}
+#roadRaceMenu .rrroutes button {
+  border: 1px solid #d8e5e1;
+  flex: 1;
+  background: white;
+  justify-content: start;
+  text-align: left;
+  gap: 7px;
+  padding: 13px;
+}
+.rrroutes b,
+.rrroutes span,
+.rrfoot b,
+.rrtimes b {
+  display: block;
+}
+.rrroutes span {
+  font-weight: 400;
+  margin-top: 5px;
+  font-size: 13px;
+}
+.rrlevel {
+  margin: 13px 0 7px;
+}
+.rrlevel button {
+  flex: 1;
+}
+#roadRaceMenu .rrroutes .selected,
+#roadRaceMenu .rrlevel .selected {
+  background: #143c48;
+  color: #eaffff;
+}
+#roadRaceMenu .selected svg {
+  stroke: #61e2c6;
+}
+#roadRaceMenu .rrprimary {
+  background: #ffbe54;
+  color: #142d40;
+  padding-inline: 23px;
+}
+.rrfoot {
+  margin-top: 14px;
+  padding-top: 16px;
+  border-top: 1px solid #d8e5e1;
+}
+.rrfoot span,
+.rrtimes span {
+  font-size: 13px;
+  color: #51707b;
+}
+.rrfoot b,
+.rrtimes b {
+  font-size: 18px;
+  color: #143c48;
+  font-variant-numeric: tabular-nums;
+}
+.rrsummary {
+  padding: 17px;
+  color: #ffcf70;
+  background: #143c48;
+  border-radius: 12px;
+  margin: 13px 0;
+}
+.rrtimes {
+  padding: 6px 3px;
+}
+#rideStatus #roadRaceOpen {
+  background: #ffcc69;
+  color: #102d42;
+  font-weight: 700;
+}
+#roadRaceOpen kbd {
+  color: inherit;
+}
+#hud.racing
+  :is(
+    .tip,
+    #social,
+    #boost,
+    #jump,
+    #missionHub,
+    #lifeToggle,
+    #openMap,
+    #buildings,
+    #indoor,
+    #studentToggle,
+    #gateGuide,
+    #run
+  ) {
+  display: none;
+}
+#hud #roadRaceHUD[hidden],
+#hud #roadRaceOpen[hidden] {
+  display: none;
+}
+#roadRaceHUD {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+#roadRaceHUD section {
+  position: absolute;
+  top: calc(var(--edge) + 74px);
+  left: var(--edge);
+  width: 263px;
+  background: linear-gradient(124deg, #0f3745f7, #102336ed);
+  border-radius: 14px;
+  box-shadow: 0 7px 22px #12334640;
+  color: white;
+  font-variant-numeric: tabular-nums;
+  padding: 12px;
+  border: 1px solid #c9f5e543;
+}
+.rrtop,
+.rrbottom,
+.rrbuttons {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+}
+.rrtop span {
+  font-size: 12px;
+  color: #9ee2d0;
+}
+.rrtop time {
+  font-size: 19px;
+  font-weight: 720;
+}
+.rrtop b {
+  font-size: 12px;
+  color: #60e8c8;
+}
+.rrtop b.behind,
+.rrbottom strong.bend {
+  color: #ffcb72;
+}
+.rrbar {
+  position: relative;
+  margin: 10px 0;
+  height: 5px;
+  border-radius: 5px;
+  background: #e0ffff47;
+}
+.rrbar i {
+  display: block;
+  background: #47dbbf;
+  border-radius: 5px;
+  height: 100%;
+}
+.rrbar em {
+  position: absolute;
+  top: -2px;
+  transform: translateX(-4px);
+  width: 7px;
+  height: 9px;
+  background: #ffb84a;
+  border-radius: 2px;
+}
+.rrbottom {
+  font-size: 13px;
+  line-height: 1.6;
+}
+.rrbuttons {
+  margin-top: 7px;
+}
+.rrbuttons button {
+  background: #ffffff1f;
+  min-height: 35px;
+  flex: 1;
+  color: #f2ffff;
+  border-radius: 8px;
+  font-size: 12px;
+}
+.rrbuttons button:disabled {
+  opacity: 0.58;
+}
+.rrbuttons button:hover {
+  background: #ffffff32;
+}
+.rrbuttons button.ready {
+  background: #5ee8bf;
+  color: #102d3d;
+  font-weight: 750;
+}
+.rrbuttons kbd {
+  color: inherit;
+  font-size: 11px;
+  min-width: 15px;
+  height: 17px;
+}
+@media (min-width: 841px) and (pointer: fine) {
+  #hud.racing #modes {
+    position: fixed;
+    top: auto;
+    bottom: var(--edge);
+    left: 50%;
+    transform: translateX(-50%);
+  }
+  #hud.racing .tools {
+    grid-column: 3;
+  }
+}
+.rrnotice {
+  position: absolute;
+  left: 50%;
+  top: 29%;
+  transform: translate(-50%, -50%);
+  background: #0b3843eb;
+  color: #73f6d7;
+  font-size: 17px;
+  padding: 9px 17px;
+  border-radius: 12px;
+  white-space: nowrap;
+  font-weight: bold;
+}
+.rrnotice.lights {
+  font-size: 46px;
+  color: #ffcf70;
+  width: 78px;
+  height: 78px;
+  line-height: 58px;
+  text-align: center;
+  border-radius: 50%;
+  border: 2px solid;
+}
+@media (max-width: 600px) {
+  #roadRaceMenu {
+    padding: 15px;
+  }
+  #roadRaceMenu h2 {
+    font-size: 21px;
+  }
+  #roadRaceMenu p,
+  #roadRaceMenu button {
+    font-size: 13px;
+  }
+  #roadRaceMenu .rrroutes button {
+    padding: 6px;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  #roadRaceMenu .rrroutes svg {
+    height: 42px;
+    align-self: center;
+  }
+  .rrroutes span,
+  .rrtimes span {
+    font-size: 11px;
+  }
+  .rrtimes b {
+    font-size: 15px;
+  }
+  #roadRaceMenu .rrfoot button {
+    padding: 10px;
+  }
+}
+@media (max-width: 840px), (pointer: coarse) {
+  #hud.racing #rideStatus {
+    bottom: 123px;
+    right: 12px;
+  }
+  #roadRaceHUD section {
+    top: 74px;
+    left: 12px;
+    width: 242px;
+  }
+  .rrnotice {
+    top: 35%;
+    font-size: 14px;
+  }
+  #hud.racing #rideStatus #roadRaceOpen {
+    display: none;
+  }
+  .rrbuttons kbd {
+    display: none;
+  }
+  .rrbuttons button {
+    min-height: 41px;
+  }
+}
+@media (max-width: 600px) and (min-height: 610px) {
+  #roadRaceHUD [data-race='pulse'] {
+    position: fixed;
+    bottom: 276px;
+    right: 12px;
+    min-width: 65px;
+    min-height: 52px;
+    font-size: 14px;
+    border: 1px solid #ffffff47;
+    border-radius: 28px;
+  }
+  #roadRaceHUD [data-race='pulse']:not(.ready) {
+    background: #103746ec;
+  }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  #roadRaceHUD section {
+    top: 61px;
+    padding: 7px;
+  }
+  .rrbuttons button {
+    min-height: 32px;
+  }
+  .rrnotice {
+    left: 54%;
+    top: 33%;
+  }
+  #hud.racing #rideStatus {
+    top: 43%;
+    bottom: auto;
+    right: 12px;
+  }
+}

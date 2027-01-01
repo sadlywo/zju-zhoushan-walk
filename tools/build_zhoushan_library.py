@@ -185,7 +185,7 @@ def tube(mat, start, end, r, sides=8, top=None, cap=False):
     shape(mat, pts, faces)
 
 
-def rainscreen(width, entrance, outer, end=False):
+def rainscreen(width, entrance, outer, end=False, east_portal=None):
     # The frame sits 65 mm clear of the original brick piers. The cap and
     # cheeks run back into the opening and leave all 7 rows of glass in place.
     n = round((width - 9) / 4.67)
@@ -201,6 +201,13 @@ def rainscreen(width, entrance, outer, end=False):
         for i in range(n):
             u = pitch * (i - (n-1)/2)
             a, b = u-opening/2, u+opening/2
+            # The east stair and its courtyard exit replace two ground-floor
+            # window bays. Remove their sills and returns as well as the pier.
+            if not j and east_portal and a < east_portal[1] and b > east_portal[0]:
+                if prev < east_portal[0]:
+                    screen(BRICK, prev, east_portal[0], low, high, face)
+                prev = east_portal[1]
+                continue
             if j == 0 and entrance and abs(u) < 12.15:
                 if u < -9:
                     screen(BRICK, prev, -13, low, high, face)
@@ -233,11 +240,23 @@ def rainscreen(width, entrance, outer, end=False):
                     tube(METAL, (xx,floor,near+.117), (xx,floor+.653,near+.273), .022, 4)
         screen(BRICK, prev, half, low, high, face)
         screen(BRICK, -half, half, high, y + FLOOR + .76 if j != 6 else head, face)
+    if east_portal:
+        left, right = east_portal
+        for s, edge in zip(SIDES, (left, right)):
+            box(REVEAL, edge+s*.043, 2.073, face*.5, .086, 4.146, face+.023)
+            box(BRASS, edge+s*.028, 2.073, face+.025, .056, 4.146, .073)
+        box(METAL, (left+right)/2, 4.088, face*.5, right-left, .134, face+.036)
+        box(LAMP, (left+right)/2, 4.016, face*.74, right-left-.48, .019, .071)
     if not outer:
         return
     # The outer brick leaf is cantilevered beyond the podium. Close its
     # underside, leaving the entire portico clear between the entry jambs.
     spans = ((-half, -11.33), (11.33, half)) if entrance else ((-half, half),)
+    if east_portal:
+        left, right = east_portal
+        spans = ((-half, left), (right, half))
+        # Recess the sill under the playable landing instead of leaving a lip.
+        box(STONE, (left+right)/2, -.099, .625, right-left, .114, 1.36)
     for l, r in spans:
         box(STONE, (l+r)/2, -.063, .625, r-l, .186, 1.36)
         box(COPPER, (l+r)/2, -.183, 1.222, r-l, .057, .133)
@@ -271,9 +290,12 @@ def end_face(side):
 
 def side_face(side):
     angle = side*pi/2
+    # Both frames are centred at world Z = -1. Their horizontal axes point
+    # in opposite directions, with a common opening at world Z = 0..9 m.
+    east = side == 1
     for pos, width, x in ((24,20,32.5),(-1,29.9,32),(-25,18,32.5)):
         frame('01 · Perimeter brickwork', x*side, pos, angle)
-        rainscreen(width, False, True)
+        rainscreen(width, False, True, east_portal=(-10, -1) if east and pos == -1 else None)
         for s in SIDES:
             # Overlapping original end pilasters require a deeper return at
             # the side wing expansion joints.
@@ -292,7 +314,7 @@ def side_face(side):
             for j in range(8):
                 box(METAL, u, 1.3+j*4.85, 1.4, .265, .06, .30)
     frame('01 · Perimeter brickwork', 16*side, -1, -angle)
-    rainscreen(29.9, False, False)
+    rainscreen(29.9, False, False, east_portal=(1, 10) if east else None)
 
 
 def canopy():

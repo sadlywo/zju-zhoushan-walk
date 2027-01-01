@@ -1,0 +1,287 @@
+#gymGames {
+  --paper: #0a2235ed;
+  --accent: #ffcf77;
+  --edge: max(16px, env(safe-area-inset-left));
+  position: fixed;
+  z-index: 32;
+  inset: 0;
+  color: #fcfdf6;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  touch-action: none;
+  pointer-events: none;
+}
+#gymGames .ggAim {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+  cursor: crosshair;
+  touch-action: none;
+}
+#gymGames button {
+  pointer-events: auto;
+  touch-action: none;
+  padding: 11px 17px;
+  color: #f4f8ff;
+  background: var(--paper);
+  border: 1px solid #d5f2ff5c;
+  border-radius: 26px;
+  font-size: 14px;
+  box-shadow: 0 3px 10px #08172930;
+}
+#gymGames button:hover {
+  border-color: white;
+}
+#gymGames button:active {
+  transform: translateY(1px);
+  filter: brightness(1.23);
+}
+#gymGames button:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+#gymGames kbd {
+  font-size: 12px;
+  opacity: 0.8;
+  color: inherit;
+  border: 1px solid #8b989b99;
+}
+#gymGames .ggButtons {
+  position: absolute;
+  right: var(--edge);
+  top: var(--edge);
+  display: flex;
+  gap: 6px;
+}
+.ggBoard,
+.ggPrompt,
+.ggFinish {
+  background: var(--paper);
+  border: 1px solid #cef7ff42;
+  border-radius: 16px;
+  box-shadow: 0 4px 18px #06182332;
+}
+.ggBoard {
+  position: absolute;
+  left: var(--edge);
+  top: var(--edge);
+  padding: 13px 20px;
+  min-width: 212px;
+  display: grid;
+  gap: 4px;
+}
+.ggBoard span {
+  font-size: 12px;
+  color: #7ce8da;
+  letter-spacing: 1.8px;
+}
+.ggBoard b {
+  font-size: 20px;
+}
+.ggBoard small,
+.ggPrompt span,
+.ggFinish small {
+  font-size: 12px;
+  color: #c5d8e1;
+}
+.ggRace {
+  display: grid;
+  gap: 5px;
+  margin: 4px 0;
+  background: linear-gradient(90deg, transparent 49.5%, #a2b5bc 50%, transparent 50.6%);
+}
+.ggRace i {
+  height: 4px;
+  border-radius: 4px;
+  background: #ffce67;
+  box-shadow: 1px 0 white;
+}
+.ggRace i + i {
+  background: #79bacb;
+}
+.ggPrompt {
+  position: absolute;
+  bottom: max(22px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  gap: 4px;
+  padding: 11px 17px;
+  width: min(341px, 38vw);
+  text-align: center;
+}
+.ggPrompt b {
+  color: var(--accent);
+  font-size: 15px;
+}
+.ggMeter {
+  height: 7px;
+  background: #67818f78;
+  position: relative;
+  margin-top: 4px;
+  border-radius: 12px;
+  overflow: hidden;
+}
+.ggMeter i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+#gymGames[data-sport='swim']:not([data-phase='turn']) .ggMeter {
+  background: linear-gradient(90deg, #547486 37.14%, #3dbb95 37.14% 72.38%, #547486 72.38%);
+}
+#gymGames[data-sport='swim']:not([data-phase='turn']) .ggMeter i {
+  background: #ffffff17;
+  border-right: 4px solid white;
+}
+.ggInputs {
+  position: absolute;
+  bottom: max(24px, env(safe-area-inset-bottom));
+  left: var(--edge);
+  right: var(--edge);
+  display: flex;
+  gap: 8px;
+}
+#gymGames .ggInputs button {
+  min-height: 56px;
+  min-width: 101px;
+  border-radius: 20px;
+  font-weight: 700;
+  font-size: 16px;
+}
+#gymGames .ggInputs [data-axis='0'] {
+  order: 3;
+  background: var(--accent);
+  color: #173646;
+  margin-left: auto;
+}
+#gymGames[data-sport='swim'] [data-axis='0'] {
+  order: 0;
+  margin: 0;
+}
+#gymGames[data-sport='swim'] [data-axis='1'] {
+  margin-left: auto;
+}
+#gymGames .ggNow {
+  background: #72e2d5;
+  color: #123544;
+}
+#gymGames .ggFinish {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  padding: 26px 32px;
+  display: grid;
+  text-align: center;
+  gap: 8px;
+  pointer-events: auto;
+  width: max-content;
+  max-width: 94%;
+}
+.ggFinish strong {
+  font-size: 35px;
+  color: var(--accent);
+}
+.ggFinish b {
+  letter-spacing: 3px;
+}
+.ggFinish > div {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+#gymGames .ggFinish button:first-child {
+  background: #72e2d5;
+  color: #123544;
+}
+#gymGames:has(.ggFinish:not([hidden])) :is(.ggInputs, .ggPrompt, .ggButtons) {
+  visibility: hidden;
+}
+@media (max-width: 875px) {
+  #gymGames {
+    --edge: max(10px, env(safe-area-inset-left));
+  }
+  .ggPrompt {
+    bottom: max(82px, calc(env(safe-area-inset-bottom) + 68px));
+    width: min(327px, 94vw);
+  }
+  .ggInputs {
+    bottom: max(14px, env(safe-area-inset-bottom));
+  }
+  #gymGames .ggInputs button {
+    padding: 9px 10px;
+    min-width: 0;
+    flex: 1;
+    min-height: 54px;
+    font-size: 15px;
+  }
+  #gymGames kbd {
+    display: none;
+  }
+  .ggBoard {
+    padding: 10px 12px;
+    min-width: 155px;
+  }
+  .ggBoard span {
+    font-size: 11px;
+    letter-spacing: 0.4px;
+  }
+  .ggBoard b {
+    font-size: 16px;
+  }
+  .ggBoard small {
+    font-size: 10px;
+  }
+  #gymGames .ggButtons {
+    gap: 4px;
+  }
+  #gymGames .ggButtons button {
+    padding: 10px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 365px) {
+  #gymGames .ggButtons {
+    width: 104px;
+    flex-wrap: wrap-reverse;
+    justify-content: flex-end;
+  }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .ggPrompt {
+    bottom: max(5px, env(safe-area-inset-bottom));
+    width: min(235px, 39vw);
+    padding: 7px;
+    gap: 2px;
+  }
+  .ggPrompt span {
+    font-size: 10px;
+  }
+  .ggPrompt b {
+    font-size: 12px;
+  }
+  .ggBoard {
+    min-width: 0;
+    padding: 6px 9px;
+    gap: 2px;
+  }
+  .ggBoard b {
+    font-size: 13px;
+  }
+  .ggBoard span,
+  .ggBoard small {
+    font-size: 10px;
+  }
+  .ggInputs {
+    bottom: max(9px, env(safe-area-inset-bottom));
+    gap: 3px;
+  }
+  #gymGames .ggInputs button {
+    flex: none;
+    min-width: 0;
+    min-height: 45px;
+    font-size: 12px;
+    padding: 8px;
+  }
+}

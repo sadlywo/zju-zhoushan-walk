@@ -81,7 +81,7 @@ test('舟山七组精模保留构件、门洞和通廊，窗玻璃与门楣灯�
   assert.deepEqual(enhanced.walls, original.walls)
   assert.equal(enhanced.rails, 0)
   assert.ok(original.rails > 670)
-  assert.equal(enhanced.entries.length, 36)
+  assert.equal(enhanced.entries.length, 38)
   assert.equal(enhanced.walls.filter(b => Math.abs(Math.hypot(b.x - pavilionX, b.z + 5) - 3.6) < .001).length, 8)
   // Check actual geometry, not just the collision rectangles. A decorative
   // solid across an entrance would still let the character walk through it.

@@ -34,7 +34,7 @@
 | --- | --- |
 | ![启真塔砖身与观景台](zhoushan-tower.jpg) | ![旧址白墙和灰瓦](zhoushan-history.jpg) |
 
-在本地网址后加 `?start=library`、`?start=engineering`、`?start=teaching`、`?start=residence`、`?start=market`、`?start=canteen`、`?start=stadium` 或 `?start=donghai` 可以直达相应地点。**B** 列出 36 个入口，包含侧门和连廊。可进入的室内以菜单列出的房间为准。部分楼上窗户使用随视角变化的虚拟房间，未开放所有楼层。
+在本地网址后加 `?start=library`、`?start=engineering`、`?start=teaching`、`?start=residence`、`?start=market`、`?start=canteen`、`?start=stadium` 或 `?start=donghai` 可以直达相应地点。**B** 列出 38 个建筑入口以及海创空间连廊。沿东门直行到图书馆，台阶左侧进入智海楼，右侧进入麦斯威。登台阶穿过东翼到达中庭，主厅西侧电梯可上二楼书亭、四楼自习室。二楼北侧有通往知味馆的连廊。可进入的室内以菜单列出的房间为准。部分楼上窗户使用随视角变化的虚拟房间，未开放所有楼层。
 
 ## 建模和资料
 

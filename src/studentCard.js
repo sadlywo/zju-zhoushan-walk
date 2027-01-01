@@ -181,6 +181,9 @@ export function createStudentCard({ hud, notify, travel, sunrise, home }) {
       go('seafood', '知味馆', '点菜用餐') +
       go('shop', '教超食品', '¥3 起') +
       go('coffee', '库迪小站', '¥9.9 起') +
+      go('study4', '图书馆自习', '四楼 · 五席') +
+      go('makers', '海创空间', '知味馆连廊') +
+      go('maxwell', '麦斯威', '拿铁 · 甜品') +
       '</div>' +
       '<div class="scRow">' +
       btn('go-jobs', '舟山委托 · 赚取报酬') +

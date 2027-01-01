@@ -1,6 +1,6 @@
 import { buildDonghai } from './donghai.js'
 import { LIBRARY_RISE } from './librarySteps.js'
-import { libraryBase, pavilionRadii, pavilionX, zhihaiDoor } from './libraryBase.js'
+import { eastDoors, libraryBase, pavilionRadii, pavilionX, zhihaiDoor } from './libraryBase.js'
 import { southGate, memorial } from './centralAxis.js'
 import { eaves, lakeScreen, libraryFace } from './facades.js'
 import * as T from 'three'
@@ -25,6 +25,7 @@ export function architecture(kit, data, ground, towerModel = null, landmark = nu
     frame = 0x393433,
     shadow = 0x493c38
   function block(x, z, w, d, floors = 4, rot = 0, hip = true, name = '', mode = 'academic') {
+    const eastPass = mode === 'library' && x>0 && w===16
     const dorm = mode === 'dorm',
       lib = mode === 'library',
       floor = lib ? 4.85 : dorm ? 3.34 : 4.05
@@ -105,7 +106,7 @@ export function architecture(kit, data, ground, towerModel = null, landmark = nu
         if (W < 0.001 || D < 0.001) return
         const [cx, cz] = local(x, z, rot, u, v)
         // The ground floor under the west wing has its own walls and entrance.
-        if (!(kind === 'library' && hi === -half))
+        if (kind !== 'library')
           obstacle(cx, cz, W + 0.08, D + 0.08, rot, h + level + 3)
         part(u, 2, v, W, 4, D, lib ? brick : stone, lib ? color : undefined)
         if (!lib) part(u, 0.23, v, W + 0.045, 0.46, D + 0.13, 0x958e84)
@@ -135,6 +136,14 @@ export function architecture(kit, data, ground, towerModel = null, landmark = nu
           } else fill(-half, half, dining ? 23 : twinDepth || 15.25, d)
         }
         part(0, (h + 4) / 2, 0, w, h - 4, d, brick, color)
+      }
+    } else if (eastPass) {
+      part(0,(h+4)/2,0,w,h-4,d,brick,color)
+      for(const [lo,hi] of [[-15.95,.12],[8.88,13.95]]){
+        part(0,2,(lo+hi)/2-z,w,4,hi-lo,brick,color)
+        // The north portion has a separate ground-level café beneath it.
+        obstacle(16.91,(lo+hi)/2,2.13,hi-lo,0,h+level)
+        if(lo>0) obstacle(25,(lo+hi)/2,14,hi-lo,0,h+level)
       }
     } else {
       obstacle(x, z, w + 0.4, d + 0.4, rot, h + level + 4)
@@ -175,6 +184,7 @@ export function architecture(kit, data, ground, towerModel = null, landmark = nu
           front(u - ww / 2 - 0.31, (h + 3.4) / 2, 0.19, 0.38, h - 5.2, 0.4, brick)
         }
         for (let j = 0; j < floors; j++) {
+          if (eastPass && !j && side%2===1 && Math.abs(z0-Math.sin(a)*u-4.5)<6.45) {rand();continue}
           if (!side && !j && units.some(([, , shift, size]) => Math.abs(u - shift) < size + ww / 2)) continue
           if (
             j === 0 &&
@@ -207,7 +217,7 @@ export function architecture(kit, data, ground, towerModel = null, landmark = nu
         if (side === 0 && name)
           libraryFace(front, width, h, n, bay, floor, floors, passage)
         for (let i = 0; i <= n; i++) {
-          const lift = name && side % 2 === 0 && Math.abs((i - n / 2) * bay) < 11.7 ? 4 : 0
+          const lift = eastPass && side%2===1 && Math.abs(z0-Math.sin(a)*(i-n/2)*bay-4.5)<5.25 ? 4 : name && side % 2 === 0 && Math.abs((i - n / 2) * bay) < 11.7 ? 4 : 0
           front(
             (i - n / 2) * bay,
             h / 2 - 0.29 + lift * 0.5,
@@ -445,7 +455,7 @@ export function architecture(kit, data, ground, towerModel = null, landmark = nu
   register('启真塔', tx, tz, 0, 8, 'tower', false, 4, y + 0.1)
   if (!towerModel) simpleTower(kit, tx, tz, y, white, frame)
   buildDonghai(kit, entries, ground)
-  entries.push({ ...zhihaiDoor })
+  entries.push({ ...zhihaiDoor },...eastDoors.map(door=>({...door})))
   return entries
 }
 

@@ -1,0 +1,117 @@
+#maxwell {
+  position: fixed;
+  right: 4vw;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 33;
+  width: min(385px, 43vw);
+  max-height: 94dvh;
+  overflow: auto;
+  touch-action: pan-y;
+  background: #fff7e8fa;
+  color: #482a23;
+  border-radius: 18px;
+  padding: 22px;
+  box-shadow: 0 17px 65px #36200e4d;
+  font-size: 14px;
+}
+#maxwell .mxHead,
+#maxwell .mxLine {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+#maxwell .mxHead {
+  border-bottom: 1px solid #e4cdb5;
+  font-weight: 700;
+  letter-spacing: 1px;
+  padding-bottom: 9px;
+}
+#maxwell h2 {
+  font-size: 24px;
+  margin: 14px 0 3px;
+}
+#maxwell p {
+  color: #85543e;
+  font-size: 13px;
+  line-height: 1.7;
+}
+#maxwell .mxGrid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+  margin-top: 15px;
+}
+#maxwell button {
+  background: #f5e5d1;
+  color: #552d22;
+  padding: 10px 5px;
+  border-radius: 9px;
+  font-weight: 600;
+  border: 1px solid transparent;
+}
+#maxwell button:hover {
+  border-color: #b88b68;
+}
+#maxwell .mxHead button {
+  font-size: 12px;
+  padding: 6px 10px;
+}
+#maxwell .mxGrid button {
+  flex-direction: column;
+  gap: 3px;
+  font-size: 13px;
+}
+#maxwell button.mxCurrent {
+  border-color: #956339;
+  color: #64371c;
+  background: #f4d3a7;
+}
+#maxwell .mxStats {
+  margin: 16px 0;
+  color: #684634;
+}
+#maxwell button.mxPay {
+  background: #154f46;
+  color: white;
+  width: 100%;
+  font-size: 15px;
+  padding: 12px 14px;
+}
+#maxwell .mxLine button {
+  flex: 1;
+}
+#maxwell progress {
+  width: 100%;
+  accent-color: #276959;
+}
+#maxwell p.mxError {
+  color: #a24137;
+}
+@media (max-aspect-ratio: 89/100) {
+  #maxwell {
+    width: calc(100% - 24px);
+    max-width: 451px;
+    right: 50%;
+    transform: translateX(50%);
+    top: auto;
+    bottom: 12px;
+    max-height: 50dvh;
+    padding: 15px;
+  }
+  #maxwell h2 {
+    font-size: 19px;
+    margin: 7px 0 1px;
+  }
+  #maxwell .mxGrid {
+    margin-top: 7px;
+  }
+  #maxwell .mxGrid button {
+    padding: 7px 3px;
+  }
+  #maxwell .mxStats {
+    margin: 9px 0;
+    font-size: 12px;
+  }
+}

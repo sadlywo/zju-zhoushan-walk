@@ -235,7 +235,7 @@ export function fitSpecial(k, e, m) {
       t.lounge(s * 8.44, -1.135, -1, 2.79)
       t.desk(s * 8.39, -2.185, 1.424, 0.527, walnut, 0.439)
       t.notebook(s * 8.5, -2.185, 0.439, true)
-      t.plant(s * 9.735, -3.507, 0, 1.24)
+      if (s > 0) t.plant(s * 9.735, -3.507, 0, 1.24)
     }
     for (let i = 0; i < 7; i++) {
       const z = -2.29 - 2.116 * i

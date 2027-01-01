@@ -5,6 +5,8 @@ import { createVoyage } from './voyage.js'
 import { teamPlay } from './teamPlay.js'
 import { oceanRoute } from './expedition.js'
 import { instructor, nearInstructor } from './contacts.js'
+import { createBridge, bridgePoints, bridgeRoom, bridgeSpot, booth } from './oceanBridge.js'
+import { libraryAt, libraryFloor, libraryStarts, librarySpot } from './libraryLevels.js'
 import { zhihaiDoor } from './libraryBase.js'
 import { createBoost } from './boost.js'
 import { createMissions } from './missions.js'
@@ -55,6 +57,9 @@ import { createPingPong } from './pingPong.js'
 import { createFieldGames } from './fieldGames.js'
 import { createDining } from './dining.js'
 import { createStudentCard } from './studentCard.js'
+import { createMaxwell } from './maxwell.js'
+import { createRoadRace } from './roadRace.js'
+import { createGymGames } from './gymGames.js'
 import { createServices, serviceStarts } from './services.js'
 import { createTraining } from './training.js'
 import { createChoir, choirStage } from './choir.js'
@@ -179,6 +184,9 @@ async function start() {
   if (data.hillside) buildZhijiang(kit, campus, landmark)
   if (!campus) lighthouse = createLighthouse(scene, towerModel, ground)
   if (!campus) shadePorticos(scene, kit.entryLights)
+  const bridge = !campus && createBridge(scene,kit)
+  if(bridge)entries.push(bridge.e)
+  const library = !campus && entries.find(e=>e.kind==='library')
   const gym = entries.find(e => e.gym)
   const sports = gym ? [...data.sports, gymCourt(gym)] : data.sports
   createSports(scene, sports, kit.colliders, campus ? 0.06 : undefined)
@@ -360,6 +368,10 @@ async function start() {
     if (loading.classList.contains('done') && !(campus && i === 0) && name!==harbor[0]) notify('已到达 · ' + name)
   }
   function visit(e, where) {
+    if(e.kind==='makers'&&!where?.point){
+      if(where==='outside') return setPosition({x:booth.x+2,z:booth.z,yaw:-Math.PI/2,name:'图书馆北侧 · 海创空间'})
+      where={point:bridgePoints.center}
+    }
     clearTraveller()
     const exit = where === 'outside',
       jumpUp = where === 'deck'
@@ -448,6 +460,8 @@ async function start() {
     else notify('车旁空间不足，请选择其他车辆')
   }, campus, setPosition, boundary, findFriends)
   function setPosition(p) {
+    const saved = libraryAt(library,p)||bridgeRoom(bridge?.e,p)
+    if(saved) return visit(saved.e,{point:[saved.x,saved.z,p.yaw+saved.e.rot]})
     clearTraveller()
     room = near = null
     deck = !!p.deck
@@ -551,7 +565,7 @@ async function start() {
     rides.refresh(pos, 0, false)
     interact()
   }
-  let activity, pingPong, training, choir, snakes, voyage, team, field, dining, services, card
+  let activity, pingPong, training, choir, snakes, voyage, team, field, dining, services, card, roadRace, gymGames, maxwell
   function goToAction(id) {
     if (oceanRoute.includes(id)) return travelTo(stops.indexOf(harbor))
     if (id === 'stroke') return life.go('cat', life.firstCat)
@@ -573,18 +587,28 @@ async function start() {
     if (!room && canBoard(pos.x,pos.z)) return {id:'zijin',name:team?.session.count?'登船加入队友':'驾驶紫金港号'}
     if (!room && Math.hypot(pos.x-CHOIR.x,pos.z-CHOIR.z) < 3.6)
       return {id:'choir',name:'合唱校歌'}
-    return dining?.spot(room) || services?.spot(room) || closestStation(room)
+    if(room?.e.kind==='maxwell')return {id:'maxwell',name:'麦斯威 · 点单'}
+    if(room?.e.kind==='oceanLab')return {id:'robotHall',name:'进入智海楼主厅'}
+    return bridgeSpot(room,pos) || librarySpot(room) || dining?.spot(room) || services?.spot(room) || closestStation(room)
   }
   function startActivity(spot) {
     if (activity || !spot) return
     if (spot.id==='instructor') return missions.welcome({contact:instructor})
+    if (spot.id==='toBridge')return visit(bridge.e,{point:room?.e.kind==='canteen'?bridgePoints.north:bridgePoints.south})
+    if (spot.id==='showLab')return visit(bridge.e,{point:bridgePoints.center})
+    if (spot.id==='windLab')return notify('海上风电实验 · '+bridge.operate())
+    if (spot.id==='toFood')return visit(entries.find(e=>e.kind==='canteen'),{point:bridgePoints.food})
+    if (spot.id==='toStreet')return visit(bridge.e,'outside')
+    if (spot.id==='toLibrary')return visit(libraryFloor(library,2),{point:libraryStarts.bridge})
+    if (spot.id==='robotHall')return visit(entries.find(e=>e.name==='智海楼'),'inside')
+    if (spot.id==='libraryLift')return visit(libraryFloor(library,spot.level),{point:libraryStarts[spot.level]})
     if (spot.point) return visit(room.e,spot)
     if (spot.id==='books'||spot.id==='shop') return card.open(spot.id)
     clearTraveller()
     endPortrait()
     touches.clear()
     stick.onlostpointercapture()
-    activity = spot.id === 'carpool' ? team.carpool : spot.id === 'zijin' ? voyage : spot.id === 'choir' ? choir : spot.id === 'pingpong' ? pingPong
+    activity = spot.id==='maxwell'? maxwell : spot.id==='billiards'||spot.id==='swim' ? gymGames : spot.id === 'carpool' ? team.carpool : spot.id === 'zijin' ? voyage : spot.id === 'choir' ? choir : spot.id === 'pingpong' ? pingPong
       : spot.id === 'canteen' ? dining : spot.service ? services : training
     hud.inert = true
     document.body.classList.add('activity')
@@ -670,14 +694,18 @@ async function start() {
     return room?.e.gym && gymUpstairs(room.x, room.z)
   }
   gymLevel.onclick = () => {
+    if(!campus&&mode!==2&&!leap.airborne&&['library','canteen','student'].includes(room?.e.kind))return startActivity({id:'toBridge'})
     if (room?.e.gym && mode !== 2 && !leap.airborne && !basketball.playing)
       visit(room.e, upstairs() ? 'inside' : 'court')
   }
   function bedroomOffset() {
     return room?.e.residence && room.z < -11.85 ? (room.e.twinDepth && room.z < -15.19 ? 4 : 2) : 0
   }
+  const otherFloors=()=>[1,2,4].filter(n=>n!==(room?.e.libraryLevel||1))
   function visitSide(i) {
     if (leap.airborne || basketball.playing || upstairs()) return
+    if(room?.e.kind==='makers'&&mode!==2)return startActivity({id:i?'toFood':'toLibrary'})
+    if(library && room?.e.kind==='library' && mode!==2)return startActivity({id:'libraryLift',level:otherFloors()[i]})
     if (mode !== 2 && room?.e.residence)
       return life.go('tour', room.e, dormRooms(room.e.kind)[bedroomOffset() + i])
     if (mode !== 2 && room?.e.half > 10) visit(room.e, i ? 'right' : 'left')
@@ -699,7 +727,7 @@ async function start() {
       else if (near) label = '进入' + (near.kind === 'medical' ? '校医院' : near.name)
     }
     const onCourt = upstairs()
-    const pair = mode !== 2 && room?.e.half > 10 && !onCourt
+    const pair = mode !== 2 && (room?.e.half > 10 || room?.e.kind==='makers') && !onCourt
     const side = pair && room.e.residence
       ? dormRooms(room.e.kind).indexOf(dormRoomAt(room.e.kind, room.x, room.z))
       : pair && room.e.hall
@@ -707,7 +735,7 @@ async function start() {
         : pair && room.z < -5 && Math.abs(room.x) > 2.3
           ? Number(room.x > 0)
           : -1
-    const key = label + (room?.e.kind || '') + side + (onCourt ? '2F' : '') + bedroomOffset()
+    const key = label + (room?.e.libraryLevel||0) + (room?.e.kind || '') + side + (onCourt ? '2F' : '') + bedroomOffset()
     if (key === actionKey) return
     actionKey = key
     action.classList.toggle('hostAction', label.endsWith('聊聊'))
@@ -715,13 +743,20 @@ async function start() {
     $('#descend').hidden = !deck || label === '返回塔内'
     $('#towerView').hidden = !deck || label !== '返回塔内'
     $('#indoor').hidden = !label
-    gymLevel.hidden = !room?.e.gym
+    const skywalk=!campus&&room?.e.libraryLevel!==2&&['library','canteen','student'].includes(room?.e.kind)
+    gymLevel.hidden = !room?.e.gym && !skywalk
+    if(skywalk)gymLevel.querySelector('span').textContent='连廊'
     if (room?.e.gym) gymLevel.querySelector('span').textContent = onCourt ? '一楼门厅' : '二楼篮球场'
     action.querySelector('span').textContent = label
     rooms.forEach((btn, i) => {
       btn.hidden = !pair
       if (pair) {
         const index = i + bedroomOffset()
+        if(library&&room.e.kind==='library'){
+          btn.querySelector('span').textContent=({1:'一楼归架',2:'二楼大堂',4:'四楼自习'})[otherFloors()[i]]
+          btn.removeAttribute('aria-pressed')
+          return
+        }
         btn.querySelector('span').textContent = room.e.residence
           ? dormRooms(room.e.kind)[index].name : programs[room.e.kind][index]
         btn.setAttribute('aria-pressed', index === side)
@@ -771,7 +806,7 @@ async function start() {
     if (e.ctrlKey || e.metaKey || e.altKey) return
     if (activity) {
       if (document.querySelector('dialog[open]')) return
-      if ((activity===voyage || activity===dining || activity===services) && activity.key?.(e)) return
+      if ((activity===voyage || activity===dining || activity===services || activity===maxwell || activity===gymGames) && activity.key?.(e)) return
       if (!e.repeat && (e.code === 'Escape' || e.code === 'KeyE')) {
         e.preventDefault()
         endActivity()
@@ -793,7 +828,7 @@ async function start() {
       return
     }
     if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault()
-    if (e.repeat) return
+    if (e.repeat || roadRace?.key(e)) return
     keys.add(e.code)
     switch (e.code) {
       case 'Space':
@@ -814,7 +849,7 @@ async function start() {
         boost.activate()
         break
       case 'KeyQ':
-        $('#challenge').click()
+        if(!roadRace?.open()) $('#challenge').click()
         break
       case 'KeyK':
         spawn.pin()
@@ -962,7 +997,7 @@ async function start() {
       dy = -Math.sin(tilt)
     let max = Math.min(distance, distance + ((room?.e.hall ? 4.78 : 3.36) - distance) * tight)
     const lower = below(pos.x, pos.z, pos.y)
-    for (const b of kit.colliders) {
+    for (const b of room?.e.floorWalls||kit.colliders) {
       if (!sameLevel(b, lower)) continue
       const x = pos.x - b.x,
         z = pos.z - b.z
@@ -1012,6 +1047,7 @@ async function start() {
   }
   const has = (a, b) => Number(keys.has(a) || keys.has(b))
   function update(dt, time, playing) {
+    roadRace?.update(dt,mode)
     if (activity) {
       field?.suspend()
       activity.update(dt, camera)
@@ -1047,7 +1083,8 @@ async function start() {
       u = v = 0
     }
     if (vehicle && mode !== 2) {
-      rides.drive(dt, v, u, keys.has('Space') || !playing, pedestrians.people)
+      const brake=keys.has('Space') || !playing
+      if(!roadRace?.drive(dt,v,u,brake,pedestrians.people)) rides.drive(dt, v, u, brake, pedestrians.people)
       pos.copy(vehicle.position)
       bodyAngle = vehicle.yaw
       if (performance.now() - lastDrag > 1200 && !touches.size) {
@@ -1102,8 +1139,8 @@ async function start() {
           pos.x = tower.x + lx * scale
           pos.z = tower.z - 4 + lz * scale
         } else {
-          moveWithCollisions(pos, dx, dz, kit.colliders)
-          separatePeople(pos, pedestrians.people, kit.colliders)
+          moveWithCollisions(pos, dx, dz, room?.e.floorWalls||kit.colliders)
+          if(!room?.e.floorWalls)separatePeople(pos, pedestrians.people, kit.colliders)
         }
         if (!permitted(pos.x, pos.z)) {
           if (permitted(x, pos.z)) pos.x = x
@@ -1124,6 +1161,11 @@ async function start() {
       bodyAngle += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt * 26))
     }
     ;({ room, near } = interiors.update(pos, dt, mode === 2))
+    if(bridge){
+      bridge.update(dt,pos)
+      const insideBridge=bridgeRoom(bridge.e,pos)
+      if(insideBridge){room=insideBridge;near=null}
+    }
     services?.remind()
     if (deck) room = { e: tower, x: pos.x - tower.x, z: pos.z - tower.z }
     rides.refresh(pos, mode, room)
@@ -1434,15 +1476,21 @@ async function start() {
     })
     voyage = createVoyage({...options, wash:terrain.wash,team,missions})
     pingPong = createPingPong(options)
+    gymGames = createGymGames(options)
     tennis.setDuels(team.duels)
     pingPong.setDuels(team.duels)
     field=createFieldGames({scene,walker,net:team.net,pos,setPosition,notify,hud})
     team.attachField(field)
+    roadRace=createRoadRace({scene,hud,rides,notify,pos,setMode,colliders:kit.colliders,
+      canOpen:()=>active()&&!vista&&!room&&!deck&&mode!==2&&!activity,
+      hasPassenger:()=>!!team.carpool.guest})
     card=createStudentCard({
       hud,notify,home:()=>life?.home,
       sunrise(){ isNight=evening=false; light() },
       travel(id){
         if(id==='jobs') return $('#missionHub').click()
+        if(id==='study4')return startActivity({id:'libraryLift',level:4})
+        if(id==='makers')return visit(bridge.e,'inside')
         if(id==='sport') return goToAction('bench')
         if(id==='bed'){
           if(life.home){
@@ -1461,6 +1509,7 @@ async function start() {
       }
     })
     const student=card.model
+    maxwell=createMaxwell({scene,entry:entries.find(e=>e.kind==='maxwell'),student,onExit:endActivity,notify})
     dining=createDining({student,scene,entries,walker,camera,pos,notify,end:endActivity,getOutfit:()=>spawn.outfit})
     services=createServices({student,scene,walker,notify,end:endActivity})
     training = createTraining({...options, onComplete(id){student.exercise(12);student.flush();return missions.completeAction(id)}, completed:missions.completed})
@@ -1500,6 +1549,7 @@ async function start() {
     basketball.cancel()
   })
   function dailyEffort(v){
+    if(activity===gymGames)return gymGames.effort
     if(tennis.rally || pingPong.rally)return 1.3
     if(activity)return activity===training && training.exerting ? 1.6 : 0
     if(mode===2||vista||fishing.active||tennis.active)return 0
@@ -1552,7 +1602,7 @@ async function start() {
       loading.classList.add('done')
       canvas.inert = hud.inert = false
       const start = params.get('start')
-      const carType = campus ? branchStart(start, routes.models) : start
+      const carType = campus ? branchStart(start, routes.models) : start==='roadRace'?'m4':start
       const car = traffic.cars.find((v) => v.type === carType && driverSeat(v))
       const bike = campus ? start === 'bike' && cycles.bikes[0] : start === 'scooter' && cycles.scooters[0]
       const beacon = !campus && start === 'beacon'
@@ -1562,6 +1612,9 @@ async function start() {
           stops.findIndex(([name]) => name === starts[start === 'zhihai' ? 'library' : start])
       if (index !== -1) {
         spawn.startAt(index)
+        if (library && ['lobby','study4'].includes(start)) startActivity({id:'libraryLift',level:start==='lobby'?2:4})
+        if (bridge && start==='makers') visit(bridge.e,'inside')
+        if (library && start==='eastSteps')setPosition({x:61,z:4.5,yaw:-Math.PI/2,name:'图书馆 · 东台阶',pitch:-.06})
         if (!campus && start === 'stroll') setPosition(findFriends().destination)
         if (!campus && ['race','walk','football'].includes(start)) field.start(start)
         if (!campus && Object.hasOwn(serviceStarts,start)) {
@@ -1580,6 +1633,11 @@ async function start() {
         if (!campus && start === 'fishing') fishing.start()
         if (start === 'tennis') tennis.start()
         if (gym && start === 'hoops') visit(gym, 'court')
+        if (gym && ['billiards','swim'].includes(start)){
+          visit(gym,{id:start,x:start==='swim'?16.8:-16.8,stand:-2.45})
+          interiors.update(pos,.1,false)
+          startActivity(nearbyActivity())
+        }
         if (gym && start === 'pingpong') {
           visit(gym, stations[1])
           interiors.update(pos, .1, false)
@@ -1606,6 +1664,7 @@ async function start() {
             setPosition(point)
             rides.refresh(pos, 0, false)
             interact()
+            if(!campus && start==='roadRace') roadRace.open()
           }
         }
         if (!campus && start === 'zhihai') {

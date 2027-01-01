@@ -419,7 +419,10 @@ export function grounds(scene, kit, data, model = null) {
   for (let i = 0; i < 74; i++) flora.shrub(-15.6 + rand() * 25, 287.25, 0.87 + rand() * 0.79)
   for (let i = 0; i < 16; i++) {
     tree(-35.8, -60 + i * 7, 6 + rand() * 2, 'camphor')
-    if (i < 12) tree(41, -60 + i * 7, 7 + rand() * 2.5, 'camphor')
+    if (i < 12) {
+      const z=-60+i*7, h=7+rand()*2.5
+      if(Math.abs(z-4.5)>6.9) tree(41, z, h, 'camphor')
+    }
   }
   for (let [x, z] of [
     [197, 150],
@@ -550,7 +553,7 @@ export function grounds(scene, kit, data, model = null) {
     surfaces.add(g)
   }
   function surfaceHeight(x, z, altitude) {
-    if (Math.abs(x) <= 32.5 && Math.abs(z) <= 51.5 && !underLibrary(x, z)) {
+    if (Math.abs(x) <= 50 && Math.abs(z) <= 51.5 && !underLibrary(x, z)) {
       const deck = libraryHeight(x, z)
       if (deck !== undefined) return deck + pavilionHeight(x, z)
     }
