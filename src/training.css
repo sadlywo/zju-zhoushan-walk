@@ -1,0 +1,108 @@
+#trainingUI {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  touch-action: none;
+  background: linear-gradient(#09223966, transparent 24%, transparent 70%, #08172c6e);
+  --aqua: #68ebc6;
+  font-variant-numeric: tabular-nums;
+}
+#trainingUI [hidden] { display: none }
+#trainingUI :is(.tr-title, .tr-tray, .tr-menu button) {
+  border: 1px solid #d5f2ff33;
+  border-radius: 19px;
+  background: #10293def;
+  box-shadow: 0 8px 20px #061e3325;
+}
+.tr-title, .tr-menu, .tr-tray, .tr-pads, .tr-cue {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.tr-title, .tr-menu {
+  position: absolute;
+  top: max(var(--edge), env(safe-area-inset-top));
+}
+.tr-title { left: var(--edge); padding: 12px 19px; gap: 20px }
+.tr-title strong { display: block; font-size: 19px; margin-top: 2px }
+.tr-title small { color: #a8c2d6; font-size: 12px; letter-spacing: .09em }
+.tr-title b { color: var(--aqua); font-size: 21px; white-space: nowrap }
+.tr-menu { right: var(--edge) }
+.tr-menu button { height: 40px; padding: 0 16px }
+.tr-tray {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(588px, 95%);
+  bottom: max(var(--edge), env(safe-area-inset-bottom));
+  padding: 14px 16px 14px 23px;
+  gap: 24px;
+}
+.tr-timing { flex: 1 }
+.tr-cue { justify-content: space-between; font-weight: 650; font-size: 15px }
+.tr-cue em { color: #ffda93; font-size: 13px; font-style: normal }
+.tr-scale {
+  position: relative;
+  height: 11px;
+  margin: 11px 0 5px;
+  border-radius: 10px;
+  background: #465d73;
+}
+.tr-scale div { position: absolute; height: 100%; background: #25bb97 }
+.tr-scale div:before {
+  content: '';
+  position: absolute;
+  inset: 0 28%;
+  background: var(--aqua);
+}
+.tr-scale i {
+  position: absolute;
+  width: 5px;
+  height: 21px;
+  border-radius: 8px;
+  transform: translate(-50%, -5px);
+  background: white;
+  box-shadow: 0 1px 5px #063555cc;
+}
+#trainingUI.in-zone .tr-cue span { color: var(--aqua) }
+#trainingUI.in-zone .tr-scale div { box-shadow: 0 0 16px #30f0c190 }
+.tr-pads button {
+  height: 50px;
+  padding: 0 15px;
+  background: #29445a;
+  color: #d3e2ee;
+  border-radius: 12px;
+  font-weight: 700;
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+.tr-pads button.tr-next, #trainNext { color: #0b302d; background: var(--aqua) }
+.tr-pads button:disabled { opacity: .58 }
+.tr-pads kbd { color: inherit; border-color: currentColor }
+#trainingUI[data-phase="work"] button.tr-next { background: #ffdb93 }
+@media (pointer:coarse) {
+  #trainingUI kbd { display: none }
+}
+@media (max-width: 600px) {
+  .tr-title, .tr-menu { top: max(10px, env(safe-area-inset-top)) }
+  .tr-title { left: 9px; padding: 9px 12px; gap: 9px }
+  .tr-title > div { max-width: calc(100vw - 219px) }
+  .tr-title strong { font-size: 14px }
+  .tr-title b { font-size: 15px }
+  .tr-title small { font-size: 10px }
+  .tr-menu { right: 9px; gap: 4px }
+  .tr-menu button { padding: 0 11px; font-size: 12px }
+  .tr-tray { flex-direction: column; gap: 13px; padding: 17px }
+  .tr-timing, .tr-pads { width: 100% }
+  .tr-pads button { flex: 1 }
+  .tr-cue { font-size: 14px }
+}
+@media (max-height: 500px) {
+  .tr-title { padding: 7px 15px }
+  .tr-title strong { font-size: 15px }
+  .tr-title small { display: none }
+  .tr-tray { gap: 15px; padding: 10px 14px; bottom: max(7px, env(safe-area-inset-bottom)) }
+  .tr-pads button { height: 41px }
+  .tr-scale { margin-top: 6px; height: 8px }
+  .tr-cue { font-size: 13px }
+}

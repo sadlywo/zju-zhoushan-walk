@@ -73,7 +73,7 @@ test('海工楼两侧门与庭院、正门实验室连通，可绕过正门进�
 })
 test('教育超市入口、各货架通道、冷柜与收银区可往返，保留龙泉南楼原入口', () => {
   const e = entries.find((e) => e.kind === 'market')
-  assert(Math.abs(2 * e.half * e.d - 269) < 0.1)
+  assert(Math.abs(2 * e.half * e.d - 355.6872) < 0.1)
   const walk = start(e)
   assert(walk(e, 0, -2.74))
   for (const x of [-7.2, -3.74, 0, 3.74, 7.2]) {
@@ -83,6 +83,13 @@ test('教育超市入口、各货架通道、冷柜与收银区可往返，保�
     assert.equal(roomName(e, x, -12.4), '冷藏饮品')
     walk(e, 0, -12.4)
   }
+  walk(e, 0, -4.36)
+  walk(e, 0, -13)
+  walk(e, 4.41, -13)
+  assert(walk(e, 4.41, -15.28))
+  assert.equal(roomName(e,4.41,-15.28),'库迪小站')
+  walk(e, 4.41, -13)
+  walk(e, 0, -13)
   walk(e, 0, -4.36)
   walk(e, -4.79, -4.36)
   assert.equal(roomName(e, -4.79, -4.36), '收银区')

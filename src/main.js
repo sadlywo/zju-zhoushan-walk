@@ -1,5 +1,10 @@
 import { below, sameLevel, grade } from './garage.js'
 import { inDonghai } from './donghai.js'
+import { canBoard, inHarbor, harbor } from './harbor.js'
+import { createVoyage } from './voyage.js'
+import { teamPlay } from './teamPlay.js'
+import { oceanRoute } from './expedition.js'
+import { instructor, nearInstructor } from './contacts.js'
 import { zhihaiDoor } from './libraryBase.js'
 import { createBoost } from './boost.js'
 import { createMissions } from './missions.js'
@@ -44,7 +49,16 @@ import { gym as gymLayout, gymCourt, gymFloor, gymStart, gymUpstairs } from './g
 import { buildPerimeter } from './perimeter.js'
 import { branchPerimeter } from './branchPerimeter.js'
 import { createWalker, moveWithCollisions } from './walker.js'
-import { starts, stops as homeStops, STONE } from './locations.js'
+import { starts, stops as homeStops, STONE, CHOIR } from './locations.js'
+import { stations, closestStation } from './gymFloor.js'
+import { createPingPong } from './pingPong.js'
+import { createFieldGames } from './fieldGames.js'
+import { createDining } from './dining.js'
+import { createStudentCard } from './studentCard.js'
+import { createServices, serviceStarts } from './services.js'
+import { createTraining } from './training.js'
+import { createChoir, choirStage } from './choir.js'
+import { createSnakes, snakeStart } from './snakes.js'
 import { setupMap, $, icon, notify } from './ui.js'
 
 import { chooseCampus } from './branches/campus.js'
@@ -67,7 +81,7 @@ const search = location.search || document.documentElement.dataset.launch || ''
 const campus = chooseCampus(search, [xixi, huajiachi, zhijiang])
 const data = campus?.data ?? northCampusRoutes(osm)
 const stops = campus?.stops ?? homeStops
-const frameBounds = campus?.frame ?? { left: -280, right: 452, top: -500, bottom: 503, x: 64, z: 0 }
+const frameBounds = campus?.frame ?? { left: -450, right: 860, top: -500, bottom: 1610, x: 64, z: 0 }
 const maxDrone = campus ? Math.min(1600, campus.frame.size * 1.07) : 945
 if (campus) labelCampus(campus)
 const clamp = T.MathUtils.clamp
@@ -182,6 +196,7 @@ async function start() {
   if (!campus) {
     addCampusDetails(scene, kit, data, ground)
     buildSpiritStone(kit)
+    choirStage(kit, surfaceHeight)
   }
   await loader.phase('正在准备校园交通…')
   const traffic = createTraffic(scene, kit, data, surfaceHeight, routes)
@@ -248,7 +263,8 @@ async function start() {
       basketball.drop()
       social?.cancel()
       walkingYaw = yaw
-      fly.set(frameBounds.x, 0, frameBounds.z)
+      if (!campus && pos.z>500) fly.set(pos.x,0,pos.z)
+      else fly.set(frameBounds.x, 0, frameBounds.z)
       drone = maxDrone
       yaw = campus ? 0 : 0.11
       pitch = campus ? -1.33 : -1.22
@@ -322,7 +338,13 @@ async function start() {
     pitch = campus ? stops[i][5] ?? -0.08 : [
       -0.064, 0.068, -0.025, -0.255, 0.027, -0.267, 0, 0.04, 0.02, -0.048, -0.112, 0.025, 0.09, -0.09, -0.126,
       0.023, 0.023, -0.09, -0.19, -.15, -.065,
-    ][i]
+    ][i] ?? -.12
+    if (!campus && name===harbor[0]) {
+      distance = 10
+      pitch = -.18
+      camera.fov = camera.aspect<1 ? 77 : 64
+      camera.updateProjectionMatrix()
+    }
     if (!campus && i === 3 && camera.aspect < 0.85) {
       pitch = -0.23
       camera.fov = 67
@@ -335,7 +357,7 @@ async function start() {
     }
     normalFov = camera.fov
     map(pos.x, pos.z, yaw, true)
-    if (loading.classList.contains('done') && !(campus && i === 0)) notify('已到达 · ' + name)
+    if (loading.classList.contains('done') && !(campus && i === 0) && name!==harbor[0]) notify('已到达 · ' + name)
   }
   function visit(e, where) {
     clearTraveller()
@@ -348,6 +370,32 @@ async function start() {
     pitch = jumpUp ? -0.19 : bay ? -0.14 : -0.09
     distance = exit ? 4.72 : 5.3
     speed = 0
+    if (!campus && !exit && (where?.point || (bay && e.kind==='canteen'))) {
+      const [u,v,heading=0] = where.point || (bay<0 ? [-3.6,-3.2,-1.19] : [4.55,-7.7,0])
+      setMode(1)
+      yaw=bodyAngle=heading-e.rot
+      pitch=-.13
+      const [x,z]=pointAt(e,u,v)
+      pos.set(x,e.base,z)
+      room={e,x:u,z:v}
+      near=null
+      tight=1
+      interiors.update(pos,0,false)
+      map(x,z,yaw,true,room)
+      return
+    }
+    if (e.gym && (bay || where?.id)) {
+      const station = where.id ? where : stations[bay < 0 ? 1 : 3]
+      const u = station.x, v = station.stand
+      const [x,z] = pointAt(e,u,v)
+      pos.set(x, gymFloor(e,u,v), z)
+      room = {e, x:u, z:v}
+      near = null
+      tight = 1
+      pitch = -.17
+      map(x,z,yaw,true,room)
+      return
+    }
     if (e.gym && where === 'court') {
       const start = gymStart(e)
       pos.set(start.x, start.y, start.z)
@@ -503,8 +551,65 @@ async function start() {
     rides.refresh(pos, 0, false)
     interact()
   }
+  let activity, pingPong, training, choir, snakes, voyage, team, field, dining, services, card
+  function goToAction(id) {
+    if (oceanRoute.includes(id)) return travelTo(stops.indexOf(harbor))
+    if (id === 'stroke') return life.go('cat', life.firstCat)
+    visit(gym, stations.find(s => s.id === id))
+  }
+  function actionGoal(id) {
+    if (oceanRoute.includes(id)) return {x:harbor[1],z:harbor[2],label:'登上紫金港号'}
+    if (id === 'stroke') {
+      const {x, z} = life.firstCat.root.position
+      return {x, z, label:'摸摸金桔'}
+    }
+    const s = stations.find(s => s.id === id)
+    const [x,z] = pointAt(gym,s.x,s.stand)
+    return {x,z,label:s.name}
+  }
+  function nearbyActivity() {
+    if (campus || mode === 2 || rides.vehicle || deck || basketball.playing || leap.airborne) return
+    if (!room && nearInstructor(pos)) return {id:'instructor',name:'请教林老师'}
+    if (!room && canBoard(pos.x,pos.z)) return {id:'zijin',name:team?.session.count?'登船加入队友':'驾驶紫金港号'}
+    if (!room && Math.hypot(pos.x-CHOIR.x,pos.z-CHOIR.z) < 3.6)
+      return {id:'choir',name:'合唱校歌'}
+    return dining?.spot(room) || services?.spot(room) || closestStation(room)
+  }
+  function startActivity(spot) {
+    if (activity || !spot) return
+    if (spot.id==='instructor') return missions.welcome({contact:instructor})
+    if (spot.point) return visit(room.e,spot)
+    if (spot.id==='books'||spot.id==='shop') return card.open(spot.id)
+    clearTraveller()
+    endPortrait()
+    touches.clear()
+    stick.onlostpointercapture()
+    activity = spot.id === 'carpool' ? team.carpool : spot.id === 'zijin' ? voyage : spot.id === 'choir' ? choir : spot.id === 'pingpong' ? pingPong
+      : spot.id === 'canteen' ? dining : spot.service ? services : training
+    hud.inert = true
+    document.body.classList.add('activity')
+    walker.root.visible = activity === training
+    camera.near = .035
+    camera.updateProjectionMatrix()
+    activity.start(activity === pingPong ? spot.x : activity === services ? spot : spot.id)
+  }
+  function endActivity() {
+    const last = activity
+    if (!last) return
+    activity = null
+    last.stop()
+    keys.clear()
+    hud.inert = false
+    document.body.classList.remove('activity')
+    walker.root.visible = true
+    setMode(0)
+    if (last===voyage) notify('已返回惠民桥码头 · 按 E 再次登船')
+    if (last === training && missions.mainHint) notify(missions.mainHint)
+  }
   function interact() {
     if (mode === 2 || leap.airborne || !active()) return
+    const spot = nearbyActivity()
+    if (spot) return startActivity(spot)
     if (!rides.vehicle && !basketball.playing && life?.interact()) return
     if (!rides.vehicle && (basketball.playing || basketball.label) && basketball.interact()) {
       social.cancel()
@@ -569,7 +674,7 @@ async function start() {
       visit(room.e, upstairs() ? 'inside' : 'court')
   }
   function bedroomOffset() {
-    return room?.e.residence && room.z < -11.85 ? 2 : 0
+    return room?.e.residence && room.z < -11.85 ? (room.e.twinDepth && room.z < -15.19 ? 4 : 2) : 0
   }
   function visitSide(i) {
     if (leap.airborne || basketball.playing || upstairs()) return
@@ -581,7 +686,9 @@ async function start() {
   function refreshAction() {
     let label = ''
     if (mode !== 2 && !basketball.playing && !leap.airborne) {
-      if (life?.label) label = life.label
+      const spot = nearbyActivity()
+      if (spot) label = spot.name
+      else if (life?.label) label = life.label
       else if (basketball.label || rides.label) label = basketball.label || rides.label
       else if (fishingSpot()) label = '开始垂钓'
       else if (tennisSpot()) label = '网球单打'
@@ -662,6 +769,15 @@ async function start() {
   }
   window.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return
+    if (activity) {
+      if (document.querySelector('dialog[open]')) return
+      if ((activity===voyage || activity===dining || activity===services) && activity.key?.(e)) return
+      if (!e.repeat && (e.code === 'Escape' || e.code === 'KeyE')) {
+        e.preventDefault()
+        endActivity()
+      }
+      return
+    }
     if (vista && e.code !== 'KeyP') {
       endVista()
       if (e.code === 'Escape' || e.code === 'KeyE') return
@@ -687,6 +803,9 @@ async function start() {
         break
       case 'KeyC':
         spawn.open()
+        break
+      case 'KeyZ':
+        if (card && !basketball.playing && !rides.vehicle?.kayak) card.open()
         break
       case 'KeyI':
         if (life && !basketball.playing && !rides.vehicle?.kayak) $('#lifeToggle').click()
@@ -886,12 +1005,32 @@ async function start() {
     return (
       inside(x, z, data.boundary) ||
       inDonghai(x, z) ||
+      inHarbor(x,z) ||
       inNorthPlaza(x, z) ||
       (z >= 290 && z < 331 && x > -42 && x < 36)
     )
   }
   const has = (a, b) => Number(keys.has(a) || keys.has(b))
   function update(dt, time, playing) {
+    if (activity) {
+      field?.suspend()
+      activity.update(dt, camera)
+      if (!activity) return
+      missions.update(dt, {active:false})
+      if (activity===voyage) {
+        sun.position.sub(sun.target.position)
+        sun.target.position.copy(voyage.position)
+        sun.position.add(sun.target.position)
+        fill.intensity = 0
+        waterUpdate(time,camera)
+      } else if (activity === choir || activity === team?.carpool) {
+        waterUpdate(time, camera)
+        pedestrians.update(dt, camera)
+        traffic.update(dt, pos, camera, pedestrians.people)
+      }
+      night.update(camera)
+      return
+    }
     let u = has('KeyD', 'ArrowRight') - has('KeyA', 'ArrowLeft') + joy.x
     let v = has('KeyW', 'ArrowUp') - has('KeyS', 'ArrowDown') - joy.y
     if (!playing) {
@@ -929,7 +1068,8 @@ async function start() {
     )
     const fast = keys.has('ShiftLeft') || keys.has('ShiftRight') || run || boosted
     const maxSpeed = mode === 2 ? (fast ? 175 : 78) : !fast ? 2.05 : room ? 5.25 : boosted ? 15.5 : 8.2
-    const t = maxSpeed / Math.max(1, n)
+    const t = maxSpeed * (fast && !vehicle && mode !== 2 ? card?.model.stamina ?? 1 : 1) / Math.max(1, n)
+    const stride = field?.update(dt,{enabled:playing&&!vehicle&&!room&&!deck&&mode!==2&&!basketball.playing&&!selfie,forward:v,fast,yaw,speed})
     desired.set((u * c + v * s) * t, (u * s - v * c) * t)
     // Short acceleration and braking phases avoid instantaneous changes in stride.
     const gain = mode === 2 ? 25 : leap.airborne ? 3.8 : n < 0.04 ? 18 : fast ? 8.4 : 13
@@ -939,7 +1079,14 @@ async function start() {
     if (room && !deck) velocity.clampLength(0, 5.25)
     const dx = velocity.x * dt + (kick ? Math.sin(kick.angle) * kick.advance : 0),
       dz = velocity.y * dt - (kick ? Math.cos(kick.angle) * kick.advance : 0)
-    if ((dx || dz) && playing) {
+    if (stride) {
+      velocity.set(0,0)
+      pos.x=stride.x
+      pos.z=stride.z
+      bodyAngle=yaw=stride.yaw
+      speed=stride.speed
+      lastMove=time
+    } else if ((dx || dz) && playing) {
       lastMove = time
       if (mode === 2) {
         fly.x = clamp(fly.x + dx, frameBounds.left, frameBounds.right)
@@ -977,6 +1124,7 @@ async function start() {
       bodyAngle += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt * 26))
     }
     ;({ room, near } = interiors.update(pos, dt, mode === 2))
+    services?.remind()
     if (deck) room = { e: tower, x: pos.x - tower.x, z: pos.z - tower.z }
     rides.refresh(pos, mode, room)
     pos.y = surfaceHeight(pos.x, pos.z, pos.y) + 0.005
@@ -1172,6 +1320,7 @@ async function start() {
       vehicle?.kayak ? vehicle : null,
       leap,
     )
+    field?.pose(dt)
     if (selfie) {
       head.getWorldPosition(focus)
       focus.y += 0.046
@@ -1189,6 +1338,9 @@ async function start() {
       .multiplyScalar(mult)
       .add(sun.target.position)
     pedestrians.update(dt, camera)
+    snakes?.update(dt,pos)
+    choir?.idle(dt,pos)
+    voyage?.idle(dt,camera)
     traffic.update(dt, pos, camera, pedestrians.people)
     cycles.update(dt, pos, camera, pedestrians.people)
     social.draw(camera, yaw, mode !== 2 && !vehicle && !basketball.playing, rides.nearby)
@@ -1269,11 +1421,53 @@ async function start() {
   const missionFactory = campus ? createAdventures : createMissions
   const missions = missionFactory({
     hud, travelTo, setPosition, rides, kayaking, notify, scene, surfaceHeight, campus,
-    startFishing: () => fishing.start(), startPaddling,
-    setNight, setBeacon: lighthouse?.setBeacon,
+    startFishing: () => fishing.start(), startPaddling, goToAction, actionGoal,
+    setNight, setBeacon: lighthouse?.setBeacon, pay: job => card.model.mission(job),
   })
   if (!campus) {
+    const options = {scene, entry:gym, walker, notify, onExit:endActivity}
+    team = teamPlay({scene,walker,spawn,map,missions,notify})
+    team.carpool.attach({
+      pos, rides, traffic, walls:kit.colliders, setPosition, surfaceHeight,
+      canBoard:()=>active()&&!vista&&!room&&!deck&&!leap.airborne&&!basketball.playing&&!rides.vehicle&&mode!==2&&!tennis.active&&!fishing.active&&!activity,
+      onBoard:()=>startActivity({id:'carpool'}),onExit:endActivity,
+    })
+    voyage = createVoyage({...options, wash:terrain.wash,team,missions})
+    pingPong = createPingPong(options)
+    tennis.setDuels(team.duels)
+    pingPong.setDuels(team.duels)
+    field=createFieldGames({scene,walker,net:team.net,pos,setPosition,notify,hud})
+    team.attachField(field)
+    card=createStudentCard({
+      hud,notify,home:()=>life?.home,
+      sunrise(){ isNight=evening=false; light() },
+      travel(id){
+        if(id==='jobs') return $('#missionHub').click()
+        if(id==='sport') return goToAction('bench')
+        if(id==='bed'){
+          if(life.home){
+            life.go('home',life.home)
+            return card.open('sleep')
+          }
+          life.go('desk',entries.find(e=>e.kind==='dorm'))
+          ;({room,near}=interiors.update(pos,0,false))
+          life.update(0,room,true,true)
+          return life.open('home')
+        }
+        const [kind,...point]=serviceStarts[id]
+        visit(entries.find(e=>e.kind===kind),{point})
+        const target = nearbyActivity()
+        if(target) notify('按 E · '+target.name)
+      }
+    })
+    const student=card.model
+    dining=createDining({student,scene,entries,walker,camera,pos,notify,end:endActivity,getOutfit:()=>spawn.outfit})
+    services=createServices({student,scene,walker,notify,end:endActivity})
+    training = createTraining({...options, onComplete(id){student.exercise(12);student.flush();return missions.completeAction(id)}, completed:missions.completed})
+    choir = createChoir({...options, surfaceHeight})
+    snakes = createSnakes(scene,surfaceHeight)
     life = createCampusLife({
+      onPet: () => {student.pet();return missions.completeAction('stroke')},
       scene, camera, hud, pos, entries, makeCat: await catsReady, setPosition, visit, notify,
       prepare() {
         keys.clear()
@@ -1282,10 +1476,7 @@ async function start() {
         endPortrait()
         social.cancel()
       },
-      rest() {
-        $('#time').click()
-        notify('休息好了 · ' + (isNight ? '夜间' : evening ? '黄昏' : '晴昼'))
-      },
+      rest() { card.open('sleep') },
     })
   }
   const params = new URLSearchParams(search)
@@ -1308,15 +1499,31 @@ async function start() {
     velocity.set(0, 0)
     basketball.cancel()
   })
+  function dailyEffort(v){
+    if(tennis.rally || pingPong.rally)return 1.3
+    if(activity)return activity===training && training.exerting ? 1.6 : 0
+    if(mode===2||vista||fishing.active||tennis.active)return 0
+    if(v) return !v.scooter && (v.bike || v.kayak) ? Math.min(1.2,Math.abs(v.speed)/4) : 0
+    if(field.gesture||leap.airborne||basketball.aiming)return 1
+    return speed>2.3 ? Math.min(1.55,.66+speed/20) : speed>.45 ? .23 : 0
+  }
+  function updateCrew(dt,paused=false){
+    team?.update(dt,camera,voyage,{
+      vehicle:rides.vehicle,pos,yaw:bodyAngle,speed,gesture:social.action||field?.gesture,leap,
+      inside:!!room,quiet:services?.privateReading,paused
+    })
+  }
   function frame(now) {
     if (stopped) return
     const delta = (now - previous) / 1000
     const dt = clamp(delta, 0.001, 0.1)
     previous = now
+    if(!document.hidden)voyage?.tick(dt,!!document.querySelector('dialog[open]'))
     if (document.hidden || document.querySelector('dialog[open]')) {
       basketball.cancel()
       keys.clear()
       velocity.set(0, 0)
+      if (!document.hidden && team?.carpool.guest) updateCrew(dt,true)
       if (!document.hidden && $('#start').open) spawn.draw(dt)
       if (!document.hidden && $('#atlas').open) drawMap()
       requestAnimationFrame(frame)
@@ -1325,6 +1532,12 @@ async function start() {
     if (!hud.inert) sample(now, delta)
     elapsed += dt
     update(dt, elapsed, !hud.inert && !vista && !fishing.active && !tennis.active)
+    if(card){
+      const v=rides.vehicle
+      card.model.tick(dt,dailyEffort(v),v?.scooter && mode!==2?Math.abs(v.speed)*3.6:0,team.carpool.sharing)
+      card.refresh()
+    }
+    updateCrew(dt)
     render()
     if (photo) {
       photo = false
@@ -1341,7 +1554,7 @@ async function start() {
       const start = params.get('start')
       const carType = campus ? branchStart(start, routes.models) : start
       const car = traffic.cars.find((v) => v.type === carType && driverSeat(v))
-      const bike = campus && start === 'bike' && cycles.bikes[0]
+      const bike = campus ? start === 'bike' && cycles.bikes[0] : start === 'scooter' && cycles.scooters[0]
       const beacon = !campus && start === 'beacon'
       const living = life && ['cats','dorm','album','home'].includes(start)
       const index = beacon || car || bike || living || start === 'south' || start === 'gate' || start === campus?.id ? 0 :
@@ -1350,6 +1563,13 @@ async function start() {
       if (index !== -1) {
         spawn.startAt(index)
         if (!campus && start === 'stroll') setPosition(findFriends().destination)
+        if (!campus && ['race','walk','football'].includes(start)) field.start(start)
+        if (!campus && Object.hasOwn(serviceStarts,start)) {
+          const [kind,...point]=serviceStarts[start]
+          const e=entries.find(entry=>entry.kind===kind)
+          if (e.twinDepth) life.go('tour',e,dormRooms(kind)[4])
+          else visit(e,{point})
+        }
         if (living) {
           if (start === 'cats') life.go('cat',life.firstCat)
           else if (start === 'album') life.open('album')
@@ -1360,6 +1580,26 @@ async function start() {
         if (!campus && start === 'fishing') fishing.start()
         if (start === 'tennis') tennis.start()
         if (gym && start === 'hoops') visit(gym, 'court')
+        if (gym && start === 'pingpong') {
+          visit(gym, stations[1])
+          interiors.update(pos, .1, false)
+          startActivity(stations[1])
+        }
+        if (gym && ['bench','deadlift','row','squat'].includes(start)) goToAction(start)
+        if (!campus && ['fitness','pet'].includes(start)) missions.startMain(start)
+        if (!campus && start==='expedition') {
+          missions.startMain('ocean',true)
+          startActivity(nearbyActivity())
+        }
+        if (!campus && start==='term') card.open()
+        if (!campus && start==='crew') team.net.open()
+        if (!campus && (start === 'choir' || start === 'zijin')) startActivity(nearbyActivity())
+        if (!campus && start === 'snake') {
+          const [x,z,yaw] = snakeStart
+          setPosition({x,z,yaw,name:'草地访客',pitch:-.53})
+          setMode(1)
+          pitch = -.56
+        }
         if (car || bike) {
           const point = rides.getPoint(!!bike, car || bike)
           if (point) {

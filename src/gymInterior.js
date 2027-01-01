@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { canvasMap } from './kit.js'
 import { gym } from './gym.js'
+import { groundFloor } from './gymFloor.js'
 
 const navy = 0x163c60, blue = 0x255f8d, gold = 0xe7a540, steel = 0x445565, ivory = 0xece7dc
 const both = [-1, 1]
@@ -40,6 +41,7 @@ export function gymScoreboard(scene, court, angle) {
 // All components are batched with the existing interior. Only the score display
 // changes during play.
 export function buildGym(k, m, label) {
+  groundFloor(k, m, label)
   const { box: b, obstacle: hit } = k
   const metal = new T.MeshLambertMaterial({ color: steel })
   function strut(x, y, z, endX, endY, endZ, width) {

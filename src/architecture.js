@@ -7,7 +7,7 @@ import * as T from 'three'
 import { local, PI, random } from './kit.js'
 import { northGate } from './northGate.js'
 import { towerSite } from './lighthouse.js'
-import { gymShell } from './gym.js'
+import { gym as gymDimensions, gymShell } from './gym.js'
 
 export function architecture(kit, data, ground, towerModel = null, landmark = null) {
   const fittedRails = !!landmark?.getObjectByName('living')
@@ -40,9 +40,12 @@ export function architecture(kit, data, ground, towerModel = null, landmark = nu
     // The first storey has physical door openings. Each wing remains solid
     // beyond the visitor rooms, with a clear route into the courtyard where present.
     const link = mode === 'link' || mode === 'engineeringSide'
-    // Carve a ground-floor shop into the eastern wing of Longquan South.
-    // Its own glazed front and sliding doors replace the first-storey windows.
-    const market = name === '龙泉南楼' && { offset: 20.48, half: 8.91, depth: 15.1 }
+    // Ground-floor shopfronts open on the pedestrian paths between residences.
+    const units = name === '龙泉南楼'
+      ? [['教育超市', 'market', 20.48, 8.91, 19.96]]
+      : name === '遵义南楼'
+        ? [['菜鸟驿站', 'parcel', -20.5, 8.6, 12.6], ['自助洗衣房', 'laundry', 20.5, 8.6, 12.6]]
+        : []
     const hall = { 圆池馆: 'round', 近海馆: 'coastal', 水声馆: 'acoustic' }[name]
     const gym = name === '体育馆'
     if (hall) {
@@ -88,8 +91,12 @@ export function architecture(kit, data, ground, towerModel = null, landmark = nu
                 海际酒店: 'hotel',
                 县工委旧址: 'history',
               }[name] || 'lab'
-      const half = link ? 4.8 : 10.6
+      const dining = kind === 'canteen'
+      const twinDepth = kind === 'dorm3' || kind === 'dorm4' ? 18.32 : 0
+      const half = gym ? gymDimensions.half : link ? 4.8 : dining ? 14 : 10.6
       register(name, x, z, rot, d, kind, passage || link, half, level + 0.064)
+      if (dining) Object.assign(entries.at(-1), { d: 23, openPlan: true })
+      if (twinDepth) entries.at(-1).twinDepth = twinDepth
       const fill = (lo, hi, near, far) => {
         const W = hi - lo,
           D = far - near,
@@ -107,20 +114,25 @@ export function architecture(kit, data, ground, towerModel = null, landmark = nu
         entries.at(-1).gym = true
         gymShell(w, d, h, half, fill, part, brick)
       } else {
-        fill(-w / 2, -half, 0, d)
-        if (market) {
-          const { offset, half: radius, depth } = market
-          fill(half, offset - radius, 0, d)
-          fill(offset + radius, w / 2, 0, d)
+        for (const side of [-1,1]) {
+          const unit = units.find(([, , u]) => Math.sign(u) === side)
+          const lo = side < 0 ? -w/2 : half, hi = side < 0 ? -half : w/2
+          if (!unit) {
+            fill(lo, hi, 0, d)
+            continue
+          }
+          const [label, type, offset, radius, depth] = unit
+          fill(lo, offset - radius, 0, d)
+          fill(offset + radius, hi, 0, d)
           fill(offset - radius, offset + radius, depth, d)
           const [cx, cz] = local(x, z, rot, offset, (d - depth) / 2)
-          register('教育超市', cx, cz, rot, depth, 'market', false, radius)
-        } else fill(half, w / 2, 0, d)
+          register(label, cx, cz, rot, depth, type, false, radius)
+        }
         if (!link) {
           if (passage) {
             fill(-half, -2.22, 15.25, d)
             fill(2.22, half, 15.25, d)
-          } else fill(-half, half, 15.25, d)
+          } else fill(-half, half, dining ? 23 : twinDepth || 15.25, d)
         }
         part(0, (h + 4) / 2, 0, w, h - 4, d, brick, color)
       }
@@ -163,12 +175,12 @@ export function architecture(kit, data, ground, towerModel = null, landmark = nu
           front(u - ww / 2 - 0.31, (h + 3.4) / 2, 0.19, 0.38, h - 5.2, 0.4, brick)
         }
         for (let j = 0; j < floors; j++) {
-          if (market && !side && !j && Math.abs(u - market.offset) < market.half + ww / 2) continue
+          if (!side && !j && units.some(([, , shift, size]) => Math.abs(u - shift) < size + ww / 2)) continue
           if (
             j === 0 &&
             name &&
             (side === 0 || (side === 2 && (passage || link))) &&
-            Math.abs(u) < (link ? 6.45 : 12.15)
+            Math.abs(u) < (gym ? gymDimensions.half + ww / 2 : link ? 6.45 : name === '知味馆' ? 14 + ww / 2 : 12.15)
           )
             continue
           const lobby = j === 0,
@@ -226,7 +238,8 @@ export function architecture(kit, data, ground, towerModel = null, landmark = nu
         }
         for (let i = 0; i < n; i++) {
           const u = bay * (i - (n - 1) / 2)
-          if (name && (side === 0 || (side === 2 && passage)) && Math.abs(u) < 12.15) continue
+          if (!side && units.some(([, , shift, size]) => Math.abs(u - shift) < size + bay / 2)) continue
+          if (name && (side === 0 || (side === 2 && passage)) && Math.abs(u) < (name==='知味馆'?15.5:12.15)) continue
           const span = bay * 0.68 + 0.45
           front(u, 3.64, 0.29, span, 0.16, 0.36, white)
           for (const s of [-1, 1]) front(u + span * 0.48 * s, 2.18, 0.28, 0.12, 2.8, 0.16, trim)

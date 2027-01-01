@@ -1,3 +1,4 @@
+import { coffeeBar } from './serviceRooms.js'
 // One open shop floor in the Longquan student residence. All dimensions
 // are relative to the glass threshold, with the cold cabinets at the back.
 export function buildMarket(k, m, entry) {
@@ -104,17 +105,42 @@ export function buildMarket(k, m, entry) {
           const tint = paint[(Math.floor(j / 4) + i * 3 + r * 5) % paint.length]
           const h = 0.153 + 0.027 * ((i + r + Math.floor(j / 4)) % 4)
           const u = x + s * 0.338
-          B(u, y + h * 0.5 + 0.026, p, 0.284, h, 0.221, tint)
-          B(u + s * 0.143, y + h * 0.55 + 0.026, p, 0.009, h * 0.294, 0.174, cream)
-          if (i === 3) B(u, y + h + 0.043, p, 0.087, 0.04, 0.089, green)
+          const base=y+.024
+          if(i===0) {
+            // Paper noodle cups with flared rims and a foil edge.
+            C(u,base+.083,p,.108,.074,.166,tint,10)
+            C(u,base+.166,p,.115,.116,.018,cream,10)
+            C(u,base+.181,p,.094,.096,.01,tint,10)
+            B(u+s*.095,base+.097,p,.009,.048,.089,cream)
+          } else if (i===1) {
+            // Crimped packets with a stripe and flavour panel.
+            B(u,base+.122,p,.119,.205,.203,tint)
+            for(const v of [.023,.23])B(u,base+v,p,.052,.029,.217,cream)
+            B(u+s*.061,base+.152,p,.008,.048,.179,cream)
+            B(u+s*.064,base+.093,p,.008,.044,.081,0xf2bd55)
+          } else if (i===2) {
+            for(let n=0;n<3;n++) {
+              B(u,base+.036+n*.069,p,.25,.059,.194,white)
+              B(u,base+.068+n*.069,p,.262,.009,.199,tint)
+              B(u+s*.129,base+.036+n*.069,p,.012,.065,.199,tint)
+              B(u+s*.136,base+.037+n*.069,p-.051,.011,.026,.047,cream)
+            }
+          } else {
+            C(u,base+.093,p,.071,.075,.186,tint,10)
+            C(u,base+.197,p,.033,.071,.034,tint,10)
+            C(u,base+.226,p,.026,.026,.03,green,8)
+            B(u+s*.019,base+.245,p,.091,.016,.028,cream)
+            B(u+s*.072,base+.098,p,.008,.074,.077,cream)
+          }
           if (j % 3 === 1) B(x + s * 0.54, y, p, 0.016, 0.052, 0.114, 0xffcf66)
         }
       }
     }
   }
   // Backlit fridges with glazed doors, shelf lips, cartons and bottles.
-  for (const [i, x] of [-6.6, -4.4, -2.2, 0, 2.2, 4.4, 6.6].entries()) {
-    const z = -14.25
+  coffeeBar(k,m)
+  for (const [i, x] of [-7.1, -4.9, -2.7,-.5].entries()) {
+    const z = -19.1
     B(x, 1.241, z, 2.16, 2.482, 1.095, steel)
     B(x, 1.294, z + 0.455, 2.016, 1.804, 0.264, 0xe0eeec)
     B(x, 0.258, z + 0.559, 2.087, 0.264, 0.064, 0x192e3c)
@@ -126,9 +152,16 @@ export function buildMarket(k, m, entry) {
       for (let j = 0; j < 12; j++) {
         const a = x + (j - 5.5) * 0.162
         const tint = paint[(i + row + Math.floor(j / 4)) % paint.length]
-        B(a, y + 0.133, z + 0.7, 0.113, 0.216, 0.14, tint)
-        B(a, y + 0.135, z + 0.7, 0.12, 0.085, 0.15, cream)
-        B(a, y + 0.26, z + 0.7, 0.064, 0.04, 0.064, tint)
+        if(i<2){
+          C(a,y+.128,z+.7,.065,.063,.216,tint,12)
+          C(a,y+.248,z+.7,.034,.06,.044,tint,10)
+          C(a,y+.28,z+.7,.034,.036,.026,cream,10)
+          C(a,y+.129,z+.7,.067,.067,.074,cream,12)
+        } else {
+          B(a, y + 0.133, z + 0.7, 0.113, 0.216, 0.14, tint)
+          B(a, y + 0.135, z + 0.7, 0.12, 0.085, 0.15, cream)
+          B(a, y + 0.26, z + 0.7, 0.064, 0.04, 0.064, tint)
+        }
       }
     }
     for (const s of sides) {
@@ -139,9 +172,9 @@ export function buildMarket(k, m, entry) {
     B(x, 2.323, z + 0.723, 2.155, 0.322, 0.37, green)
     hit(x, z + 0.186, 2.172, 1.546, 0, 2.48)
   }
-  sign(0, 2.937, -14.025, 6.8, 0.77, '冷 藏 饮 品   ·   鲜 奶', 'COLD DRINKS    /    DAIRY')
-  B(0, 2.937, -14.09, 6.86, 0.79, 0.125, green)
-  for (const x of [-2, 2]) B(x, 3.56, -14.09, 0.022, 0.56, 0.022, steel)
+  sign(-3.88, 2.937, -18.845, 6.8, 0.77, '冷 藏 饮 品   ·   鲜 奶', 'COLD DRINKS    /    DAIRY')
+  B(-3.88, 2.937, -18.913, 6.86, 0.79, 0.125, green)
+  for (const x of [-5.88,-1.88]) B(x, 3.56, -18.913, 0.022, 0.56, 0.022, steel)
   // Fruit bins and a stack of nesting hand baskets.
   for (const [i, x] of [3.62, 5.19, 6.76].entries()) {
     B(x, 0.456, -2.863, 1.497, 0.912, 1.82, m.wood)

@@ -34,6 +34,7 @@ function slide(body, car, probe, power, blocked) {
 // The pedal on the falling side can be anywhere in its stroke when a
 // bicycle is parked. Bring that pedal and the grip to the ground together.
 function restingPose(bike, sign) {
+  if (bike.scooter) return { roll: sign * 1.42, lift: 0.21 }
   if (!bike.model) return { roll: sign * 1.38, lift: 0.123 }
   const pedal = 0.3125 + 0.172 * sign * Math.cos(bike.phase)
   const angle = Math.atan2(1.052 - pedal, 0.349 - 0.222)

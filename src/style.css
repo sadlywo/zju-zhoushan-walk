@@ -914,3 +914,5 @@ dt {
     margin-bottom: 8px;
   }
 }
+body.activity #hud { display: none !important }
+body.activity #world { pointer-events: none }

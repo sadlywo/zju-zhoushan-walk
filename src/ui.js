@@ -1,4 +1,6 @@
 import { donghaiFootprints } from './donghai.js'
+import { portRoads, portRoadAt, seaOpening, quays, worldPoint, harbor, islands, quayAngle } from './harbor.js'
+import { chargingSites } from './scooter.js'
 import { pavilionX, zhihaiDoor } from './libraryBase.js'
 import { programs, roomName } from './rooms.js'
 import { dormRooms } from './dorms.js'
@@ -9,6 +11,8 @@ import { contacts } from './contacts.js'
 import { faces } from './faces.js'
 import sites from './lakeSites.json' with { type: 'json' }
 const icons = {
+  weight: '<path d="M2 10v4m3-7v10m3-12v14m8-14v14m3-12v10m3-7v4M8 12h8"/>',
+  paw: '<ellipse cx="4" cy="10" rx="1.6" ry="2.4"/><ellipse cx="9" cy="6" rx="1.6" ry="2.4"/><ellipse cx="15" cy="6" rx="1.6" ry="2.4"/><ellipse cx="20" cy="10" rx="1.6" ry="2.4"/><path d="M6 15q6-10 12 0c4 7-2 6-6 5s-10 2-6-5Z"/>',
   moon: '<path d="M20 15a9 9 0 0 1-11-11A9 9 0 1 0 20 15Zm-2-13v6m-3-3h6"/>',
   beacon: '<path d="M5 21h14M8 21l1-10h6l1 10M7 11h10M9 10V6h6v4M8 6l4-4 4 4M2 6l4 2-4 2m20-4-4 2 4 2M9 16l6-2"/>',
   kayak:
@@ -54,7 +58,7 @@ const buildingName = (s) => s === '医务楼' ? '校医院' : s.replace('舟山�
 export function setupMap(data, jump, entries, visit, vehicles, locateVehicle, campus, meet, perimeter, findFriends) {
   const stops = campus?.stops ?? homeStops
   const buildings = campus ? data.buildings : [...data.buildings, ...donghaiFootprints]
-  const frame = campus?.frame ?? { x: 72, z: 0, size: 1056 }
+  const frame = campus?.frame ?? { x: 72, z: 296, size: 1660 }
   function placePin(pin, x, z) {
     pin.style.left = 50 + (100 * (x - frame.x)) / frame.size + '%'
     pin.style.top = 50 + (100 * (z - frame.z)) / frame.size + '%'
@@ -104,6 +108,21 @@ export function setupMap(data, jump, entries, visit, vehicles, locateVehicle, ca
     for (const a of data.roads) path(a.points, '#fafaf7', a.width + 2)
     if (!campus) {
       path(trailPath, '#ae7442', 4)
+      if (isBig || pz>240) {
+        path(seaOpening,'#80bdcf')
+        for (const [a,b,rx,rz] of islands) {
+          g.beginPath()
+          g.ellipse(...worldPoint(a,b),rx,rz,-quayAngle,0,Math.PI*2)
+          g.fillStyle='#8ebc86'
+          g.fill()
+        }
+        for (const {points,width} of portRoads) path(points,'#fffef2',width+2)
+        for (const {points} of portRoads) path(points,'#bc8847',isBig?5:1.45)
+        for (const [u,v,width,depth] of quays)
+          path([worldPoint(u-width/2,v),worldPoint(u+width/2,v)],'#e7e2d5',depth)
+        path([worldPoint(-15,8),worldPoint(15,8)],'#1a516d',5.6)
+        path([[64,1021],worldPoint(0,-27)],'#bc8847',4)
+      }
       path(trailPath, '#ffdf96', 2.2)
       path(
         [
@@ -235,6 +254,36 @@ export function setupMap(data, jump, entries, visit, vehicles, locateVehicle, ca
       g.lineWidth = 2
       g.stroke()
     }
+    if (!campus) for (const {x,z} of chargingSites) {
+      g.save()
+      g.translate(x,z)
+      g.scale(1/scale,1/scale)
+      g.fillStyle='#066b59'
+      g.beginPath()
+      g.arc(0,0,isBig?8:5,0,2*Math.PI)
+      g.fill()
+      g.fillStyle='#fff9b8'
+      g.beginPath()
+      g.moveTo(1,-5);g.lineTo(-3,1);g.lineTo(0,1);g.lineTo(-1,5);g.lineTo(3,-1);g.lineTo(0,-1);g.fill()
+      g.restore()
+    }
+    if (crewPins && heading!==null)for(const {x,z,name} of crewPins.values()){
+      g.save()
+      g.translate(x,z)
+      g.scale(1/scale,1/scale)
+      g.beginPath()
+      g.arc(0,0,10,0,2*Math.PI)
+      g.fillStyle='#006b5a'
+      g.fill()
+      g.strokeStyle='#effdf9'
+      g.lineWidth=3
+      g.stroke()
+      g.textAlign='center'
+      g.font='bold 19px Microsoft YaHei'
+      g.strokeText(name,0,-17)
+      g.fillText(name,0,-17)
+      g.restore()
+    }
     if (heading !== null) {
       g.translate(px, pz)
       g.rotate(heading)
@@ -329,6 +378,8 @@ export function setupMap(data, jump, entries, visit, vehicles, locateVehicle, ca
     else if (under) $('#place').textContent = 'B1 · 地下停车场'
     else if (route) $('#place').textContent = '湖上训练'
     else if (campus) $('#place').textContent = nearest.sort((a, b) => a[1] - b[1])[0][0]
+    else if (z>925 && x+z>1040) $('#place').textContent = harbor[0]
+    else if (portRoadAt(x,z)) $('#place').textContent = portRoadAt(x,z)
     else if (Math.hypot(x - pavilionX, z + 5) < 7.3) $('#place').textContent = '凝思亭'
     else if (Math.abs(x - zhihaiDoor.x) < zhihaiDoor.half && z >= zhihaiDoor.z && z < 51.4)
       $('#place').textContent = zhihaiDoor.name
@@ -415,7 +466,7 @@ export function setupMap(data, jump, entries, visit, vehicles, locateVehicle, ca
         const { x, z } = v.position
         if (!campus && v.drawExotic) dot.classList.toggle('atGate', Math.abs(x) < 27 && z > 296 && z < 330)
         placePin(dot, x, z)
-        const tag = v.body.fallen ? '已倒地' : v.type === 'm4' ? '主车' : v.drawExotic ? '超跑' : v.body.autonomous ? '可接管' : v.bike ? '单车' : '停放'
+        const tag = v.body.fallen ? '已倒地' : v.scooter ? '电瓶车 '+Math.round(v.battery)+'%' : v.type === 'm4' ? '主车' : v.drawExotic ? '超跑' : v.body.autonomous ? '可接管' : v.bike ? '单车' : '停放'
         row.dataset.status = dot.dataset.status = v.body.driven ? '驾驶中' : tag
         row.querySelector('b').textContent =
           row.dataset.status + ' · ' + Math.round(Math.hypot(cx - x, cz - z)) + ' m'
@@ -433,8 +484,13 @@ export function setupMap(data, jump, entries, visit, vehicles, locateVehicle, ca
     let found = 0
     entries.forEach((e, i) => {
       const aliases = [e.name, buildingName(e.name), ...programs[e.kind].slice(0, 3)]
+      if(e.kind==='library')aliases.push('归架','勤工助学')
+      if(e.kind==='market') aliases.push('食品','教超','库迪小站','咖啡','COTTI')
+      if(e.studyDepth) aliases.push('自习','学生休息交流室','单人静室','私密自习室','会议桌')
+      if(e.kind==='canteen') aliases.push('食堂','点菜','海鲜小炒')
+      if(e.kind==='parcel') aliases.push('取件','包裹','快递')
       if (e.residence) aliases.push('宿舍', '两人间', '三人间', ...dormRooms(e.kind).map(r => r.name))
-      if (e.gym) aliases.push('二楼篮球场', '2F', '二层')
+      if (e.gym) aliases.push('二楼篮球场', '2F', '二层', '乒乓球', '健身房', '卧推', '硬拉', '划船', '深蹲')
       const hide = !aliases.join(' ').toLowerCase().includes(q)
       rows[i].hidden = $('#entryDots').children[i].hidden = hide
       if (!hide) found++
@@ -451,7 +507,10 @@ export function setupMap(data, jump, entries, visit, vehicles, locateVehicle, ca
   entries.forEach((e, i) => {
     const row = document.createElement('div')
     const dot = document.createElement('button')
-    const label = e.residence ? '入住登记 · 101–104 · 两人间 / 三人间' :
+    const label = e.twinDepth ? '入住登记 · 101–106 · 103–106 双人间' : e.residence ? '入住登记 · 101–104 · 两人间 / 三人间' :
+      !campus && e.kind==='library' ? '勤工助学 · 图书归架 · 开架书库' :
+      e.studyDepth ? '观测数据 · 交流室 · 单人静室' : e.kind==='market' ? '库迪小站 · 鲜食 · 文具日用' :
+      e.kind==='canteen' ? '学生食堂 · 入口左侧海鲜小炒' :
       programs[e.kind].slice(0, 2).filter(Boolean).join(' · ') + (e.gym ? ' · 二楼篮球场' : '')
     const name = !campus && e.kind === 'medical' ? '校医院（医务楼）' : e.name
     row.innerHTML =
@@ -541,6 +600,8 @@ export function setupMap(data, jump, entries, visit, vehicles, locateVehicle, ca
     })
     for (const id of [...layers, '#paper']) observer.observe($(id))
   }
+  let crewPins=null
+  update.showCrew=pins=>{crewPins=pins;last=''}
   update.placePin = placePin
   update.mark = (point) => {
     if (goal?.x === point?.x && goal?.z === point?.z) return
@@ -562,7 +623,7 @@ function floorPlan(canvas, { e, x, z }, heading, deck) {
     h = canvas.height
   const upper = e.gym && gymUpstairs(x, z)
   const width = upper ? gym.half : e.half,
-    depth = upper ? gym.back - gym.top : e.hall || e.passage || width < 10 ? e.d : 15.25
+    depth = upper ? gym.back - gym.top : e.studyDepth || e.twinDepth || (e.hall || e.passage || width < 10 || e.kind==='canteen'&&e.openPlan ? e.d : 15.25)
   if (upper) z += gym.top
   const scale = Math.min((w - 58) / (width * 2), (h - 54) / depth)
   const roomPrograms = programs[e.kind]
@@ -622,14 +683,29 @@ function floorPlan(canvas, { e, x, z }, heading, deck) {
       const rear = r.capacity === 2
       const left = r.side < 0 ? -10.32 : 2.42
       g.fillStyle = rear ? '#e6ae72' : '#80bbb4'
-      g.fillRect(left, rear ? -15.1 : -11.7, 7.9, rear ? 3.1 : 6.8)
+      g.fillRect(left, rear ? r.z-1.47 : -11.7, 7.9, rear ? 2.94 : 6.8)
       g.fillStyle = '#eff8f3'
-      if (rear) g.fillRect(r.side * 2.42 - .4, -14.35, .8, 1.64)
+      if (rear) g.fillRect(r.side * 2.42 - .4, r.z-.82, .8, 1.64)
       else g.fillRect(r.x - 1.1, -5.24, 2.2, .69)
       g.fillStyle = '#112f43'
-      g.fillText(r.number + ' · ' + r.capacity + '人', left + 3.95, rear ? -13 : -8, 7.35)
+      g.fillText(r.number + ' · ' + r.capacity + '人', left + 3.95, rear ? r.z+.47 : -8, 7.35)
     }
     g.fillText('登记处', -7.9, -2.63, 4)
+  } else if (['parcel','laundry','market'].includes(e.kind) || (e.openPlan && e.kind==='canteen')) {
+    const zones = {
+      market:[['冷柜', '库迪小站'],['食品','日用'],['收银','鲜果']],
+      parcel:[['A 架','B 架'],['取件台','打包台']],
+      laundry:[['洗衣机','烘干机'],['洗涤区','整理台']],
+      canteen:[['餐饮窗口','面食小点'],['座位','座位'],['海鲜小炒','堂食区']]
+    }[e.kind]
+    const h=depth/zones.length
+    zones.forEach((row,i)=>row.forEach((label,j)=>{
+      const x=(j-.5)*(width+1.3),z=h*(i+.5)-depth
+      g.fillStyle=i+j===1?'#dfb17a':'#7db9b7'
+      g.fillRect(x-width/2+1,z-h/2+.65,width-2,h-1.3)
+      g.fillStyle='#143448'
+      g.fillText(label,x,z+.35,width-2.4)
+    }))
   } else if (e.openPlan) {
     drawOpenPlan(g, e.kind, depth, roomPrograms)
   } else if (width > 10) {
@@ -640,16 +716,33 @@ function floorPlan(canvas, { e, x, z }, heading, deck) {
       g.fillText('↑ 2F', 0, -13.9, 4)
     }
     for (const s of [-1, 1]) {
+      if (e.gym) {
+        g.fillStyle = s < 0 ? '#8ecfcb' : '#ecbe8a'
+        g.fillRect(s * 10.8 - 8.3, -15, 16.6, 10)
+        g.fillStyle = '#18394a'
+        g.fillText(roomPrograms[+(s > 0)], s * 10.8, -12.1, 12)
+        const labels = s < 0 ? ['03','02','01'] : ['卧推','硬拉','划船','深蹲']
+        labels.forEach((name,i)=>g.fillText(name,s*10.8+((i+.5)/labels.length-.5)*16,-7.8,3.6))
+        continue
+      }
       g.fillStyle = '#72acb4'
       g.fillRect(s * 6.4 - 4, -15, 8, 10)
       g.fillStyle = '#e2f0eb'
       g.fillRect(s * 6.4 - 1.18, -5.25, 2.36, 0.47)
-      if (depth > 15.25) {
+      if (depth > 15.25 && !e.studyDepth) {
         g.fillStyle = '#284457'
         g.fillRect(s * 6.4 - 4.19, -depth, 8.38, depth - 15)
       }
       g.fillStyle = '#102f41'
       g.fillText(roomPrograms[+(s > 0)], s * 6.4, -9.5, 7.55)
+    }
+    if (e.studyDepth) {
+      g.fillStyle='#e2b77c'
+      g.fillRect(-5,-26,10,10)
+      g.fillStyle='#142d41'
+      g.fillText('交流室 · 自习',0,-20,9.5)
+      g.fillText('静室',-7.7,-20,4)
+      g.fillText('茶歇',7.7,-20,4)
     }
   } else {
     g.fillStyle = '#184459'

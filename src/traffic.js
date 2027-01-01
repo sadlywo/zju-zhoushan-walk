@@ -1,11 +1,13 @@
 import { B1, garageBays, below, sameLevel, onRamp, grade } from './garage.js'
 import { inDonghai } from './donghai.js'
+import { inHarbor } from './harbor.js'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { canvasMap } from './kit.js'
 import { inside } from './grounds.js'
 import { clearPath } from './encounters.js'
 import { insideStadium } from './stadium.js'
+import { motorSpeed, scooterRange } from './scooter.js'
 import { inNorthPlaza } from './northGate.js'
 import { createM4, m4Dimensions } from './m4.js'
 import { createExotic, exoticModels } from './exotics.js'
@@ -292,7 +294,7 @@ export function driving(kit, data, surfaceHeight, available, roadside) {
     if (data.drivable) return data.drivable(x, z)
     const plaza = z >= 290 && z < 331 && x > -42 && x < 36
     return (
-      (plaza || inNorthPlaza(x, z) || inDonghai(x, z) || inside(x, z, data.boundary)) &&
+      (plaza || inNorthPlaza(x, z) || inDonghai(x, z) || inHarbor(x,z,true) || inside(x, z, data.boundary)) &&
       !inside(x, z, data.water[0].points) &&
       !insideStadium(x, z, 0.16)
     )
@@ -352,8 +354,9 @@ export function driving(kit, data, surfaceHeight, available, roadside) {
     car.body.driven = car.body.moving = true
     return true
   }
-  function exit(car, force = false) {
-    if (!available.includes(car)) return null
+  // Also used by a passenger leaving a teammate's car. A remote car is a
+  // pose, not an entry in the local fleet, and must never change ownership.
+  function door(car, overlap = car.body) {
     const b = car.body,
       c = Math.cos(b.rot),
       s = Math.sin(b.rot)
@@ -365,7 +368,7 @@ export function driving(kit, data, surfaceHeight, available, roadside) {
       if (blocked(p, b, lastPeople)) return null
       const point = new T.Vector3(x, surfaceHeight(x, z, b.y) + 0.005, z)
       if (Math.abs(point.y - (b.y ?? 0)) > 1.25) return null
-      return clearPath(point, b, kit.colliders, b) ? point : null
+      return clearPath(point, b, kit.colliders, overlap) ? point : null
     }
     for (const v of car.bike ? [0, 0.44, -0.44] : [0, -0.82, 0.91, -1.46, 1.46]) {
       for (const side of [-1, 1]) {
@@ -376,6 +379,11 @@ export function driving(kit, data, surfaceHeight, available, roadside) {
       if (result) break
     }
     if (!result) result = safe(0, b.d * 0.5 + 1.19) || safe(0, -b.d * 0.5 - 1.19)
+    return result
+  }
+  function exit(car, force = false) {
+    if (!available.includes(car)) return null
+    const result = door(car)
     if (!result && !force) return null
     if (active === car) {
       car.body.driven = car.body.moving = false
@@ -392,13 +400,16 @@ export function driving(kit, data, surfaceHeight, available, roadside) {
     const b = car.body,
       m = car.model
     const bike = car.bike
-    if (bike) {
+    if (car.scooter) motorSpeed(car, dt, throttle, brake)
+    else if (bike) {
       const target = brake ? 0 : throttle > 0 ? 5.96 : throttle < 0 ? -1.35 : 0
       car.brake = brake || target * car.speed < 0
       const power = car.brake ? 6 : target === 0 ? 1.6 : 2.8
       car.speed += T.MathUtils.clamp(target - car.speed, -power * dt, power * dt)
     } else accelerate(car, dt, throttle, brake, !data.drivable && (onRamp(b.x, b.z) || below(b.x, b.z, b.y)))
-    const limit = bike ? 0.4 : steeringLimit(car.speed, m.axle)
+    const limit = car.scooter
+      ? T.MathUtils.lerp(0.44, 0.165, T.MathUtils.smoothstep(Math.abs(car.speed), 2.5, 9.7))
+      : bike ? 0.4 : steeringLimit(car.speed, m.axle)
     car.steer = T.MathUtils.damp(car.steer, -T.MathUtils.clamp(steer, -1, 1) * limit, 9, dt)
     car.signal = Math.abs(car.steer) > limit * 0.37 ? Math.sign(car.steer) : 0
     const n = Math.max(1, Math.ceil((Math.abs(car.speed) * dt) / 0.16))
@@ -444,7 +455,8 @@ export function driving(kit, data, surfaceHeight, available, roadside) {
       b.y = chassisHeight(surfaceHeight, b)
       roadside?.rollOver(car, dt / n)
       car.spin = (car.spin + ds / m.wheel) % (2 * PI)
-      if (bike) car.phase = (car.phase + ds * 1.28) % (2 * PI)
+      if (car.scooter) car.battery = Math.max(0, car.battery - Math.abs(ds) * 100 / scooterRange)
+      else if (bike) car.phase = (car.phase + ds * 1.28) % (2 * PI)
     }
     car.position.set(b.x, chassisHeight(surfaceHeight, b) + (car.lift || 0), b.z)
     car.yaw = Math.atan2(Math.sin(b.rot), -Math.cos(b.rot))
@@ -453,6 +465,7 @@ export function driving(kit, data, surfaceHeight, available, roadside) {
     nearest,
     enter,
     exit,
+    door,
     drive,
     blocked,
     people(list) {
@@ -648,7 +661,21 @@ export function createTraffic(scene, kit, data, surfaceHeight, routes) {
     draw(time, camera)
   }
   const { nearest, exit, drive } = controls
-  return { update, cars: available, nearest, enter, exit, drive, requestStop }
+  function remoteBody({ x, y, z, yaw, ride }) {
+    const m = spec(ride)
+    return m && { x, y, z, rot: PI - yaw, w: m.w + 0.14, d: m.d + 0.08 }
+  }
+  function passengerOverlap(pose) {
+    const b = remoteBody(pose)
+    if (!b) return
+    return available.find(v => v.type === pose.ride && !v.body.driven && !v.body.autonomous &&
+      Math.abs(v.position.y - pose.y) < 1.4 && hit(v.body, b))?.body
+  }
+  function passengerExit(pose) {
+    const body = remoteBody(pose)
+    return body ? controls.door({ body }, passengerOverlap(pose)) : null
+  }
+  return { update, cars: available, nearest, enter, exit, drive, requestStop, passengerExit, passengerOverlap }
 }
 
 // Build the body from bevelled transverse sections. Lower edges trace the

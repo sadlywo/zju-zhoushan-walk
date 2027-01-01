@@ -71,6 +71,23 @@ test('全部汽车和自行车的上车、下车与再次上车位置可达', ()
   }
 })
 
+test('副驾按远端车辆朝向选择安全下车点，避开墙体，不改变本地车队', () => {
+  const { cars, kit } = setup()
+  const m4 = cars.cars[0]
+  const start = m4.position.clone()
+  const pose = { ...start, yaw: m4.yaw, ride: m4.type }
+  assert.equal(cars.passengerOverlap({ ...pose, z: pose.z - 2.2 }), m4.body)
+  assert.equal(cars.passengerOverlap({ ...pose, z: pose.z - 6 }), undefined)
+  const right = cars.passengerExit(pose)
+  assert(right instanceof Vector3)
+  kit.obstacle(right.x, right.z, 0.96, 6)
+  const left = cars.passengerExit(pose)
+  assert(left instanceof Vector3)
+  assert.ok((right.x - start.x) * (left.x - start.x) < 0)
+  assert(m4.position.equals(start))
+  assert(!m4.body.driven)
+})
+
 test('驾驶时避让无碰撞动作的行人，反向操作倒车，墙体和路障不能穿过', () => {
   const { cars, kit } = setup()
   const car = cars.cars[0]

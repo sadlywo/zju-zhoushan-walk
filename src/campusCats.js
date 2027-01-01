@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { breeds, coats } from './catModel.js'
+import { breeds, builds, coats } from './catModel.js'
 import { pointAt } from './rooms.js'
 import { glyph, kitten } from './lifeIcons.js'
 
@@ -26,7 +26,8 @@ export function placeCat(spec, entry, lane) {
   const centre = lane * 2.83
   const depth = lane ? 2.08 : 2.98
   const [x, z] = pointAt(entry, centre, depth)
-  return { ...spec, entry, lane, centre, depth, x, z }
+  // Both the shop apron and covered entrances sit 12 mm below the tiles.
+  return { ...spec, entry, lane, centre, depth, x, y: entry.base - 0.012, z }
 }
 
 export function createColony(scene, entries, make, random = Math.random) {
@@ -41,11 +42,16 @@ export function createColony(scene, entries, make, random = Math.random) {
     cat.pace = 0
     cat.timer = 1 + random() * 3
     cat.angle = site.rot + PI
-    cat.root.position.set(cat.x, site.kind === 'market' ? 0.048 : site.base, cat.z)
+    cat.root.position.set(cat.x, cat.y, cat.z)
     cat.root.rotation.y = cat.angle
   }
+  // Draw once per visit, without replacement in groups of three. The
+  // market always shows all builds, and roaming cats keep theirs on a move.
+  const pool = []
   const cats = catList.map((spec) => {
-    const cat = { ...spec, ...make(spec.breed, spec.coat), pace: 0 }
+    if (!pool.length) pool.push(...builds.keys())
+    const [build] = pool.splice(Math.floor(random() * pool.length), 1)
+    const cat = { ...spec, build, ...make(spec.breed, spec.coat, build), pace: 0 }
     cat.root.name = '校园猫 · ' + spec.name
     scene.add(cat.root)
     place(cat)
@@ -64,7 +70,7 @@ export function createColony(scene, entries, make, random = Math.random) {
         if (hypot(cat.x - pos.x, cat.z - pos.z) < 65) {
           const original = placeCat(cat, prev, cat.lane)
           Object.assign(cat, original)
-          p.set(cat.x, prev.base, cat.z)
+          p.set(cat.x, cat.y, cat.z)
         }
       }
       cat.root.visible = d < 52
@@ -175,17 +181,21 @@ function purr() {
   }
 }
 
-export function createPetView(scene, camera, hud, save) {
+export function createPetView(scene, camera, hud, save, onPet) {
   const view = document.createElement('section')
   view.id = 'petView'
   view.hidden = true
   view.innerHTML = `<div class="pet-title"><span></span><div><b></b><small></small></div></div>
     <button class="pet-exit">${glyph('close')}离开</button>
-    <div class="pet-reply" aria-live="polite"></div>
+    <div class="pet-reply" aria-live="polite" style="text-align:center"><div></div>
+      <small hidden style="color:#ffe1a4;font-size:12px;line-height:1.8"></small>
+    </div>
     <div class="pet-controls"><span>按住或在猫身上滑动</span>
     <button class="pet-touch">${glyph('paw')}撸猫 <kbd>E</kbd></button></div>`
   document.body.append(view)
-  const reply = view.querySelector('.pet-reply')
+  const reply = view.querySelector('.pet-reply div')
+  const progress = view.querySelector('.pet-reply small')
+  let hideAt
   const hand = pettingHand()
   const light = new T.PointLight(0xffe6d4, 0, 1.8)
   scene.add(light)
@@ -195,6 +205,7 @@ export function createPetView(scene, camera, hud, save) {
     touch,
     time,
     amount,
+    zoom,
     phase,
     oldFov,
     oldNear
@@ -222,9 +233,13 @@ export function createPetView(scene, camera, hud, save) {
   }
   function open(target) {
     cat = target
+    cat.portrait?.(true)
+    progress.hidden = true
+    hideAt = 0
     held = false
     touch = 1.26
     time = amount = phase = 0
+    zoom = 1
     oldFov = camera.fov
     oldNear = camera.near
     cat.root.add(hand)
@@ -232,13 +247,14 @@ export function createPetView(scene, camera, hud, save) {
     hud.classList.add('petting')
     view.hidden = false
     view.querySelector('.pet-title span').innerHTML = kitten(cat.coat)
-    view.querySelector('.pet-title b').textContent = cat.name
+    view.querySelector('.pet-title b').textContent = cat.name + ' · ' + builds[cat.build]
     view.querySelector('.pet-title small').textContent = breeds[cat.breed] + ' · ' + coats[cat.coat]
     response()
     sound = purr()
   }
   function close() {
     if (!cat) return
+    cat.portrait?.(false)
     cat = null
     sound?.stop()
     light.intensity = 0
@@ -283,6 +299,7 @@ export function createPetView(scene, camera, hud, save) {
   function frame(dt) {
     if (!cat) return
     time += dt
+    if (time >= hideAt) progress.hidden = true
     touch -= dt
     const stroking = held || touch > 0
     amount = T.MathUtils.damp(amount, stroking ? 1 : 0, 7, dt)
@@ -292,24 +309,44 @@ export function createPetView(scene, camera, hud, save) {
       if (phase >= 0.86) {
         phase -= 0.86
         save.pet(cat.id)
+        const status = onPet?.(cat.id, save.bonds[cat.id])
+        if (status) {
+          progress.textContent = status
+          progress.hidden = false
+          hideAt = time + 2.8
+        }
         response()
       }
     }
     hand.visible = amount > 0.025
+    // Trace from the forehead to the nape, lifting fingers on the return.
+    const sweep = (phase * 2 * PI) / 0.86
+    hand.scale.setScalar(0.84)
     hand.position.set(
-      -0.14 * (1 - amount) + 0.02 * sin(time * 4),
-      0.388 + [0, 0.004, 0.009, 0.019][cat.breed] + 0.17 * (1 - amount) + 0.01 * cos(time * 6),
-      -0.207 + 0.052 * sin(time * 6),
+      -0.14 * (1 - amount) - 0.014 + 0.014 * sin(time * 4.77),
+      0.378 +
+        [0, 0.004, 0.009, 0.019][cat.breed] +
+        0.17 * (1 - amount) +
+        0.033 * Math.max(0, -sin(sweep)),
+      -0.193 - 0.055 * cos(sweep),
     )
     hand.rotation.y = -0.16 + 0.09 * cos(time * 6)
     hand.rotation.z = -0.19 + 0.12 * sin(time * 6)
     const portrait = camera.aspect < 0.9
     cat.root.updateMatrixWorld(true)
     const a = cat.root.matrixWorld
+    // Ease out to a three-quarter view between strokes so the belly and
+    // waist are in frame. Return to the face while nuzzling the hand.
+    zoom = T.MathUtils.damp(zoom, stroking ? 1 : 0, 3.8, dt)
+    const { lerp } = T.MathUtils
     point
-      .set(0.29 - 0.11 * amount, 0.434 - 0.048 * amount, (portrait ? -0.95 : -0.78) + 0.11 * amount)
+      .set(
+        lerp(portrait ? 0.54 : 0.65, 0.18, zoom),
+        lerp(0.434, 0.386, zoom),
+        portrait ? lerp(-0.91, -0.84, zoom) : lerp(-0.73, -0.67, zoom),
+      )
       .applyMatrix4(a)
-    aim.set(0, 0.242 + 0.045 * amount, -0.13 - 0.065 * amount).applyMatrix4(a)
+    aim.set(0, lerp(0.201, 0.287, zoom), lerp(-0.078, -0.195, zoom)).applyMatrix4(a)
     camera.position.copy(point)
     camera.lookAt(aim)
     camera.near = 0.026

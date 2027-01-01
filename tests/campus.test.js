@@ -1,4 +1,5 @@
 import { inDonghai } from '../src/donghai.js'
+import { inHarbor } from '../src/harbor.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -50,10 +51,11 @@ test('地标与校园数据坐标一致', () => {
   assert(inside(220, 185, campus.water[0].points))
 })
 test('原有锚点编号不变，网球场和体育馆在可走区域且未落入湖中', () => {
-  assert.deepEqual(stops.slice(18).map(s => s[0]), ['启真湖钓台', '网球场', '体育馆'])
+  assert.deepEqual(stops.slice(18).map(s => s[0]), ['启真湖钓台', '网球场', '体育馆', '启真湖畔合唱','惠民桥码头','菜鸟驿站','自助洗衣房','遵义南楼'])
   for (const [name, x, z] of stops) {
     if (name === '北门') assert(inNorthPlaza(x, z), name)
     else if (name === '东海实验室') assert(inDonghai(x, z), name)
+    else if (name === '惠民桥码头') assert(inHarbor(x,z),name)
     else if (name !== '南门广场') assert(inside(x, z, campus.boundary), name)
     assert(!inside(x, z, campus.water[0].points), name)
     const p = new Vector3(x, 0, z)

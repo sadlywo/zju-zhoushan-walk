@@ -1,6 +1,6 @@
 import { MathUtils, Vector3, Quaternion, Matrix4, Euler } from 'three'
 
-export const durations = { wave: 1.8, punch: 0.63, hit: 0.8, kick: 0.99 }
+export const durations = { wave: 1.8, punch: 0.63, hit: 0.8, kick: 0.99, football: 0.55 }
 export const contactAt = 0.245
 export const kickContact = 0.452
 const { smoothstep, degToRad } = MathUtils
@@ -163,6 +163,19 @@ export function createGesture(root) {
     for (const [bone, q] of restored) q.copy(bone.quaternion)
     applied = true
     if (kind === 'kick') return flyingKick(t, firstPerson)
+    if (kind === 'football') {
+      // Plant the left foot, wind up at the right knee and drive the instep
+      // through a low ball. The arms counter-rotate with the shooting leg.
+      const w = smoothstep(t, 0, .09) * (1 - smoothstep(t, .3, .55))
+      const swing = smoothstep(t, .075, .27)
+      const follow = smoothstep(t, .19, .31)
+      tilt('spine', 7 * w, (16 - swing * 31) * w, -7 * w)
+      leg('_L', 11, -6, 1, .097, w)
+      leg('_R', -17 + 76 * swing, -70 + 117 * swing, -21 + 38 * follow, .082, w)
+      aim('upperarm_L', [.63, -.7, .28 - .62 * swing], [-1, 0, 0], w)
+      aim('upperarm_R', [-.55, -.71, -.36 + .66 * swing], [-1, 0, 0], w)
+      return
+    }
     if (kind === 'wave') {
       const w = smoothstep(t, 0, 0.37) * (1 - smoothstep(t, 1.36, 1.8))
       const wave = Math.sin((t - 0.38) * Math.PI * 4.4)

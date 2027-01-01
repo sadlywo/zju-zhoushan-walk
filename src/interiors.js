@@ -203,7 +203,7 @@ export function createInteriors(scene, kit, entries, zhoushan = false) {
     for (const b of k.colliders) kit.colliders.push(transformed(e, b))
     const detail = new T.Group()
     const doors = []
-    if (e.half > 10 && !e.hall) {
+    if (e.half > 10 && !e.hall && !e.gym && !(zhoushan && e.kind === 'canteen')) {
       for (const s of [-1, 1]) {
         const { group: template, boxes } = build(e.kind, s)
         const room = template.clone()
@@ -293,8 +293,21 @@ export function createInteriors(scene, kit, entries, zhoushan = false) {
                 ]
               : [[0, -Math.min(4, (entry?.d || 0) / 2)]]
     if (entry?.residence) {
-      const z = room && room.z < -11.85 ? -13.48 : -8.4
+      const z = room && room.z < -11.85 ? (entry.twinDepth && room.z < -15.19 ? -16.73 : -13.48) : -8.4
       spots = [[0, -2.68], [-6.4, z], [6.4, z]]
+    }
+    if (room && entry === room.e) {
+      if (entry.studyDepth && room.z < -13) spots = [[0,-20.5],[-6.8,-21.1],[6.8,-21.1]]
+      if (entry.kind === 'market' && room.z < -10) spots = [[0,-12.9],[-5,-16.6],[4.5,-15.7]]
+      if (['parcel','laundry','canteen'].includes(entry.kind)) {
+        const z = Math.max(-entry.d+3,Math.min(-3,room.z))
+        spots = [[room.x,z],[room.x-4,z-2],[room.x+4,z-2]]
+      }
+    }
+    if (entry?.gym && !upstairs) {
+      const x = room?.x ?? 0
+      spots = Math.abs(x) < 3 ? [[0, -2.68], [-10, -8], [10, -8]]
+        : [[Math.sign(x) * 10.5, -4], [Math.sign(x) * 6, -10], [Math.sign(x) * 15, -10]]
     }
     if (upstairs) spots = room.z > -gym.front
       ? [[0, -3.5, 3.3], [0, -9, 5.45], [0, -16, 7.48]]

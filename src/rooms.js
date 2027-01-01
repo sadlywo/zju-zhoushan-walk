@@ -4,6 +4,8 @@ import { buildHall } from './halls.js'
 import { furnishLab } from './labRooms.js'
 import { furnish } from './furniture.js'
 import { buildMarket } from './market.js'
+import { buildCanteen } from './canteen.js'
+import { fitService, fitStudy } from './serviceRooms.js'
 import { gym, gymUpstairs } from './gym.js'
 import { buildGym } from './gymInterior.js'
 import { dormRoomAt, fitDorm, isDorm } from './dorms.js'
@@ -35,12 +37,14 @@ export const programs = {
   dorm3: ['拾光寝室', '交流休闲室', 'RESIDENCE', 0x31596b],
   dorm4: ['望海寝室', '自助洗衣房', 'RESIDENCE', 0x486456],
   dorm: ['听潮寝室', '追风寝室', 'RESIDENCE', 0x804b3f],
-  canteen: ['家常风味', '面点小食', 'DINING', 0x345c4a],
+  canteen: ['海鲜小炒', '堂食区', 'CAMPUS CANTEEN', 0x106964],
+  parcel: ['自助取件', '快递货架', 'CAINIAO  /  PARCELS', 0x1159b0],
+  laundry: ['滚筒洗衣机', '烘干与整理', 'CAMPUS LAUNDRY', 0x176e76],
   office: ['服务大厅', '综合办公室', 'ADMINISTRATION', 0x305065],
   history: ['校史展厅', '海洋学科展厅', 'EXHIBITION', 0x7c4034],
   medical: ['接待处', '校区医务室', 'HEALTH SERVICES', 0x217476],
   hotel: ['酒店前台', '标准客房', 'HOSPITALITY', 0x77513e],
-  sport: ['体能训练室', '乒乓球室', 'SPORTS', 0x2e4e74],
+  sport: ['乒乓球馆', '健身房', 'SPORTS', 0x2e4e74],
   link: ['连廊休息区', '', 'LOUNGE', 0x255366],
   engineeringSide: ['海工楼庭院通道', '', 'MARINE ENGINEERING', 0x264c69],
   market: ['零食饮料', '文具日用', 'CAMPUS MARKET', 0x096553],
@@ -55,7 +59,8 @@ export function relative(entry, x, z) {
 }
 export function insideEntry(entry, x, z) {
   if (entry.gym && z <= -gym.front) return z > -gym.back && Math.abs(x) < gym.half
-  if (entry.kind === 'market' || entry.kind === 'engineeringSide')
+  if (entry.studyDepth || entry.twinDepth) return z <= 0 && z > -(entry.studyDepth || entry.twinDepth) && Math.abs(x) < entry.half
+  if (['market','parcel','laundry','engineeringSide'].includes(entry.kind) || (entry.openPlan && entry.kind === 'canteen'))
     return z <= 0 && z >= -entry.d && Math.abs(x) < entry.half
   if (entry.hall) return z <= 0 && z >= -entry.d && Math.abs(x) < entry.half
   if (entry.kind === 'tower') return Math.hypot(x, z + 4) < 4.05
@@ -73,7 +78,11 @@ export function roomName(e, x, z, deck = false) {
     if (Math.abs(x) <= 2.22 && z < -gym.foot) return '通往二楼的楼梯'
   }
   if (e.kind === 'engineeringSide') return programs.engineeringSide[0]
+  if (e.studyDepth && x < -6.6 && z < -17.98 && z > -23.19) return '单人静室'
+  if (e.studyDepth && z < -15.2) return x < -5.2 ? '资料室' : x > 5.2 ? '茶歇区' : '学生休息交流室'
+  if (e.kind === 'parcel' || e.kind === 'laundry') return programs[e.kind][Number(x>0)]
   if (e.kind === 'market') {
+    if (z < -13.5 && x >= 0) return '库迪小站'
     if (z < -11.9) return '冷藏饮品'
     if (z > -4.75) return x < -1.5 ? '收银区' : x > 2 ? '鲜果面包' : '入口'
     return programs.market[Number(x > 0)]
@@ -213,13 +222,14 @@ export function fitRoom(k, e, m, zhoushan = false) {
   }
   const gate = kind === 'gate',
     link = kind === 'link' || kind === 'engineeringSide'
-  const depth = e.passage || gate || kind === 'market' ? D : 15.25
+  const full = ['market','parcel','laundry'].includes(kind) || (kind === 'canteen' && zhoushan)
+  const depth = e.studyDepth || e.twinDepth || (e.passage || gate || full ? D : 15.25)
   const high = gate ? 3.58 : 3.86
   B(0, -0.039, -depth / 2, 2 * H, 0.078, depth, m.tile)
   if (e.gym) {
     B(0, high + 0.059, -gym.foot / 2, 2 * H, 0.11, gym.foot, pane)
     for (const side of both)
-      B(side * 6.4, high + 0.059, -(depth + gym.foot) / 2, 8.4, 0.11, depth - gym.foot, pane)
+      B(side * (H + 2.2) / 2, high + 0.059, -(depth + gym.foot) / 2, H - 2.2, 0.11, depth - gym.foot, pane)
   } else B(0, high + 0.059, -depth / 2, 2 * H, 0.11, depth, pane)
   entrance(H, gate ? 1.13 : 1.91, high, gate)
   for (let s of both) {
@@ -227,9 +237,14 @@ export function fitRoom(k, e, m, zhoushan = false) {
     wall(x, -depth / 2, 0.18, depth, gate ? k.brick : ivory, high)
     trim(x - s * 0.113, -depth / 2, 0.09, depth)
   }
-  if (kind === 'market') {
+  if (full) {
     wall(0, -D + 0.09, H * 2, 0.18)
-    buildMarket(k, m, e)
+    if (kind === 'canteen') {
+      e.openPlan = true
+      return buildCanteen(k, m, e)
+    }
+    if (kind === 'market') buildMarket(k, m, e)
+    else return fitService(k, m, e)
     return
   }
   if (gate) {
@@ -271,6 +286,7 @@ export function fitRoom(k, e, m, zhoushan = false) {
     } else lightPanel(0, 3.17, -D + 0.16, 2, 0.47, '出口', 'EXIT', 0, 0x256d58)
     return
   }
+  if (e.gym) return buildGym(k, m, lightPanel)
   if (zhoushan && isDorm(kind)) {
     e.residence = true
     fitDorm(k, e, m)
@@ -370,7 +386,6 @@ export function fitRoom(k, e, m, zhoushan = false) {
       wall(s * (w / 2 + 2.16), -D + 0.06, w, 0.122, k.stone)
     }
   }
-  if (e.gym) return buildGym(k, m, lightPanel)
   for (let i = 0; i < 3; i++) line(0, -6.3 - i * 3.58, 0.69, 1.29)
   // Direction blades can be read from the open front door.
   const boardDepth = -3.54
@@ -388,7 +403,10 @@ export function fitRoom(k, e, m, zhoushan = false) {
     g.fillStyle = '#cda969'
     g.fillRect(w * 0.5, h * 0.24, 2, h * 0.52)
   })
-  if (!e.passage) {
+  if (e.studyDepth) {
+    wall(0, -depth + .09, H * 2, .18)
+    fitStudy(k,m,e)
+  } else if (!e.passage) {
     wall(0, -15.16, 4.58, 0.14, oak)
     lightPanel(0, 2.07, -15.073, 3.49, 1.25, e.name, en)
     bench(0, -14.47)

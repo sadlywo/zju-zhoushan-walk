@@ -1,8 +1,11 @@
 import { gates } from './kayak.js'
 import { trailStart, trailCheckpoints } from './towerTrail.js'
+import { exercises } from './trainingProgram.js'
+import { oceanRoute } from './expedition.js'
 
 const towerDoor = trailCheckpoints.at(-1)
 const lantern = { ...towerDoor, label: '观景台点灯' }
+const fitness = Object.keys(exercises)
 
 export const missionKey = 'zhoushan.missions.1'
 export const missions = [
@@ -46,17 +49,42 @@ export const missions = [
     detail: '接取后转入夜间。从山脚沿小径依次穿过黄圈，进入启真塔。登上观景台，按 E 或点「点亮灯塔」。',
     route: [...trailCheckpoints, lantern],
   },
+  {
+    id: 'fitness', title: '力量四项', icon: 'weight', reward: 100, main: true,
+    detail: '在体育馆一楼健身房完成卧推、硬拉、左右交替划船和深蹲各一组。顺序不限，靠近器械按 E 开始。',
+    route: fitness,
+  },
+  {
+    id: 'pet', title: '猫咪的信任', icon: 'paw', reward: 60, main: true,
+    detail: '去教超门口找金桔，也可找其他校园猫。按 E 靠近后，按住撸猫键或在猫身上轻滑，完成三次抚摸。',
+    route: ['stroke', 'stroke', 'stroke'],
+  },
+  {
+    id: 'ocean', title: '紫金港号科考航次', icon: 'kayak', reward: 180, main: true,
+    detail: '到惠民桥码头，驾驶紫金港号依次完成声呐与雷达、CTD 布放、流速剖面和垂直贯入取样。可与队友分工掌舵和操作仪器。',
+    route: oceanRoute,
+  },
 ]
 
 // Derive first-clear points from best times, so retries cannot farm rewards.
 // The active trip is transient: only the player who finishes earns a record.
 export function createJournal(read, write) {
   const best = {}
+  // Preserve the award for the former three-station route. Only compare
+  // times from the same route, including when another tab finishes first.
+  let fitnessSize = 0
   function load() {
     const saved = JSON.parse(read() || '{}')
     for (const { id } of missions) {
       const n = saved?.[id]
-      if (Number.isFinite(n) && n > 0) best[id] = Math.min(best[id] ?? Infinity, n)
+      if (!Number.isFinite(n) || n <= 0) continue
+      if (id === 'fitness') {
+        const size = saved.fitnessSize === fitness.length ? fitness.length : 3
+        if (size < fitnessSize) continue
+        if (size > fitnessSize) best.fitness = n
+        fitnessSize = size
+      }
+      best[id] = Math.min(best[id] ?? Infinity, n)
     }
   }
   try { load() } catch {}
@@ -70,10 +98,11 @@ export function createJournal(read, write) {
     try { load() } catch {}
     const previous = best[job.id]
     const reward = previous ? 0 : job.reward
-    const record = !previous || elapsed < previous
+    const record = !previous || elapsed < previous || (job.id === 'fitness' && fitnessSize < fitness.length)
+    if (job.id === 'fitness') fitnessSize = fitness.length
     if (record) best[job.id] = elapsed
     let saved = true
-    try { write(JSON.stringify(best)) } catch { saved = false }
+    try { write(JSON.stringify(fitnessSize ? { ...best, fitnessSize } : best)) } catch { saved = false }
     return { kind: 'finish', job, elapsed, reward, record, saved }
   }
   function cancel() {
@@ -83,6 +112,10 @@ export function createJournal(read, write) {
   function step(dt, { pos, vehicle, race, active, mode, room, airborne, deck, isNight }) {
     if (!run) return
     const { job } = run
+    if (job.main) {
+      if (active) run.elapsed += dt
+      return
+    }
     const beacon = job.id === 'beacon'
     if (beacon) run.canIgnite = false
     if (!active || mode === 2) return
@@ -136,6 +169,22 @@ export function createJournal(read, write) {
   }
   return {
     get run() { return run },
+    get legacyFitness() { return fitnessSize > 0 && fitnessSize < fitness.length },
+    // Only a completed set or a full petting stroke can advance these jobs.
+    // Walking into the goal, redoing a set or changing rooms never counts.
+    completeAction(action) {
+      if (!run?.job.main) return
+      if (run.job.id==='ocean' && run.job.route[run.next]!==action) return
+      const i = run.job.route.findIndex((step, n) => step === action && !run.done.has(n))
+      if (i < 0) return
+      run.done.add(i)
+      run.next = run.done.size
+      if (run.next === run.job.route.length) {
+        run.elapsed = Math.max(.1, run.elapsed)
+        return finish()
+      }
+      return {kind:'checkpoint', next:run.next}
+    },
     get beaconReady() { return run?.job.route[run.next] === lantern },
     ignite() {
       if (run?.canIgnite) return finish()
@@ -146,6 +195,7 @@ export function createJournal(read, write) {
       const job = missions.find((m) => m.id === id)
       if (!job || run) return false
       run = { job, next: 0, hold: 0, elapsed: 0, last: id === 'beacon' ? trailStart : null }
+      if (job.main) run.done = new Set()
       return true
     },
     abandon,

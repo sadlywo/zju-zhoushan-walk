@@ -1,5 +1,6 @@
 import { createMatch, tennisCourt, tennisLevels, win } from './tennisMatch.js'
 import { tennisRig } from './tennisRig.js'
+import { duelControls } from './duelControls.js'
 import './tennis.css'
 
 const result = s => s.stage === 'point' || s.stage === 'final'
@@ -39,7 +40,7 @@ export function createTennis(scene, sports, walker, enter, leave) {
       <div class="tnScore">
         <div class="tnRule"><i></i>网球单打<span>先得 ${win} 分</span></div>
         <div class="tnRow" data-player="1"><i></i>你 <b></b></div>
-        <div class="tnRow" data-player="-1"><i></i>陪练<span id="tnLevel"></span><b></b></div>
+        <div class="tnRow" data-player="-1"><i></i><span class="duelOpponent">陪练</span><span id="tnLevel"></span><b></b></div>
       </div>
       <div class="tnStatus"><b id="tnRally"></b><span id="tnPrompt" role="status"></span></div>
       <button id="leaveTennis">离场 <kbd>E</kbd></button>
@@ -63,11 +64,36 @@ export function createTennis(scene, sports, walker, enter, leave) {
   const levels=$('#tnDifficulty')
   const keys=new Set()
   let selected = savedLevel()
-  let court, game, rig, touch=false, sx=0, sz=0
+  let court, game, rig, duel, solo, touch=false, sx=0, sz=0
   const axis=(key,arrow)=>Number(keys.has(key) || keys.has(arrow))
   const direction=()=>axis('KeyD','ArrowRight')-axis('KeyA','ArrowLeft') || sx
   const depth=()=>axis('KeyS','ArrowDown')-axis('KeyW','ArrowUp') || sz
   const held=()=>touch || keys.has('Space')
+  const controls=()=>[direction(),depth(),held()]
+  function setDuels(net){
+    duel=duelControls(ui,net,{
+      sport:'tennis',slot:()=>courts.indexOf(court),
+      begin(slot,look,reverse){
+        reset()
+        solo=game
+        const target=courts[slot] ?? court
+        rig.opponent(target,look,reverse)
+        game=createMatch(target,Math.random,'normal',true)
+        return game
+      },
+      stop(){
+        reset()
+        rig.opponent(court)
+        game=solo
+        solo=null
+        updateLevel()
+      },
+    })
+  }
+  function strike(){
+    if(duel?.active)duel.press(controls())
+    else if(!duel?.waiting)game.press(direction())
+  }
   function reset() {
     keys.clear()
     touch=false
@@ -108,6 +134,7 @@ export function createTennis(scene, sports, walker, enter, leave) {
   }
   function stop() {
     if (ui.hidden) return
+    duel?.leave()
     ui.hidden=true
     document.body.classList.remove('tennis')
     reset()
@@ -116,7 +143,7 @@ export function createTennis(scene, sports, walker, enter, leave) {
     leave(-court.angle)
   }
   function keyboard(e) {
-    if (ui.hidden || e.ctrlKey || e.altKey || e.metaKey) return
+    if (ui.hidden || e.ctrlKey || e.altKey || e.metaKey || document.querySelector('dialog[open]')) return
     e.stopImmediatePropagation()
     if (e.code==='Space' || e.code.startsWith('Arrow')) e.preventDefault()
     if (e.type==='keyup') { keys.delete(e.code); return }
@@ -125,20 +152,20 @@ export function createTennis(scene, sports, walker, enter, leave) {
     if (choice) return changeLevel(tennisLevels[Number(choice[1])-1].id)
     keys.add(e.code)
     if (e.code==='Escape' || e.code==='KeyE') stop()
-    else if (e.code==='Space') game.press(direction())
+    else if (e.code==='Space') strike()
   }
   window.addEventListener('keydown',keyboard,true)
   window.addEventListener('keyup',keyboard,true)
   window.addEventListener('blur',reset)
   document.addEventListener('visibilitychange',reset)
   $('#leaveTennis').onclick=stop
-  $('#tnEnd button').onclick=()=>game.press()
+  $('#tnEnd button').onclick=strike
   swing.onpointerdown=e=>{
     if (e.button!==0) return
     e.preventDefault()
     swing.setPointerCapture(e.pointerId)
     touch=true
-    game.press(direction())
+    strike()
   }
   swing.onlostpointercapture=swing.onpointerup=()=>{touch=false}
   function steer(e) {
@@ -158,32 +185,36 @@ export function createTennis(scene, sports, walker, enter, leave) {
   }
   function refresh() {
     const s=game.state
-    if (ui.dataset.phase!==s.stage) {
-      ui.dataset.phase=s.stage
-      levels.hidden=s.stage!=='ready' && s.stage!=='point'
-    }
+    const online=duel?.active, waiting=duel?.waiting
+    duel?.draw(s.stage)
+    if (ui.dataset.phase!==s.stage) ui.dataset.phase=s.stage
+    levels.hidden=!!(online || waiting || s.stage!=='ready' && s.stage!=='point')
+    show('.duelOpponent', online ? duel.name : '陪练')
+    if (online)show('#tnLevel','联机')
     if (ui.dataset.server!==String(s.server)) ui.dataset.server=s.server
     show('[data-player="1"] b', String(s.points))
     show('[data-player="-1"] b', String(s.opponent))
     show('#tnRally',s.rally+' 拍')
-    show('#tnPrompt',prompt(s))
-    show('#tnSwing span',s.stage==='ready' ? s.server===1 ? '发球' : '准备' : result(s) ? '继续' : '挥拍')
-    ui.classList.toggle('tnHit',s.cue)
+    show('#tnPrompt',waiting ? '等待队友进入对战' : prompt(s))
+    show('#tnSwing span',s.stage==='ready' ? s.server===1 ? '发球' : online ? '接发' : '准备' : result(s) ? '继续' : '挥拍')
+    ui.classList.toggle('tnHit',s.cue && s.ball.side===-1)
     swing.classList.toggle('tnHeld',held())
-    end.hidden=s.stage!=='final'
+    end.hidden=!!waiting || s.stage!=='final'
     if (!end.hidden) {
-      show('#tnEnd span',s.winner===1 ? '单打获胜' : '陪练获胜')
+      show('#tnEnd span',s.winner===1 ? '单打获胜' : (online ? duel.name : '陪练')+'获胜')
       show('#tnEnd strong',s.points+'  :  '+s.opponent)
       show('#tnEnd small',$('#tnLevel').textContent+' · 最长回合 '+s.best+' 拍')
     }
   }
   return {
-    start,stop,
+    start,stop,setDuels,
     near:pos=>courts.find(c=>c.near(pos)),
+    get rally(){return !ui.hidden && game.state.stage==='live'},
     get active(){return !ui.hidden},
     update(dt,time,camera){
       if (ui.hidden) return
-      game.step(dt,direction(),depth(),held())
+      duel?.tick(dt,controls())
+      if (!duel?.active && !duel?.waiting)game.step(dt,direction(),depth(),held())
       rig.update(game.state,dt,time,camera)
       refresh()
     },

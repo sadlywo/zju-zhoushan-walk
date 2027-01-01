@@ -1,5 +1,5 @@
 import { dormRooms } from './dorms.js'
-import { breeds, coats } from './catModel.js'
+import { breeds, builds, coats } from './catModel.js'
 import { glyph, kitten, medal } from './lifeIcons.js'
 
 const tabInfo = { home: ['宿舍', 'home'], album: ['藏品册', 'book'], cats: ['校园猫', 'paw'] }
@@ -52,6 +52,8 @@ export function createLifeBook({ items, cats, save, dorms, current, go, track, r
     const homeHere = h && h.kind === selected.kind && h.number === r.number
     const onsite = current()?.e === site
     const taken = homeHere && h.bed === bed
+    const rooms = dormRooms(site.kind)
+    const plan = rooms.length === 6 ? [4, 5, 2, 3, 0, 1] : [2, 3, 0, 1]
     return `
       <div class="ls-summary">
         <div><small>我的床位</small>
@@ -73,9 +75,9 @@ export function createLifeBook({ items, cats, save, dorms, current, go, track, r
       <div class="ls-wings">${dorms.map((e) => `<button data-wing="${e.kind}" aria-pressed="${site === e}">${e.name}</button>`).join('')}</div>
       <div class="ls-split">
         <div>
-          <div class="ls-plan">${[2, 3, 0, 1]
+          <div class="ls-plan" style="--rows:${rooms.length / 2 + 1}">${plan
             .map((i) => {
-              const p = dormRooms(site.kind)[i]
+              const p = rooms[i]
               return `<button aria-pressed="${p === r}" data-room="${p.number}"><b>${p.name}</b><small>${size(p)}${h?.kind === site.kind && h.number === p.number ? ' · 已入住' : ''}</small></button>`
             })
             .join('')}<i>走<br>廊</i><small>入住登记</small><small>${details[site.kind]}</small></div>
@@ -94,7 +96,7 @@ export function createLifeBook({ items, cats, save, dorms, current, go, track, r
                 : '<button class="ls-primary" data-checkin>' + (h ? '换到此床' : '确认入住') + '</button>'
           }
           </div>
-          ${taken && onsite ? '<small>休息会推进到下一时段。</small>' : ''}
+          ${taken && onsite ? '<small>回床可查看今日分数，确认过夜才会进入下一天。</small>' : ''}
         </div>
       </div>`
   }
@@ -106,7 +108,7 @@ export function createLifeBook({ items, cats, save, dorms, current, go, track, r
         .map((c, i) => {
           const hearts = save.bonds[c.id]
           return `<button data-cat="${i}">${kitten(c.coat)}
-        <span><b>${c.name}</b><small>${breeds[c.breed]} · ${coats[c.coat]}</small>
+        <span><b>${c.name} <small>· ${builds[c.build]}</small></b><small>${breeds[c.breed]} · ${coats[c.coat]}</small>
         <small class="ls-hearts">${'♥'.repeat(hearts)}${'♡'.repeat(5 - hearts)}</small>
         <strong>${c.entry.name} ${glyph('arrow')}</strong></span></button>`
         })
@@ -213,7 +215,12 @@ export function createLifeBook({ items, cats, save, dorms, current, go, track, r
       return go('home', save.home)
     }
     if ('wing' in data || 'room' in data || 'bed' in data) {
-      if (data.wing) selected.kind = data.wing
+      if (data.wing) {
+        selected.kind = data.wing
+        // The Longquan buildings end at 104. Keep the same side of the
+        // corridor if a visitor switches over from a new Zunyi double.
+        if (!bedroom()) selected.number = selected.number === '106' ? '104' : '103'
+      }
       if (data.room) selected.number = data.room
       bed = +data.bed || 1
       const scroll = panel.querySelector('.ls-body').scrollTop

@@ -103,13 +103,14 @@ export function createCyclist(root) {
   const target = new Vector3(),
     hint = new Vector3(),
     side = new Vector3()
-  function foot(s, suffix, phase) {
+  function foot(s, suffix, phase, scooter) {
     const c = Math.cos(phase) * s,
       t = Math.sin(phase) * s
-    const tilt = 0.155 * c + 0.085 * t
+    const tilt = scooter ? 0 : 0.155 * c + 0.085 * t
     const ankle = bones.get('foot' + suffix)
     // The ball of the shoe stays over the axle as the heel lifts.
-    target.set(0.163 * s, 0.325 - 0.172 * c + 0.09 + 0.128 * tilt, -0.084 - 0.172 * t - 0.128 + 0.072 * tilt)
+    if (scooter) target.set(0.138 * s, 0.298, 0.036)
+    else target.set(0.163 * s, 0.325 - 0.172 * c + 0.09 + 0.128 * tilt, -0.084 - 0.172 * t - 0.128 + 0.072 * tilt)
     reach(
       bones.get('thigh' + suffix),
       bones.get('calf' + suffix),
@@ -126,12 +127,14 @@ export function createCyclist(root) {
     aim(bones.get('toe' + suffix), hint.set(0.03 * s, -0.05 - tilt, 1), side.set(-0.364, -0.931 * s, 0))
   }
 
-  function grip(s, suffix, steer) {
+  function grip(s, suffix, steer, scooter) {
     const c = Math.cos(steer),
       t = Math.sin(steer)
     const hand = bones.get('hand' + suffix)
     // Pivot at the front axle. Keep the wrist slightly behind and above the grip.
-    target.set(0.285 * s * c - 0.208 * t, 1.115, 0.55 - 0.208 * c - 0.285 * s * t)
+    const reachBack = scooter ? 0.287 : 0.208
+    target.set(0.285 * s * c - reachBack * t, scooter ? 1.089 : 1.115,
+      (scooter ? 0.595 : 0.55) - reachBack * c - 0.285 * s * t)
     reach(
       bones.get('upperarm' + suffix),
       bones.get('forearm' + suffix),
@@ -144,7 +147,22 @@ export function createCyclist(root) {
     grasp(s, suffix)
   }
 
-  function apply(phase, steer) {
+  function apply(phase, steer, scooter = false) {
+    if (scooter) {
+      start(0, 0.878, -0.168)
+      torso('hips', 0.06, 0, 0)
+      torso('spine', 0.16, 0.11 * steer, 0)
+      torso('spine1', 0.18, 0.2 * steer, 0.06 * steer)
+      torso('chest', 0.2, 0.45 * steer, 0.09 * steer)
+      torso('neck', 0.11, 0.65 * steer, 0)
+      torso('head', 0.045, 0.8 * steer, 0)
+    } else pedal(phase, steer)
+    foot(1, '_L', phase, scooter)
+    foot(-1, '_R', phase, scooter)
+    grip(1, '_L', steer, scooter)
+    grip(-1, '_R', steer, scooter)
+  }
+  function pedal(phase, steer) {
     const sway = Math.sin(phase) * 0.023
     start(sway * 0.22, 1.058 - 0.003 * Math.cos(2 * phase), -0.242)
     if (bag) bag.position.y -= 0.012
@@ -155,10 +173,6 @@ export function createCyclist(root) {
     torso('chest', 0.58 + lean, 0.41 * steer, 1.25 * sway + 0.09 * steer)
     torso('neck', 0.33 + lean * 0.4, 0.63 * steer, 0.78 * sway)
     torso('head', 0.094, 0.8 * steer, 0.3 * sway)
-    foot(1, '_L', phase)
-    foot(-1, '_R', phase)
-    grip(1, '_L', steer)
-    grip(-1, '_R', steer)
   }
   return { reset, apply }
 }

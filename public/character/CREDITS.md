@@ -17,12 +17,28 @@
 
 ## 脸型与表情
 
-另行制作了四套虚构人物的头部。没有使用真实师生的肖像。
+项目使用五套虚构人物的头部。没有使用真实师生的肖像。
 
 - 头部拓扑、脸型和表情的基础数据来自 [MakeHuman hm08](https://github.com/makehumancommunity/makehuman/tree/master/makehuman/data)，由 MakeHuman 团队以 [CC0 1.0](https://github.com/makehumancommunity/makehuman/blob/master/LICENSE.md) 发布。
 - 皮肤、眼球、眉毛和睫毛来自 [MakeHuman system assets](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html) 中的 CC0 素材。使用 young_asian_male、young_asian_female、young_caucasian_male、young_caucasian_female 的头部贴图区域，high-poly 眼球与 brown_eye 贴图，eyebrow001、002、004、008 和 eyelashes01。
-- 在脚本中混合脸型与五官参数，细分曲面，重映射头部 UV，调整头颈连接，并生成眨眼与微笑的形态键。眉睫、眼睛和皮肤单独着色。发型与首饰由项目绘制，portrait 系列缩略图为角色预览实机渲染。
-- 仓库已附带构建好的模型和贴图。若要重建网格，在项目根目录执行 `node tools/character/bake-faces.mjs <MakeHuman源代码中的makehuman/data目录> <解压的系统素材目录>`。第二个参数下应有 eyes、eyebrows 和 eyelashes 三个子目录。
+- 在脚本中混合脸型与五官参数，细分曲面，重映射头部 UV，调整头颈连接，并生成眨眼与微笑的形态键。眉睫、眼睛和皮肤单独着色。首饰、额前碎发和帽下发束由项目制作，portrait 系列缩略图为角色预览实机渲染。
+
+## v4.1 校园人物
+
+- 来自 [MakeHuman extra-targets 的 Faceunits 01](https://github.com/makehumancommunity/extra-targets/tree/7eaba3453134385bb5ea9811ef0b33b85b4b556d/assets/faceunits01) 的嘴角上提、酒窝、面颊抬起和眉尾抬起共八个左右独立形变，采用 [CC0 1.0](https://github.com/makehumancommunity/extra-targets/blob/7eaba3453134385bb5ea9811ef0b33b85b4b556d/LICENSE)。与原有表情一起烘焙到五套头部，每套皮肤网格 17,074 个顶点。眼球保留原有虹膜纹理和注视形变，角膜高光随观察方向变化。
+- 五件发型网格与纹理取自 [MakeHuman System Assets 的 CC0 包](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html)，原始文件署名 Data Collection AB、Joel Palmius、Jonas Hauquier。按各自的 mhclo 权重贴合头部，细分表面，再调整侧分、马尾高度和长发长度。发梢摆动由游戏在运行时计算。戴帽造型和部分刘海继续使用原有程序生成的发束。
+- 清月的皮肤来自 [Skins 01](https://static.makehumancommunity.org/assets/assetpacks/skins01.html) 中 OnlyTheGhosts 的 young_eurasian_female，采用 CC0。取头部 UV 区域重新编码为 skin-yue.jpg。
+- 针织开衫、棒球外套、绿边卫衣由项目在原有 CC0 服装基础上制作。重塑肩腰、领口、衣摆和裤腿，调整下摆蒙皮。布纹、纽扣、口袋和刺绣由游戏绘制。
+
+仓库已包含游戏所需的模型和材质。可选的重建步骤需要 Node.js 和 FFmpeg。将 MH_DATA 替换为下面提到的 hm08 数据根目录，SYSTEM 替换为解压后的系统资产目录，需包含 hair、eyes、eyebrows 和 eyelashes。EXTRA 指向 extra-targets 仓库，SKINS 指向 Skins 01 中的 skins 目录。
+
+```sh
+node tools/character/bake-faces.mjs MH_DATA SYSTEM EXTRA/assets/faceunits01
+for h in short02 short01 ponytail01 bob02 long01; do
+  ffmpeg -i "SYSTEM/hair/$h/${h}_diffuse.png" -vf 'scale=1024:1024:flags=lanczos' -c:v libwebp -quality 91 -compression_level 5 -frames:v 1 "public/character/$h.webp"
+done
+ffmpeg -i SKINS/onlytheghosts_young_eurasian_female/young_eurasian_female_diffuse.png -vf "crop=iw*3/8:ih*3/4:iw*5/8:ih/8:exact=1,scale=768:1536:flags=lanczos" -pix_fmt yuvj420p -q:v 2 -frames:v 1 public/character/skin-yue.jpg
+```
 
 
 ## v4.0 人物重塑

@@ -243,9 +243,6 @@ function population(entries, walks) {
       case 'teaching':
         interior(-1, 1.24, -3.19, -0.41)
         break
-      case 'canteen':
-        for (const side of [-1, 1]) interior(side, -1.02, -4.1, 0)
-        break
       case 'medical':
       case 'office':
       case 'hotel':
@@ -262,6 +259,7 @@ function population(entries, walks) {
     volunteer: true, name: '小潮', gear: 'cap', shirt: new THREE.Color(0xe84132), height: 0.966,
   })
   for (const contact of contacts) {
+    if (contact.aboard) continue // This guide also rides on the moving vessel.
     stand(contact.x, contact.z, contact.yaw)
     Object.assign(people.at(-1), {
       contact, name: contact.name, gear: contact.gear, shirt: new THREE.Color(contact.shirt),
@@ -397,10 +395,14 @@ function makeActor(scene, walker) {
   function pose(p, dt) {
     if (this.person !== p) {
       this.person = p
-      const look = p.look ?? p.contact?.look ?? (p.volunteer ? 2 : p.index % 3)
-      const face = p.face ?? p.contact?.face ?? (p.volunteer ? 2 : (look === 2 ? 2 : 0) + (Math.floor(p.index / 3) % 2))
-      const build = p.strollGroup || p.contact || p.volunteer ? look : (p.index + Math.floor(p.index / 6)) % 3
-      dress(root, look, { npc: true, face, build, shirt: p.shirt, gear: p.gear })
+      // Vary everyday hair independently of face and build. The named students
+      // keep their own outfits even when a skeleton is reassigned mid-lap.
+      const variation = Math.floor(p.index / 3)
+      const student = p.index % 3 === 2
+      const look = p.look ?? p.contact?.look ?? (p.volunteer ? 2 : student ? variation % 3 : p.index % 3)
+      const face = p.face ?? p.contact?.face ?? (p.volunteer ? 2 : student ? 2 + Math.floor(variation / 3) % 3 : variation % 2)
+      const build = p.strollGroup ? 2 : p.contact || p.volunteer ? look : (p.index + Math.floor(p.index / 6)) % 3
+      dress(root, look, { npc: true, face, build, shirt: p.shirt, gear: p.gear, outfit: p.outfit })
       root.scale.set(p.width, p.height, p.width)
     }
     root.visible = true
@@ -517,6 +519,7 @@ export function createPedestrians(scene, walker, colliders, surfaceHeight, entri
     let groupPriority = Infinity
     for (const p of people) {
       if (!p.strollGroup) step(p)
+      if (p.lane && walker.root.userData.trackLanes?.has(p.lane)) continue
       const dist = camera.position.distanceToSquared(p.position)
       if (dist > (p.lane ? 212 : 105) ** 2) continue
       bounds.center.copy(p.position).y += 0.91

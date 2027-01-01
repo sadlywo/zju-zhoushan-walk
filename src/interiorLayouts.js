@@ -191,6 +191,27 @@ export function fitSpecial(k, e, m) {
     for (const u of [2.16, 10.26]) B(s * u, 0.01, -7.65, 0.048, 0.014, 14.83, brass)
   }
   if (library) {
+    // The return cart sits against the first pier, outside the main walkway.
+    plaque(k, 2.51, 2.21, -4.97, 1.51, 0.49, '勤工助学 · 图书归架', 'BOOK RETURNS', color)
+    for(const x of [2.08,2.94]){
+      for(const z of [-4.88,-4.52]){
+        C(x,.077,z,.052,.052,.138,ink,10)
+        B(x,.632,z,.032,1.011,.032,brass)
+      }
+      B(x,1.135,-4.7,.044,.032,.424,brass)
+    }
+    hit(2.51,-4.7,.97,.5,0,1.15)
+    for(let j=0;j<3;j++){
+      const y=.162+.335*j
+      B(2.51,y,-4.7,.934,.047,.467,color)
+      B(2.51,y+.082,-4.892,.91,.161,.038,oak)
+      for(let i=0;i<13-j*2;i++){
+        const h=.198+.02*((i+j)%4)
+        const x=2.128+i*.061
+        B(x,y+.027+h/2,-4.69,.058,h,.316,[walnut,brass,ink,oak,0xb54931,color][(i+2*j)%6])
+        B(x,y+.099,-4.528,.051,.031,.009,white)
+      }
+    }
     // A central colonnade runs through to the rear court. Readers can enter
     // the reading floor or stacks between any two piers, not only from front.
     for (const s of sides) {

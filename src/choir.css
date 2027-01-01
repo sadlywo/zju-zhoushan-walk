@@ -1,0 +1,59 @@
+#choir {
+  position:fixed; inset:0; z-index:12; color:#fff; touch-action:none;
+  background:linear-gradient(#09243587,transparent 30%,transparent 56%,#05282e9c);
+  font-variant-numeric:tabular-nums;
+  --gold:#ffe09a; --green:#a0f3cb
+}
+#choir header { display:flex; justify-content:space-between; align-items:center; margin:var(--edge); text-shadow:0 1px 7px #0b253f }
+#choir small { font-size:11px; letter-spacing:2px; color:var(--gold) }
+#choir h2 { margin:3px 0; font-size:clamp(19px,2.2vw,30px); letter-spacing:2px }
+#choir h3 { font-size:clamp(16px,2vw,22px); margin:0 }
+@media(min-aspect-ratio:1/1) {
+  #choir header > div { position:absolute; left:50%; transform:translateX(-50%); text-align:center }
+  #choir header { justify-content:flex-end }
+}
+#choir button { border-radius:40px; color:#f7fbff; background:#bce6f023; padding:11px 18px; font-weight:600; touch-action:none }
+#choir #choirExit { background:#092e40d9 }
+#choir button:hover { box-shadow:inset 0 0 0 1px #cdeaf1 }
+#choirActions {
+  position:absolute; bottom:var(--edge); left:50%; transform:translateX(-50%);
+  background:#092b3df0; padding:clamp(14px,2.1vh,24px); border-radius:22px; border:1px solid #b8fafa40;
+  box-shadow:0 8px 44px #04273a56; width:min(620px,94vw); text-align:center
+}
+#choir p { font-size:13px; color:#c2dce5; margin:8px 0 0; overflow-wrap:anywhere; max-height:3.4em; overflow:auto }
+.songControl { display:flex; justify-content:center; flex-wrap:wrap; gap:8px; align-items:center; margin-top:13px }
+.songControl label { font-size:13px; display:flex; align-items:center; gap:6px }
+.songControl output { min-width:56px }
+#songSpeed { accent-color:var(--gold); width:95px }
+#choir #choirBegin, #choir #holdVoice { background:var(--green); color:#0c3643; min-width:40% }
+#choir #holdVoice.sounding, #choirMic[aria-pressed=true] { background:var(--gold); color:#0a3245 }
+#vocalScore { display:flex; justify-content:space-between; align-items:center; font-size:15px }
+#vocalScore output { color:var(--gold); font-size:19px; font-weight:bold }
+#phrases { display:flex; gap:1px; margin:10px 0 }
+#phrases i { flex:1; height:4px; background:#ffffff30; border-radius:4px }
+#phrases .hit { background:var(--green) }
+#phrases .miss { background:#ff967a }
+#choirLane { height:43px; border-radius:12px; position:relative; background:#031d2c; overflow:hidden; margin:12px 0 16px }
+#choirLane i { position:absolute; height:14px; top:15px; background:#638f9d; border-radius:10px }
+#choirLane i.lead { background:var(--green) }
+#choirLane:after { position:absolute; content:''; top:0; left:19%; height:100%; width:3px; background:var(--gold); box-shadow:0 0 8px #ffd479 }
+#choirLane.sounding:after { box-shadow:0 0 0 8px #ffdd813a,0 0 28px 4px #ffc664 }
+@media(max-width:620px) {
+  #choir button { font-size:13px; padding:10px 13px }
+  .songControl { margin-top:10px }
+  #choir p { font-size:12px }
+  #songSpeed { width:64px }
+}
+@media(orientation:landscape) and (max-height:580px) {
+  #choir header { margin:9px 14px }
+  #choirActions { bottom:8px; padding:10px 14px; width:min(680px,95vw) }
+  #choirSetup:not([hidden]) { display:grid; grid-template-columns:1fr 1fr; gap:6px 12px; align-items:center }
+  #choirSetup h3, #micHint { grid-column:span 2 }
+  #choir button { padding:8px 12px; font-size:12px }
+  #choir p { margin:0; font-size:11px }
+  .songControl { margin:0; gap:5px }
+  #songSpeed { width:46px }
+  #choirLane { margin:7px 0 }
+  #phrases { margin:4px 0 }
+  #songTitle { grid-column:span 2 }
+}

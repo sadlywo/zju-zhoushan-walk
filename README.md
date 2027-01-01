@@ -4,7 +4,7 @@
 
 在开始界面选择校区，途中按 **C** 或点击左上角校名切换。按 **M** 选地点或找车，**E** 上下车，**B** 找楼宇入口。按 **N** 打开手记，在之江挑战钟楼回响，在西溪收集诗笺、连字成诗，在华家池沿湖寻荷、抓拍蜻蜓。完成三站就能保存校区明信片。
 
-本地运行 `npm ci` 和 `npm run dev` 即可体验四校区。运行 `npm run zhijiang` 后双击根目录的 `浙江大学四校区漫游.html`，直接从之江钟楼石阶出发。常规离线版 `dist/ZJU-Zhoushan.html` 从舟山开始。下方 v4.0.0 链接对应上一个发布版本，未包含之江。
+本地运行 `npm ci` 和 `npm run dev` 即可体验四校区。运行 `npm run zhijiang` 后双击根目录的 `浙江大学四校区漫游.html`，直接从之江钟楼石阶出发。常规离线版 `dist/ZJU-Zhoushan.html` 从舟山开始。
 
 ## 之江校区
 
@@ -16,25 +16,147 @@
 
 ## 舟山校区
 
-按 **I** 打开[舟山生活手账](docs/life.md)，挑选两人间或三人间，跟着线索寻找 20 件校园纪念物，也可以去教育超市门口找金桔。走近按 **E** 互动。四栋宿舍共开放 16 个房间和 40 个床位，入住后按 **C** 可以从自己的床边出发。
+### v4.6.0 校园卡、单人静室与联机搭乘
+
+[打开校园卡](https://sadlywo.github.io/zju-zhoushan-walk/?start=term&v=46)　·　[归架赚餐费](https://sadlywo.github.io/zju-zhoushan-walk/?start=books&v=46)　·　[东海实验室单人静室](https://sadlywo.github.io/zju-zhoushan-walk/?start=quiet&v=46)　·　[骑电瓶车](https://sadlywo.github.io/zju-zhoushan-walk/?start=scooter&v=46)　·　[驾驶蓝色 M4](https://sadlywo.github.io/zju-zhoushan-walk/?start=m4&v=46)
+
+在舟山按 **Z** 或点「校园卡」。选 **7 天**或 **15 天**可参加考核，报名当天算第 1 天。也可以继续自由漫游。游戏以回寝确认过夜划分日期，离线不会扣状态，切换昼夜只改变光照。
+
+| 校园卡与每日目标 | 东海实验室 · 单人静室 |
+| --- | --- |
+| ![余额、状态与学习目标](docs/activities/student-card.jpg) | ![资料室旁的单人自习位](docs/activities/quiet-study.jpg) |
+| ![M4 驾驶员视角看副驾同学](docs/activities/passenger.jpg) | ![骑电瓶车经过南门](docs/activities/electric-scooter.jpg) |
+
+1. **赚钱吃饭**　开局有 ¥50。到图书馆中央走廊按 **E**，依照索书号首字母把三本书放回对应书架。每天第一轮 ¥20，后续每轮 ¥6。按 **N** 接舟山委托，每次完成能赚 ¥12–36。知味馆按下单金额扣款，吃一口恢复一部分饱腹度。到教超鲜食区或左侧远端收银台买食品，库迪咖啡能提神、减轻疲劳。离开时剩余的餐食和咖啡会放进「餐袋与账单」。全部使用游戏币。
+2. **学习运动**　从东海实验室主楼穿过门厅，到长桌按 **E** 选座，或在交流室前左转走进单人静室。阅读时累计时长，暂停或切到后台停止计时。跑步、骑单车、划艇、球类和力量训练都会计入有效运动，强度影响进度。运动消耗饱腹、增加疲劳，体力充足时提升精神。过饿或过劳会降低奔跑速度。
+3. **回寝结算**　按 **Z** 办理入住，选择床位，之后可回寝查看今天的成绩。确认过夜后疲劳归零，精神增加 14，饱腹减少 12。每天学习 30 秒占 40 分、运动 45 秒占 15 分、收入 ¥20 占 10 分。睡前饱腹 65、精神 80、疲劳不高于 55 分别可得 15、10、10 分，未达标按比例给分。最后一天过夜时显示每日记录和平均分。考核结束仍可继续游玩，保留 15 项成就的解锁记录。
+4. **载同学**　按 **O** 组队，司机把汽车停稳。队友走到车旁按 **Y** 申请，司机按 **Y** 同意或 **U** 拒绝。每车有一个乘客位，按 **E** 离开。蓝色 M4 和五款跑车支持 **V** 切换副驾和追车视角，轿车与 SUV 使用跟车视角。司机下车或离线后会结束搭乘。
+5. **充电**　按 **M** 选「找车」。南门、图书馆、学生宿舍、教学楼、体育馆、东海实验室、惠民桥码头、圆池馆各有一辆电瓶车和一处充电站。绿色闪电标记表示充电桩。骑行时仪表显示剩余电量、方向和距离。满电约跑 2.8 公里，没电能推行。距桩 3.5 米内停稳自动充电，下车后继续充电，车位和电量只在当局保留。
+
+这版也修正了猫咪落脚高度、眨眼和短耳在抚摸时的穿模。慢网下可以先和简化模型互动，精细模型加载完成后会自动替换。
+
+个人校园卡保存在本浏览器的 `zhoushan.student.1`，与宿舍、委托、藏品等既有存档并存。不同浏览器、设备和离线文件各自保存，联机不会共享钱包或考核成绩。同一浏览器的同源标签页共用一张卡，建议同一时间只操作一页。
+
+### v4.5.0 和同学打球、跑步、吃饭与自习
+
+**约同学比赛**　点下表中的链接直接进场。点「联机组队」或按 **O** 创建房间，等跨设备连接就绪后再复制邀请链接。从球馆发出的邀请会带队友进相同项目，在操场比赛中发出的邀请会带队友加入活动。房间最多 6 人，球拍类每场两人。房主请保持网页打开。
+
+| 直接游玩 | 开始与操作 |
+| --- | --- |
+| [体育馆一楼 · 乒乓球](https://sadlywo.github.io/zju-zhoushan-walk/?start=pingpong&v=45) | 双方都点「匹配队友」，空格发球或回击，A / D 瞄准，W / S 选旋转。先得 11 分且领先 2 分获胜。 |
+| [网球单打](https://sadlywo.github.io/zju-zhoushan-walk/?start=tennis&v=45) | 同样点「匹配队友」。WASD 移动，空格发球，长按稳妥回球或迎球轻按快攻。先得 5 分获胜。两项都能结束对战、切回分级陪练。 |
+| [体育场 · 400 米竞跑](https://sadlywo.github.io/zju-zhoushan-walk/?start=race&v=45) | 第一位参赛者等队友入场后按 Enter 发令。按 W 或点自动跑，按住 Shift 冲刺，留意体力条。分道起跑，终点按用时排名。 |
+| [结伴散步](https://sadlywo.github.io/zju-zhoushan-walk/?start=walk&v=45) | 沿跑道并排行走 120 米，有人点暂停时大家一起等候。也可到[外侧步道](https://sadlywo.github.io/zju-zhoushan-walk/?start=stroll&v=45)找青鸟、黄猫和白兔。 |
+| [操场足球](https://sadlywo.github.io/zju-zhoushan-walk/?start=football&v=45) | 靠近自动带球，转动视角瞄准高亮球门，按住 F 蓄力，松开射门，R 传球给队友。单人可以练习，联机自动分为青、橙两队。 |
+
+| 网球联机 | 乒乓球联机 |
+| --- | --- |
+| ![网球场对拉](docs/activities/tennis-duel.jpg) | ![一楼双人乒乓球对战](docs/activities/table-duel.jpg) |
+
+**校园生活**　按 **B** 搜索楼宇，进门后看 **E** 键提示。下面的链接可以直接到互动点。
+
+- **[知味馆 · 海鲜小炒](https://sadlywo.github.io/zju-zhoushan-walk/?start=seafood&v=45)**　从正门进来向左走。可以单点红烧带鱼、葱油沙蛤，也能跨五个窗口选一至三样菜。取餐后入座，点击「吃一口」或根据话题和同桌聊天。食堂位于图书馆北侧，位置参考[浙大后勤餐饮指南](https://zulg.zju.edu.cn/guide/food.htm)和[知味馆建筑轮廓](https://www.openstreetmap.org/way/543898179)。室内参考[一楼餐厅公开报道](https://www.sohu.com/a/277523575_329003)与玩家描述。
+- **[教育超市 · 库迪小站](https://sadlywo.github.io/zju-zhoushan-walk/?start=coffee&v=45)**　教超扩至约 356 平方米。经过速食、零食、文具和日化货架，在后方右手边选美式、拿铁或生椰拿铁，选冷热、下单，制作完成后点「喝咖啡」。
+- **[遵义南楼](https://sadlywo.github.io/zju-zhoushan-walk/?start=twin&v=45)、[遵义北楼](https://sadlywo.github.io/zju-zhoushan-walk/?start=twinNorth&v=45)**　沿走廊到底，新开放的 105、106 均为双人间。按 **I** 选楼、房号和床位，入住后可以直接回寝。
+- **[菜鸟驿站](https://sadlywo.github.io/zju-zhoushan-walk/?start=parcel&v=45) 和 [自助洗衣房](https://sadlywo.github.io/zju-zhoushan-walk/?start=laundry&v=45)**　位于遵义南楼朝向龙泉楼的两个店面，按 **M** 选 24 或 25 号。用取件码找到货架和格口，拿到取件台扫码。洗衣房有四台洗衣机和四台烘干机，离开后仍会计时，完成时可回来取衣。
+- **[东海实验室 · 学生休息交流室](https://sadlywo.github.io/zju-zhoushan-walk/?start=study&v=45)**　穿过主楼门厅沿中央走廊直行，玻璃隔断两侧有资料和茶歇区。在长桌旁的五把椅子中选一把开始自习，可暂停、结束并累计时间。实验区参考[浙大公开介绍](https://www.zju.edu.cn/2022/0518/c41532a2548858/pagem.htm)，未找到可核实的室内平面图，房间划分按用途和玩家描述设计。
+
+| 知味馆与同桌聊天 | 在交流室做笔记 |
+| --- | --- |
+| ![点餐后与同桌交谈](docs/activities/canteen.jpg) | ![学生交流室的自习座位](docs/activities/study.jpg) |
+
+体育活动通过房间同步。用餐对话由本机 NPC 提供，宿舍、取件、洗衣、咖啡与自习记录保存在本机浏览器。菜单、取件码、价格和消费均为游戏模拟。
+
+### v4.4.0 紫金港号科考航次与联机组队
+
+[直接出海做实验](https://sadlywo.github.io/zju-zhoushan-walk/?start=expedition&v=44)　·　[在惠民桥码头组队](https://sadlywo.github.io/zju-zhoushan-walk/?start=crew&v=44)
+
+按 **M → 找人 → 林老师**，靠近按 **E** 听取任务说明。接取「紫金港号科考航次」后，按 **E** 登船。也可以按 **N** 接主线，或直接上船按 **F** 加入科考。每站都有四段可重播的演示和一道读图题。答错可以再试，答对后写入航次记录，完成全部四站首次奖励 **180 分**。
+
+| 站位 | 动手做什么 | 看懂什么 |
+| --- | --- | --- |
+| 港外测线 · 声呐与雷达 | 看雷达扫过海面，切到船底，跟踪声脉冲发射和返回 | 用声速和回波往返时间算出换能器到海底的距离 |
+| 混合水域 · CTD 布放 | 把采水架吊出舷，降到 24 米，再提升到 8 米闭瓶 | 比较连续温盐剖面与特定深度的瓶样 |
+| 潮流断面 · ADCP 测流 | 调平探头，观察四束声波和悬浮颗粒的散射 | 结合剖面上的箭头判断不同水层的流向和流速 |
+| 湾内沉积区 · 垂直贯入取样 | 下放重力取样器，观察管口贯入、抓芯瓣闭合和柱样回收 | 区分水深、贯入量和回收样长 |
+
+| CTD 回升闭瓶 | 取样器回收分层柱样 |
+| --- | --- |
+| ![林老师讲解八米闭瓶与温盐剖面](docs/activities/ctd.jpg) | ![回收后的取样器与柱样顶底方向](docs/activities/core.jpg) |
+
+**操船与实验**　按 **W / S** 控制推进，**A / D** 转舵，按住空格制动。按 **F** 可辅助航行到下一站，手动操船可接管。驶入半径 23 米的青色站圈并减速到 0.35 米/秒以内，按 **F** 开始实验。每段结束后按 **空格 / Enter** 继续，按 **R** 重播，按 **1 / 2 / 3** 答题。看完记录按 **F** 继续。触屏直接点对应按钮。
+
+**和同学一起玩**
+
+1. 在舟山校区按 **O** 或点「组队」。房主输入昵称、创建房间，看到「跨设备房间已开启」后复制邀请链接给同学。房间最多容纳 6 人，包含房主。
+2. 队友打开邀请链接，输入昵称并点「加入」，也能手动输入 12 位房间码。进入后按 **M** 查看队友位置。只把邀请发给可信的人，点对点连接可能向队友暴露网络地址。
+3. 每名队员都到 **23 号惠民桥码头** 按 **E** 登船并加入科考。先登船的人掌舵，可以点「交接船舵」。队友可轮流操作仪器、推进演示和答题，共用同一份航次进度。个人奖励保存在各自浏览器中。
+4. 在岸上也可一起按 **N** 接取「力量四项」或「猫咪的信任」，之后完成的对应动作会计入同任务队友的进度。
+
+**联机范围**　[GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages) 提供静态网页。创建或加入房间后，浏览器通过 [PeerJS](https://peerjs.com/client/faq) 公共信令建立 WebRTC 连接，同一浏览器的标签页也可通过 BroadcastChannel 通信。房主负责转发队员状态、模拟船舶和判定实验步骤。房主离开会解散队伍，部分网络环境可能无法连接。路人、普通交通和场景碰撞仍在各自设备上模拟。单人模式不需要连接组队服务。
+
+**建模依据**　采水架参照 [Sea-Bird SBE 32 规格表](https://www.seabird.com/hubfs/Product%20Assets/SBE%2032/Datasheets/datasheet-32-Jul16.pdf?hsLang=en) 的 12 瓶、每瓶 5 升配置。四束流速计参照 [Teledyne Workhorse II](https://www.teledynemarine.com/en-us/products/SiteAssets/RD%20Instruments/wh_ii_datasheet_04_2023.pdf)。取样管参照 [KC Denmark 重力取样器](https://www.kc-denmark.dk/products/sediment-samplers/gravity-corer/gravity-corer-oe101%2C6-mm.aspx)。原理可查阅 NOAA 的[声呐测距](https://oceanservice.noaa.gov/facts/sonar.html)与[多普勒测流](https://origin.oceanexplorer.noaa.gov/technology/acoust-doppler/)介绍。以上为教学参考机型，未核实紫金港号实际搭载的具体型号。站位和读数为模拟数据，动画时间、剖面比例和局部结构为便于观察做了调整。
+
+### v4.3.0 惠民桥码头与紫金港号
+
+[在惠民桥码头出生](https://sadlywo.github.io/zju-zhoushan-walk/?start=harbor)　·　[直接掌舵](https://sadlywo.github.io/zju-zhoushan-walk/?start=zijin)　·　[杠铃深蹲](https://sadlywo.github.io/zju-zhoushan-walk/?start=squat)　·　[看猫咪](https://sadlywo.github.io/zju-zhoushan-walk/?start=cats)
+
+从南门出校，沿海天大道向西走近道，或向东经过浙大路。两条路线在惠飞路汇合，再转入华定路，跟着蓝色路牌到达惠民桥码头。可以步行、骑车或开车。按 **M** 也能直达 **23 号**。车停岸边，穿过门架，沿栈桥走到浮桥中央的黄线，按 **E** 登船。
+
+| 操作 | 键盘与鼠标 |
+| --- | --- |
+| 前进、倒车 | 按住 **W / S**，松开后依靠惯性滑行 |
+| 左舵、右舵 | **A / D**，离泊时左转驶向开阔水面 |
+| 制动 | 按住空格至停船 |
+| 环视、切换机位 | 拖动环视，滚轮调整距离。**1** 船外，**2** 驾驶室，**C** 切换 |
+| 返港下船 | 按 **E** 或 **Esc** 返回惠民桥码头 |
+
+触屏使用船舵和车钟按钮。小海图的橙点表示泊位，圆环表示距船 100 米。航区有岸线、浅礁、作业船、浮桥和航标碰撞，受阻时可反向操车。
+
+| 离开惠民桥 | 驾驶室 |
+| --- | --- |
+| ![紫金港号离泊](docs/activities/zijin.jpg) | ![驾驶室视角](docs/activities/bridge.jpg) |
+
+船按[浙江大学公布的实船尺度](https://ocac.zju.edu.cn/2014/1210/c50537a2093503/pagem.htm)建模，全长 29.8 米，最大宽度 5.6 米，吃水 1.1 米，最高航速 15 节。参考[交付时的船舶和码头照片](https://www.zju.edu.cn/2015/0427/c32861a1519796/pagem.htm)、[实船侧面照片](https://zoceanc.zju.edu.cn/2026/0224/c54914a3134938/page.htm)和[惠民桥出航报道](https://www.thepaper.cn/newsDetail_forward_24747999)重建船体、驾驶室和折臂吊。道路与岸线参考 [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright) 及 [Esri World Imagery](https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer)。泊位、建筑、仪表和操船手感为游戏近似还原。
+
+### 体育馆一楼与湖畔活动
+
+[乒乓球单打](https://sadlywo.github.io/zju-zhoushan-walk/?start=pingpong)　·　[力量四项](https://sadlywo.github.io/zju-zhoushan-walk/?start=fitness)　·　[猫咪的信任](https://sadlywo.github.io/zju-zhoushan-walk/?start=pet)　·　[湖畔合唱](https://sadlywo.github.io/zju-zhoushan-walk/?start=choir)　·　[草地上的小蛇](https://sadlywo.github.io/zju-zhoushan-walk/?start=snake)
+
+体育馆一楼拓宽至 39 米。面向中央楼梯，左边是三张球台，右边是四处训练位。可以沿窗跑动，沿后墙绕过器材。馆内按 **4 / 5** 前往球台或健身房，走到器材前按 **E** 开始，再按 **E** 离开。按 **7** 上下楼。
+
+| 乒乓球单打 | 健身房 |
+| --- | --- |
+| ![乒乓球实机对打](docs/activities/pingpong.jpg) | ![健身房实机硬拉](docs/activities/deadlift.jpg) |
+
+- **乒乓球**　用 **1 / 2 / 3** 选择休闲、标准、挑战。空格发球，按住挡球，在迎球时点按快攻。**A / D** 移动和瞄准，**W / S** 选上旋或下旋。触屏可点方向、旋转和挥拍按钮。按每秒 240 次计算飞行、空气阻力、旋转与触台反弹。每两分换发，10 平后每分换发，先到 11 分且领先两分获胜。游戏对瞄准和接球时机提供辅助。
+- **力量四项**　按 **N** 接主线，也可找体育馆门廊的林跃。卧推、硬拉和杠铃深蹲各做三次，按住空格，在计时条进入绿色区时松开。深蹲时先等起杠后退站稳，完成三次后归架。交替划船按 **A、D、A、D** 完成四次，等哑铃回落再换手。可切换三个视角，四组训练顺序不限。按 **N → 前往目标** 可继续下一项。旧存档保留积分，第一次完成四项后更新计时。
+- **猫咪的信任**　按 **N** 或找教超东侧的小榆接主线。靠近猫按 **E**，按住抚摸按钮或滑动，完成三次抚摸。四个品种、五种毛色的猫都可以随机长成纤瘦、匀称或圆胖体型，同一局内保持不变。教超门口能见到三种体型，生活手账也会标注。参考了 [Vuena 的 CC0 动物库](https://github.com/Vuena/free-low-poly-animals-cc0) 和 [Three.js 实时毛发渲染](https://github.com/piellardj/fur-threejs)，沿用项目中的 Blender 模型。
+- **草地上的小蛇**　九处草地可能偶遇小蛇。它会沿地面游走，停下抬头吐信，玩家靠得太近时会加速离开。直达链接可在大学精神石附近观察一次。
+
+| 教超门口的金桔 | 启真湖畔的合唱队 |
+| --- | --- |
+| ![抚摸金桔完成主线](docs/activities/pet.jpg) | ![五人合唱与节奏判定](docs/activities/choir.jpg) |
+
+**湖畔合唱**　按 **M** 选「启真湖畔合唱」，走近舞台按 **E**。默认清唱，音条进入金线时按住空格或屏幕按钮，到末端松开。可选择有权使用的本地校歌录音，手动调节练习速度。可选麦克风模式在本机检测发声时长，建议佩戴耳机。游戏按入拍与持续时间计分，不识别歌词和音准。练习节奏独立生成，未附校歌录音或曲谱，音频不上传。
+
+按 **I** 打开[舟山生活手账](docs/life.md)，挑选两人间或三人间，跟着线索寻找 20 件校园纪念物，也可以去教育超市门口找金桔。走近按 **E** 互动。四栋宿舍共开放 20 个房间和 48 个床位，入住后按 **C** 可以从自己的床边出发。
 
 | 龙泉南楼 103 | 教超门口的金桔 |
 | --- | --- |
 | ![两人间的独立书桌和床位](docs/life/double.jpg) | ![抚摸橘白猫](docs/life/stroke.jpg) |
 
-本分支加入七组舟山地标精模和 [Blender 校园总装](models/ZhoushanCampus.blend)。从南门走上图书馆大台阶，穿过门厅就能到凝思亭。按 **B** 可选 34 个入口，按 **T** 看夜景。运行 `npm run offline`，双击 `dist/ZJU-Zhoushan.html` 即可离线游玩。实机截图、重建步骤与模型范围见[舟山地标指南](docs/zhoushan.md)。
+本分支加入七组舟山地标精模和 [Blender 校园总装](models/ZhoushanCampus.blend)。从南门走上图书馆大台阶，穿过门厅就能到凝思亭。按 **B** 可选 36 个入口，按 **T** 看夜景。运行 `npm run offline`，双击 `dist/ZJU-Zhoushan.html` 即可离线游玩。实机截图、重建步骤与模型范围见[舟山地标指南](docs/zhoushan.md)。
 
 ![从启真湖看教学楼的浮雕、红砖窗间墙与瓦檐](docs/zhoushan-lake.jpg)
 
-下方在线链接和角色介绍对应已发布的版本。
+**[在线游玩](https://sadlywo.github.io/zju-zhoushan-walk/)　·　[和三位女生散步](https://sadlywo.github.io/zju-zhoushan-walk/?start=stroll)　·　[启真湖钓鱼](https://sadlywo.github.io/zju-zhoushan-walk/?start=fishing)　·　[直接上艇](https://sadlywo.github.io/zju-zhoushan-walk/?start=kayak)**
 
-**[在线游玩](https://sadlywo.github.io/zju-zhoushan-walk/)　·　[启真湖钓鱼](https://sadlywo.github.io/zju-zhoushan-walk/?start=fishing)　·　[直接上艇](https://sadlywo.github.io/zju-zhoushan-walk/?start=kayak)**
+**v4.1.0** 有五张脸、三种体型和三套造型，共 45 种搭配。选择「知夏」「沐晴」或「清月」后，切换造型可试穿蓝白棒球外套、白色绿边卫衣和粉色针织开衫。发型也会随之切换。转头时马尾和长发有惯性，打招呼时眼角、眉尾和嘴角一起变化。详见[人物素材与重建说明](public/character/CREDITS.md)。
 
-**v4.0.0** 重做了角色面部、发型、手部与身材。4 张脸、3 种体型、3 套造型可独立搭配，支持背包开关与走跑预览。
+![五张脸的近景与全身预览](docs/character41.jpg)
 
-![角色近景和全身实机渲染](docs/character40.jpg)
-
-舟山校区保留网球单打、体育馆二楼篮球场、实体围墙与出校提醒。也可以在启真湖的三个钓点收集 24 种鱼，挑战三条皮划艇航线。舟山校区有 142 位虚构行人、23 辆停放的汽车、22 辆可接管的行驶车辆、5 辆可骑的单车和 3 艘皮划艇。
+舟山校区保留网球单打、体育馆二楼篮球场、实体围墙与出校提醒。也可以在启真湖的三个钓点收集 24 种鱼，挑战三条皮划艇航线。舟山校区有 144 位虚构行人、23 辆停放的汽车、22 辆可接管的行驶车辆、5 辆可骑的单车和 3 艘皮划艇。
 
 [下载三校区离线版 ZJU-Zhoushan.html](https://github.com/sadlywo/zju-zhoushan-walk/releases/download/v4.0.0/ZJU-Zhoushan.html) · [查看版本](https://github.com/sadlywo/zju-zhoushan-walk/releases)
 
@@ -52,7 +174,7 @@
 
 ### 体育馆二楼
 
-[从体育馆门口出发](https://sadlywo.github.io/zju-zhoushan-walk/?start=gym)，进门直走，沿两段楼梯上到二楼。也可在馆内按 **7** 或点楼层名直达[二楼罚球位](https://sadlywo.github.io/zju-zhoushan-walk/?start=hoops)。按 **E** 捡球，轻按空格投篮。按 **E** 放球后可以沿原路下楼，或按 **7** 返回门厅。一楼两侧仍有体能训练室和乒乓球室。
+[从体育馆门口出发](https://sadlywo.github.io/zju-zhoushan-walk/?start=gym)，进门直走，沿两段楼梯上到二楼。也可在馆内按 **7** 或点楼层名直达[二楼罚球位](https://sadlywo.github.io/zju-zhoushan-walk/?start=hoops)。按 **E** 捡球，轻按空格投篮。按 **E** 放球后可以沿原路下楼，或按 **7** 返回门厅。
 
 ![从门厅上二楼](docs/gym-stairs.jpg)
 
@@ -66,13 +188,16 @@
 
 | 人物 | 位置 | 互动 |
 |---|---|---|
-| hy、zj、zjx | 体育场外侧步道 | 按 G 或点「招呼」，三人停下来回应，随后重新挽手 |
+| 青鸟、黄猫、白兔 | 体育场外侧步道 | 按 G 或点「招呼」，三人停下来回应，随后重新挽手 |
 | 渔舟 | 启真湖浅滩 | 学看浮漂，借竿试钓 |
 | 凌波 | 皮划艇码头 | 自由练习或接取六门挑战 |
 | 砚秋 | 图书馆前 | 接取骑行送件 |
 | 怀川 | 大学精神石 | 接取点亮灯塔 |
 | 海桐 | 东海实验室 | 接取东海观测 |
 | 逐风 | 篮球场西侧 | 询问投篮技巧，前往罚球位 |
+| 林跃 | 体育馆门廊 | 接取力量四项 |
+| 小榆 | 教育超市东侧 | 接取猫咪的信任 |
+| 林老师 | 惠民桥码头、紫金港号 | 接取科考航次，学习四站海洋实验 |
 
 ![舟山校区找人地图](docs/people.jpg)
 
@@ -81,12 +206,12 @@
 1. 打开[垂钓直达链接](https://sadlywo.github.io/zju-zhoushan-walk/?start=fishing)，或按 **M** 选「启真湖钓台」再按 **E**。选浅滩、草湾或深水，配蚯蚓、玉米、活虾或面饵。
 2. 按住**空格**或屏幕按钮蓄力，松开抛竿。浮漂轻点时先等一等，等整支浮漂沉入水下，立即按住提竿。
 3. 按住收线，鱼冲刺、张力接近红区时松开卸力。回到绿区继续收线，避免断线或松线跑鱼。第一尾较容易，之后可试试在深水用活虾挑战五星鳡鱼。
-4. 起鱼后，画面会停在「本次鱼获」。拖动鱼身可以旋转查看，卡片会展示体长、重量、抛距和纪录。按 **回车** 或点「放流 · 继续垂钓」回到准备状态，重新按住空格才会蓄力。
+4. 上鱼后，鱼身每 8 秒自动旋转一圈。可暂停或拖动翻看腹背，滚轮和双指可放大。点「鱼头」「尾鳍」看特写，点「全身」复位。开启系统减少动态效果时，可手动点「旋转」。按 **回车** 或点「放流 · 继续垂钓」后才能再抛竿。
 5. 按 **I** 打开三维图鉴，拖动鱼身旋转查看。当前浏览器会记录每种鱼的钓获次数和最重一尾的重量、长度。按 **E** 离开钓台。
 
 ![启真湖第一人称垂钓](docs/fishing.jpg)
 
-![起鱼后的三维鱼获展示](docs/fish-catch.jpg)
+![起鱼后放大查看鱼头](docs/activities/fish.jpg)
 
 ![按偏好钓点和鱼饵排列的 24 种游戏鱼类](docs/fish-atlas.jpg)
 
@@ -165,18 +290,18 @@
 
 - 步行和奔跑时按空格跳跃，触屏点「跳」。落地后可以再次起跳。持球、骑车、驾驶与划艇保留原有的空格操作。
 - 按 N 或点「舟山委托」接取任务。东海观测要走进三个黄圈，各停稳 1.2 秒。骑行送件从南门东侧入校，在图书馆东侧刹停交付。六门挑战从码头上艇，按 Q 开赛。
-- 打开委托册可以暂停、继续或放弃。东海观测、骑行送件、六门挑战、点亮灯塔首次完成分别获得 60、80、100、120 分。浏览器保存最佳用时，重玩不会重复加分，未完成的委托不跨页保留。
+- 打开委托册可以暂停、继续或放弃。力量四项、猫咪的信任首次完成分别获得 100、60 分。东海观测、骑行送件、六门挑战、点亮灯塔分别为 60、80、100、120 分。浏览器保存最佳用时，重玩不会重复加分，未完成的委托不跨页保留。
 - 从南门沿中轴前往图书馆，沿途可看到细化的石墙分缝、红砖门柱、牌坊和窗格。划艇时可以从湖面回看教学楼石屏与岸边台阶。这些细节参照实景照片估算。
 
 ## 直接运行
 
 1. 直接打开[在线版](https://sadlywo.github.io/zju-zhoushan-walk/)，无需登录。需要离线游玩时，下载上面的 `ZJU-Zhoushan.html`。
 2. 使用支持 WebGL 2 的 Edge 或 Chrome。离线版双击文件即可打开。模型、天空和材质都已打包，可以离线运行。
-3. 先点「清朗」「砚川」「知夏」或「沐晴」选脸型，再选体型和「晴海」「松风」或「落樱」造型。点「预览走路」可以依次切换走路、跑步和站立。背包图标可取下或背上书包。拖动模型查看侧面，点头像回到近景。选择地图上的锚点，再点出发按钮。
+3. 先点「清朗」「砚川」「知夏」「沐晴」或「清月」选脸型，再选体型和「晴海」「松风」或「落樱」造型。点「预览走路」可以依次切换走路、跑步和站立。背包图标可取下或背上书包。拖动模型查看侧面，点头像回到近景。选择地图上的锚点，再点出发按钮。
 
 如果出现 WebGL 启动提示，请开启浏览器硬件加速并重启浏览器。仓库根目录的 `index.html` 是源码入口，需要用下文的开发服务器打开。
 
-![选择角色和出生锚点](docs/character40-start.jpg)
+![选择角色和出生锚点](docs/character41-start.jpg)
 
 ## 皮划艇与冲刺
 
@@ -223,14 +348,14 @@
 
 - **篮球练习**　按 **C** 或 **M** 选「篮球场」，按 **E** 捡球，移动时自动运球。朝向想投的篮筐，轻按空格可在近处辅助投篮。远投时按住空格，等指针进入绿区再松开。篮筐上方会显示距离和分值，球落地后自动回到手中。按 **E** 放球，离开场地后篮球归位。舟山室外三个篮球场和体育馆二楼共八个篮筐均可练习。
 - **体育场**　从「体育场」锚点向前走下台阶，沿跑道绕场。八位跑者各自沿一条分道逆时针跑圈。场边有五组楼梯和一条长坡道。
-- **一起散步**　hy、zj、zjx 会挽着手沿第八道外的步道绕场。在 **M → 找人** 里点三人的名字，落点会跟着他们移动。站在正前方时他们会停下，走到旁边就能陪他们散步。也可以在启动地址末尾加上 `?start=stroll` 直接到步道上。
+- **一起散步**　青鸟穿青色针织开衫，黄猫穿黄色外套、背双肩包，白兔穿白色卫衣、戴圆框眼镜。三位女生会挽着手沿第八道外的步道绕场。按 **M → 找人** 点三人的名字，或[直接去步道](https://sadlywo.github.io/zju-zhoushan-walk/?start=stroll)。站在正前方时她们会停下，走到旁边就能陪她们散步。
 - **北门**　选「北门」会到门外的人行横道，向前穿过门楼即可入校。两侧的人行通道和车道均可通行。
 
 ![三分线外蓄力投篮](docs/basketball.jpg)
 
 ![下沉式体育场入口](docs/stadium.jpg)
 
-![hy、zj 和 zjx 在操场挽手散步](docs/stroll.jpg)
+![青鸟、黄猫和白兔在操场挽手散步](docs/activities/stroll.jpg)
 
 ![北门广场和门楼](docs/north-gate.jpg)
 
@@ -239,11 +364,9 @@
 - 匀称、运动、纤细三种体型共用动作骨架。肩线、腰胯、袖口、裤腿和鞋型已调整，背包带随体型贴合肩部。
 - 按 **C** 打开预览。选择脸型后点「仅应用外观」可以留在原地。更换造型时，服装、发型和配饰一起改变，保留所选脸型和体型。四校区共用外观，锚点分校区保存。上次的选择和出生锚点会一起保存在当前浏览器中。
 - 步行时按 **6** 或点「人像」看正脸，拖动环视、滚轮或双指缩放。按 **G** 挥手微笑，**P** 保存不带界面的照片。再按 **6** 或开始行走即可退出人像。相机前方需留出空间。
-- 四套虚构面孔各有独立的三维头部、眼球、眉睫和皮肤贴图。预览、玩家和附近行人都会眨眼、短暂移开视线。打招呼时会抬眉微笑。
+- 五套虚构面孔各有独立的三维头部、眼球、眉睫和皮肤贴图。预览、玩家和附近行人都会眨眼、短暂移开视线。打招呼时会抬眉微笑。
 
-![匀称、运动、纤细三种体型的步行姿态](docs/physique.jpg)
-
-![校园人像近景](docs/character40-portrait.jpg)
+![在南门广场使用人像模式查看清月和落樱造型](docs/character41-portrait.jpg)
 
 ## 推荐先试
 
@@ -335,7 +458,7 @@ npm run dev
 | `npm run offline` | 重新构建，并生成可直接双击的 `dist/ZJU-Zhoushan.html` |
 | `npm run zhijiang` | 生成常规离线版和根目录的 `浙江大学四校区漫游.html` 之江直达版 |
 
-在线版由 GitHub Pages 发布，使用 `gh-pages` 分支根目录。源码在 `main`。更新在线版时运行 `npm run build`，用 `dist` 中的静态文件更新发布分支，保留 `.nojekyll` 和 Three.js 许可。线下使用的 `ZJU-Zhoushan.html` 单独放在 Releases。
+在线版由 GitHub Pages 发布，使用 `gh-pages` 分支根目录。v4.6 源码在 [codex/zhoushan-student-models](https://github.com/sadlywo/zju-zhoushan-walk/tree/codex/zhoushan-student-models)。更新在线版时运行 `npm run build`，用 `dist` 中的静态文件更新发布分支，保留 `.nojekyll` 和 Three.js 许可。离线单文件 `ZJU-Zhoushan.html` 无需复制到发布分支。
 
 ## 还原范围
 
@@ -343,7 +466,7 @@ npm run dev
 
 北门位置依据[校区手绘图](https://images.chinasinew.com/mob/map/map-zs-1.jpg)及两侧的 [OSM 道路一](https://www.openstreetmap.org/way/543898185)、[道路二](https://www.openstreetmap.org/way/543898186)估算。门楼、外街立面和体育场约 3.24 米的下沉深度均为模拟值。北门外建筑仅展示外观。篮球是单人投篮练习。蓝色 M4 参考 [BMW M4 Competition 的公开资料](https://www.press.bmwgroup.com/ireland/article/detail/T0327432EN/the-new-bmw-m3-competition-saloon-and-bmw-m4-competition-coup%C3%A9?language=en)编程建模，车外看到的驾驶员是简化模型，不随所选脸型改变。
 
-场景共有 34 处室内入口，包括 23 个双侧门厅及其 46 间房、3 座通高实验大厅、2 处宿舍连廊、2 处门房、启真塔、教育超市和海工楼两侧门。四栋学生宿舍配有不同的寝室、自习、休闲或洗衣空间。
+舟山场景共有 36 处室内入口，包含宿舍、教学楼、实验室、三座通高实验大厅、食堂、教超、菜鸟驿站和洗衣房，也可从海工楼侧门进入庭院。
 
 东海实验室的相对位置与造型参考[舟山日报的园区报道](https://epaper.wifizs.cn/zsrb/2022-05/18/content_9970926.html)，展室主题参考[海洋研究方向介绍](https://www.thepaper.cn/newsDetail_forward_25852292)。园区距离和建筑群规模按漫游需要压缩。教育超市具体铺位、地下车库、侧门通道、皮划艇设施及水上活动均为场景模拟，未做现场测绘。
 

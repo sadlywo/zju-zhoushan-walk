@@ -3,7 +3,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { local, PI, canvasMap, random } from './kit.js'
 
 // Coordinates in this file use the residence entrance as the origin. Bedrooms
-// 101/102 open to the lobby. Follow the central corridor for 103 and 104.
+// 101/102 open to the lobby. Follow the central corridor to the double rooms.
 const sides = [-1, 1]
 const wings = {
   dorm: ['听潮', '追风', '朝汐', '逐浪', '包裹自取', 0x8a4936],
@@ -11,6 +11,7 @@ const wings = {
   dorm3: ['拾光', '星野', '云岬', '云海', '会客沙发', 0x365a83],
   dorm4: ['望海', '泊舟', '远屿', '晴川', '自助洗衣', 0x3a6356],
 }
+const annex = { dorm3: ['星港', '鹭汀'], dorm4: ['松岚', '潮生'] }
 const objects = ['贝壳标本盒', '复古收音机', '胶片相机', '船模展示架']
 const personal = ['书立与多肉', '保温壶与茶杯', '帆布旅行包']
 const finishes = [0x356778, 0x98725d, 0x728272, 0x4f6699, 0xb36444, 0x537d89]
@@ -25,18 +26,20 @@ const iron = 0x2e4149,
 export const dormDesk = { x: -8.65, z: -3.73, y: 1.08, stand: [-8.65, -2.77] }
 
 function makeFloor(kind, wing) {
-  return [0, 1, 2, 3].map((i) => {
+  const names = [...wings[kind].slice(0, 4), ...(annex[kind] ?? [])]
+  return names.map((name, i) => {
     const side = sides[i % 2],
       pair = i > 1,
-      variant = (wing + 2 * (i % 2)) % 4
+      extra = i > 3,
+      variant = (wing + 2 * (i % 2) + Number(extra)) % 4
     const number = String(101 + i)
     const room = {
-      name: number + ' ' + wings[kind][i],
+      name: number + ' ' + name,
       number,
       side,
       variant,
       x: side * (pair ? 4.12 : 6.4),
-      z: pair ? -13.5 : -8.54,
+      z: extra ? -16.73 : pair ? -13.5 : -8.54,
       yaw: pair ? (side * PI) / 2 : 0,
       capacity: pair ? 2 : 3,
       beds: [],
@@ -58,11 +61,15 @@ function makeFloor(kind, wing) {
         // Two single beds, each with its desk opposite. Reverse either or
         // both across the aisle to get facing, offset and parallel layouts.
         const high = (variant & (1 << j)) !== 0
-        pods.push({ x: side * (5.07 + j * 2.87), z: high ? -12.51 : -14.51, angle: high ? PI : 0 })
+        // The last bay is shallower, so leave the aisle at its centre
+        // and pull the two desks in from the dividing walls.
+        const offset = extra ? 0.925 : 1
+        const z = room.z + (high ? offset : -offset) - (extra ? 0 : 0.01)
+        pods.push({ x: side * (5.07 + j * 2.87), z, angle: high ? PI : 0 })
       }
     }
     room.beds = pods.map(({ x, z, angle }, j) => {
-      const [px, pz] = local(x, z, angle, 0, pair ? 1.01 : 1.79)
+      const [px, pz] = local(x, z, angle, 0, extra ? 0.925 : pair ? 1.01 : 1.79)
       const [ax, az] = local(x, z, angle, -0.718, 0.549)
       return {
         number: j + 1,
@@ -71,20 +78,21 @@ function makeFloor(kind, wing) {
         yaw: -angle,
         anchor: [ax, pair ? 0.42 : 1.852, az],
         frame: { x, z, angle },
+        deskOffset: extra ? 2 : 2.28,
         color: finishes[(wing + i + j) % finishes.length],
       }
     })
     // Do not repeat a treasure's distinctive prop in an unrelated room.
     const target = [0, 3, 2, 1][wing]
-    const name = i === target ? objects[wing] : personal[(i - target + 3) % 4]
+    const prop = i === target ? objects[wing] : personal[extra ? (i + wing) % personal.length : (i - target + 3) % 4]
     const x = pair ? side * 9.986 : room.x + sides[variant % 2] * 1.42
     room.object = {
-      name,
+      name: prop,
       x,
       y: 1.11,
-      z: pair ? -13.5 : -11.432,
+      z: pair ? room.z : -11.432,
       angle: pair ? (-side * PI) / 2 : 0,
-      stand: pair ? [side * 9.02, -13.5] : [x, -10.46],
+      stand: pair ? [side * 9.02, room.z] : [x, -10.46],
     }
     return room
   })
@@ -94,11 +102,12 @@ const floors = Object.fromEntries(Object.keys(wings).map((kind, i) => [kind, mak
 export const isDorm = (kind) => Object.hasOwn(floors, kind)
 export const dormRooms = (kind) => floors[kind] ?? []
 export function dormRoomAt(kind, x, z) {
-  if (!isDorm(kind) || z > -4.7 || z < -15.25 || Math.abs(x) <= 2.32 || Math.abs(x) > 10.6) return null
-  return floors[kind][(z < -11.85 ? 2 : 0) + Number(x > 0)]
+  if (!isDorm(kind) || z > -4.7 || z < (annex[kind] ? -18.32 : -15.25) || Math.abs(x) <= 2.32 || Math.abs(x) > 10.6) return null
+  const offset = annex[kind] && z < -15.19 ? 4 : z < -11.85 ? 2 : 0
+  return floors[kind][offset + Number(x > 0)]
 }
 
-// Printed and illuminated surfaces share one atlas, including all sixteen
+// Printed and illuminated surfaces share one atlas, including all twenty
 // room plates, bed markers and desk screens. Pad cells against mip bleeding.
 const tags = new Map()
 let atlas
@@ -149,6 +158,7 @@ function makeAtlas() {
       ['desk', '入住登记'],
       ['exit', '↓   一楼门厅'],
       ['corridor', '103   ↑   104'],
+      ['annex', '105   ↑   106'],
       ['front', '101    ←    →    102'],
     ]) {
       tag(key, () => {
@@ -215,12 +225,11 @@ function makeAtlas() {
           fill(9 + 33 * i, 8 + j * 23, 28, 19, i === 0 && !j ? '#a85837' : i > 11 ? '#7c919a' : '#daddda')
       fill(140, 100, 172, 19, '#c2d0d0')
     })
-    // Place the two larger illustrations in the unused lower half of the
-    // sheet. The side window is backed by a painted panorama like a diorama.
+    // Reserve ten rows for the 39 labels. Views and rugs use the last six.
     const rnd = random(207)
-    tags.set('view', [0, 9, 2, 6])
+    tags.set('view', [0, 10, 2, 6])
     g.save()
-    g.translate(0, 9 * 128)
+    g.translate(0, 10 * 128)
     g.beginPath()
     g.rect(0, 0, 1024, 768)
     g.clip()
@@ -267,9 +276,9 @@ function makeAtlas() {
       }
     }
     g.restore()
-    tags.set('rug', [2, 9, 1, 6])
+    tags.set('rug', [2, 10, 1, 6])
     g.save()
-    g.translate(1024, 9 * 128)
+    g.translate(1024, 10 * 128)
     fill(0, 0, 512, 768, '#c5ad8a')
     for (let j = 0; j < 61; j++)
       for (let i = 0; i < 41; i++) {
@@ -525,10 +534,13 @@ export function fitDorm(k, e, m) {
     q.box(0, 0.019, 0, span, 0.019, 0.242, gold)
   }
   const rooms = dormRooms(kind)
+  const extended = rooms.length > 4
+  const extension = extended ? 3.07 : 0
   for (const s of sides) {
     const x = s * 6.4
     const front = rooms[Number(s > 0)],
-      rear = rooms[2 + Number(s > 0)]
+      rear = rooms[2 + Number(s > 0)],
+      extra = rooms[4 + Number(s > 0)]
     jamb(p.at(x, -4.7), 2.176, kind + front.number)
     for (const j of sides) {
       partition(p.at(x + j * 2.543, -4.7), 2.91)
@@ -540,6 +552,20 @@ export function fitDorm(k, e, m) {
     jamb(p.at(2.319 * s, -13.5, (-s * PI) / 2), 1.644, kind + rear.number)
     p.box(x, 0.008, -8.282, 8, 0.016, 6.963, wood)
     p.box(x, 0.008, -13.502, 8, 0.016, 3.126, wood)
+    if (extra) {
+      // Close off only the bedrooms at the old back wall. Keep the middle
+      // 4.48 m clear all the way down the corridor to the new doorways.
+      partition(p.at(x, -15.189), 8.047)
+      const turn = (-s * PI) / 2
+      partition(p.at(2.319 * s, -15.549, turn), 0.719)
+      jamb(p.at(2.319 * s, extra.z, turn), 1.644, kind + extra.number)
+      partition(p.at(2.319 * s, -17.9055, turn), 0.707)
+      p.box(x, 0.008, extra.z, 8, 0.016, 2.907, wood)
+      for (const j of sides) {
+        p.box(x + j * 1.633, 3.73, extra.z, 2.339, 0.118, 0.364, cream)
+        p.box(x + j * 1.633, 3.66, extra.z, 2.245, 0.032, 0.297, light)
+      }
+    }
     // Front room has a ceiling fan and a linear light at each desk bay.
     for (const j of sides) {
       p.box(x + j * 1.956, 3.765, -8.225, 0.395, 0.136, 5.919, iron)
@@ -562,29 +588,30 @@ export function fitDorm(k, e, m) {
       artwork(panel, (i + (s < 0 ? 1 : 3)) % 4, 1.916, 2.418)
       panel.box(0, 2.823, 0.011, 2.507, 0.064, 0.105, light)
     }
-    p.box(s * 1.789, 0.013, -8.428, 0.094, 0.025, 13.042, color)
-    p.box(s * 1.654, 0.015, -8.428, 0.036, 0.027, 13.042, gold)
+    p.box(s * 1.789, 0.013, -8.428 - extension / 2, 0.094, 0.025, 13.042 + extension, color)
+    p.box(s * 1.654, 0.015, -8.428 - extension / 2, 0.036, 0.027, 13.042 + extension, gold)
   }
-  partition(p.at(0, -15.189), 20.945)
-  for (let j = 0; j < 4; j++) {
+  partition(p.at(0, -15.189 - extension), 20.945)
+  for (let j = 0; j < (extended ? 5 : 4); j++) {
     p.box(0, 3.761, -2.122 - j * 3.481, 3.929, 0.124, 0.392, iron)
     p.box(0, 3.687, -2.122 - j * 3.481, 3.818, 0.026, 0.327, light)
   }
   for (const [z, text] of [
     [-3.782, 'front'],
     [-7.671, 'corridor'],
+    ...(extended ? [[-13.92, 'annex']] : []),
   ]) {
     p.box(0, 3.104, z, 3.657, 0.639, 0.093, color)
     p.label(text, 0, 3.104, z + 0.049, 3.608, 0.606)
     for (const s of sides) p.box(s * 1.66, 3.662, z, 0.046, 0.488, 0.046, iron)
   }
-  artwork(p.at(0, -15.056), Object.keys(wings).indexOf(kind), 2.481, 2.179)
+  artwork(p.at(0, -15.056 - extension), Object.keys(wings).indexOf(kind), 2.481, 2.179)
   for (const s of sides) {
-    const dir = p.at(s * 1.572, -15.048)
+    const dir = p.at(s * 1.572, -15.048 - extension)
     dir.box(0, 1.209, 0, 0.131, 2.375, 0.172, wood)
-    p.label(kind + rooms[2 + Number(s > 0)].number, s * 0.779, 1.364, -15.052, 1.305, 0.402)
+    p.label(kind + rooms.at(s < 0 ? -2 : -1).number, s * 0.779, 1.364, -15.052 - extension, 1.305, 0.402)
     planter(p.at(3.358 * s, -4.031), 0.02, cream, 2.838)
-    planter(p.at(1.567 * s, -14.512), 0.02, color, 2.25)
+    planter(p.at(1.567 * s, -14.512 - extension), 0.02, color, 2.25)
   }
   checkIn(p.at(dormDesk.x, dormDesk.z), wood, color)
   commonRoom(p.at(8.941, -3.897), kind, color)
@@ -695,7 +722,7 @@ function bunk(p, bed, loft, variant) {
       p.box(0.657 * i, 0.187, 0.459, 0.635, 0.267, 0.053, birch)
       p.box(0.657 * i, 0.232, 0.511, 0.142, 0.024, 0.047, iron)
     }
-    const opposite = p.at(0, 2.28, PI)
+    const opposite = p.at(0, bed.deskOffset, PI)
     opposite.hit(0, 0.133, 1.704, 0.846, 1.413)
     desk(opposite, c, true, variant)
     opposite.box(0, 1.847, -0.241, 1.62, 0.044, 0.272, birch)
@@ -904,12 +931,9 @@ function hangingClothes(p, color) {
 export function furnishDorm(k, kind, s) {
   // createInteriors positions furniture templates at (±6.4, .017, -10.125).
   const p = frame(k, -6.4 * s, 10.125)
-  const rooms = dormRooms(kind),
-    index = Number(s > 0)
-  const front = rooms[index],
-    back = rooms[index + 2],
-    color = wings[kind][5]
-  for (const r of [front, back]) {
+  const rooms = dormRooms(kind).filter((room) => room.side === s)
+  const front = rooms[0], color = wings[kind][5]
+  for (const r of rooms) {
     for (const bed of r.beds) {
       const { x, z, angle } = bed.frame
       bunk(p.at(x, z, angle), bed, r.capacity === 3, r.variant + bed.number)
@@ -924,7 +948,6 @@ export function furnishDorm(k, kind, s) {
   cabinet(p.at(front.x + 2.038, -5.132, PI), color)
   artwork(p.at(front.object.x, -11.715), front.variant, 2.381, 1.988)
   hangingClothes(p.at(front.x + 2.942 * s, -11.69), color)
-  dormWindow(p.at(s * 10.338, -13.51, (-s * PI) / 2), color)
   const runner = p.at(front.x, -8.303)
   runner.box(0, 0.007, 0, 2.417, 0.012, 3.658, color)
   runner.label('rug', 0, 0.017, 0, 2.206, 3.459, 0, true)
@@ -933,9 +956,18 @@ export function furnishDorm(k, kind, s) {
     for (let j = 0; j < 22; j++)
       runner.box((j - 10.5) * 0.108, 0.009, side * 1.865, 0.046, 0.01, 0.082, cream)
   }
-  // A pair of full-height lockers flank the inner corner of a twin room.
+  for (const room of rooms.slice(1)) {
+    const newBay = room.z < -15.19
+    const centre = room.z - (newBay ? 0 : 0.01)
+    dormWindow(p.at(s * 10.338, centre, (-s * PI) / 2), newBay ? room.beds[0].color : color)
+    twinLockers(p, s, centre, newBay ? 1.08 : 1.164)
+  }
+}
+
+// A pair of full-height lockers flank the inner corner of a twin room.
+function twinLockers(p, s, centre, offset) {
   for (const j of sides) {
-    const locker = p.at(s * 3.285, -13.51 + 1.164 * j, j > 0 ? PI : 0)
+    const locker = p.at(s * 3.285, centre + offset * j, j > 0 ? PI : 0)
     locker.hit(0, 0, 1.091, 0.716, 2.342)
     locker.box(0, 1.174, 0, 1.066, 2.336, 0.686, oak)
     for (const a of sides) {

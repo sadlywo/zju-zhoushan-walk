@@ -1,0 +1,33 @@
+#chargeMeter {
+  display: grid;
+  gap: 3px;
+  order: -1;
+  padding: 4px 12px 4px 0;
+  margin-right: 4px;
+  border-right: 1px solid #fff4;
+  text-align: center;
+  color: #7ef7cd;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+#chargeMeter[hidden] {
+  display: none;
+}
+#chargeMeter.empty {
+  color: #ffc477;
+}
+#chargeMeter b {
+  font-size: 14px;
+}
+#chargeMeter small {
+  font-size: 11px;
+  color: #e2f5fb;
+}
+@media (max-width: 680px) {
+  #chargeMeter {
+    padding: 4px 0;
+    margin: 0;
+    border: 0;
+    max-width: 72px;
+  }
+}

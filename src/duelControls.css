@@ -1,0 +1,75 @@
+.duelTools {
+  position: absolute;
+  top: calc(var(--edge) + 55px);
+  right: var(--edge);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+.duelTools[hidden],
+.duelTools [hidden] {
+  display: none;
+}
+.duelTools button {
+  min-height: 40px;
+  padding: 8px 14px;
+  border-radius: 13px;
+  background: var(--ice, var(--lime));
+  color: #12343b;
+  box-shadow: 0 3px 12px #04152235;
+  font-weight: 700;
+  font-size: 14px;
+}
+.duelTools button[data-duel='leave'],
+.duelTools button[data-duel='cancel'] {
+  background: #122d42ee;
+  border: 1px solid #c1e3e44d;
+  color: #e3f8f7;
+}
+.duelTools small {
+  color: #fff;
+  padding: 8px 12px;
+  border-radius: 10px;
+  line-height: 1.5;
+  background: #102a40f2;
+  max-width: 182px;
+  font-size: 12px;
+}
+#pingPong .duelOpponent,
+#tennisUI .duelOpponent {
+  display: inline-block;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  flex: 0 1 auto;
+}
+#pingPong .ppRow span:not(.duelOpponent),
+#tnLevel,
+.tnRow b,
+.ppRow strong {
+  flex-shrink: 0;
+}
+@media (max-width: 650px), (max-height: 530px) {
+  .duelTools {
+    top: calc(var(--edge) + 46px);
+  }
+  .duelTools button {
+    font-size: 12px;
+    min-height: 34px;
+    padding: 7px 10px;
+    border-radius: 11px;
+  }
+  .duelTools small {
+    font-size: 11px;
+    max-width: 146px;
+  }
+}
+@media (max-width: 650px) {
+  .duelTools small {
+    margin-top: 62px;
+  }
+}

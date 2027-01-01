@@ -1,0 +1,281 @@
+#hud .tools #crewToggle {
+  width: auto;
+  padding: 0 10px;
+  font-size: 13px;
+}
+#crewToggle svg {
+  width: 21px;
+  height: 21px;
+  stroke: currentColor;
+  stroke-width: 1.85;
+  fill: none;
+  stroke-linecap: round;
+}
+#crewToggle.crewOn {
+  color: #86ffe2;
+  background: #248d8254;
+}
+#carpool:not([hidden]) {
+  position: fixed;
+  z-index: 9;
+  top: max(124px, 18vh);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  background: #10344fed;
+  padding: 6px;
+  border: 1px solid #ffffff2b;
+  border-radius: 20px;
+  box-shadow: 0 6px 18px #0b25344a;
+  font-size: 13px;
+  color: white;
+  font-variant-numeric: tabular-nums;
+}
+body.activity #carpool:not([hidden]) {
+  top: max(14px, env(safe-area-inset-top));
+}
+@media (min-width: 841px) and (min-height: 521px) and (pointer: fine) {
+  body:not(.activity):has(#rideStatus:not([hidden])) #carpool:not([hidden]) {
+    top: calc(var(--edge) + 128px);
+    left: auto;
+    right: var(--edge);
+    transform: none;
+  }
+}
+#carpool span {
+  padding: 5px 8px;
+}
+#carpool button:not([hidden]) {
+  background: #85f1d8;
+  color: #103449;
+  border-radius: 16px;
+  padding: 9px 13px;
+  font-weight: 600;
+}
+#carpool button:last-child {
+  color: white;
+  background: #ffffff24;
+}
+#carpool button:hover {
+  filter: brightness(1.14);
+}
+#crewDialog {
+  border: 0;
+  border-radius: 24px;
+  background: #f8fbfc;
+  color: #163a50;
+  width: min(410px, calc(100vw - 24px));
+  max-height: calc(100dvh - 32px);
+  overscroll-behavior: contain;
+  padding: 24px;
+  outline: none;
+  box-shadow: 0 25px 65px #061e3b69;
+}
+#crewDialog::backdrop {
+  background: #0a243d70;
+  backdrop-filter: blur(7px);
+}
+#crewDialog [hidden] {
+  display: none;
+}
+#crewDialog .crewTop,
+#crewDialog .crewEntry,
+#crewPeople li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+#crewTitle {
+  font-size: 23px;
+  margin: 0;
+}
+#crewDialog button {
+  background: #e3eef3;
+  color: #17465c;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 0 17px;
+  min-height: 42px;
+}
+#crewDialog button:hover {
+  filter: brightness(0.94);
+}
+#crewDialog button:disabled {
+  opacity: 0.53;
+  cursor: default;
+}
+#crewDialog #crewBack {
+  font-size: 24px;
+  min-height: auto;
+  height: 32px;
+  width: 32px;
+  border-radius: 50%;
+  padding: 0;
+}
+#crewStatus {
+  margin: 7px 0 18px;
+  line-height: 1.6;
+  color: #476275;
+  font-size: 14px;
+}
+#crewStatus[data-alert='true'] {
+  color: #a73919;
+}
+#crewDialog input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #cbdce4;
+  border-radius: 12px;
+  color: #113954;
+  padding: 10px 12px;
+  background: white;
+  font-size: 16px;
+  height: 44px;
+  user-select: text;
+}
+#crewDialog input:focus {
+  outline: 2px solid #0f897a57;
+  border-color: #0f897a;
+}
+#crewDialog label {
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 7px;
+  display: block;
+}
+#crewDialog #crewCreate,
+#crewDialog #crewPlay {
+  margin-top: 12px;
+  width: 100%;
+}
+#crewDialog .crewPrimary {
+  background: #146e71;
+  color: white;
+  height: 44px;
+}
+#crewDialog .crewDivider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 19px 0;
+  color: #5a7586;
+  font-size: 12px;
+}
+.crewDivider::before,
+.crewDivider::after {
+  content: '';
+  flex: 1;
+  background: #d0dfe5;
+  height: 1px;
+}
+#crewDialog .crewNote {
+  color: #526e7f;
+  font-size: 12px;
+  line-height: 1.65;
+  margin: 14px 0 0;
+}
+#crewDialog .crewKey {
+  background: linear-gradient(120deg, #10394c, #0c6567);
+  color: #d1f3f1;
+  border-radius: 14px;
+  text-align: center;
+  padding: 12px;
+  margin-bottom: 10px;
+  font-size: 12px;
+}
+#crewRoom {
+  display: block;
+  user-select: all;
+  font:
+    600 clamp(20px, 5vw, 25px) / 1.5 ui-monospace,
+    Consolas,
+    monospace;
+  letter-spacing: 0.1em;
+  color: white;
+}
+#crewActive .crewEntry button {
+  flex: 1;
+  padding: 0 5px;
+  font-size: 13px;
+}
+#crewManual {
+  margin-top: 6px;
+}
+#crewCopied {
+  line-height: 1.55;
+  min-height: 20px;
+  text-align: center;
+  font-size: 12px;
+  color: #09665b;
+}
+#crewCount,
+#crewPeople span {
+  color: #457687;
+  font-size: 13px;
+}
+#crewPeople {
+  padding: 0;
+  margin: 5px 0 0;
+}
+#crewPeople li {
+  padding: 6px 1px;
+  border-bottom: 1px solid #dbe7ec;
+  font-size: 14px;
+}
+#crewDialog #crewLeave {
+  width: 100%;
+  margin-top: 8px;
+  color: #ac4229;
+  background: #f8ebe5;
+}
+#crewDialog details {
+  margin: 13px 0 0;
+  font-size: 11px;
+  color: #5e7888;
+}
+#crewDialog summary {
+  cursor: pointer;
+}
+#crewDialog pre {
+  max-height: 130px;
+  overflow: auto;
+  white-space: pre-wrap;
+  user-select: text;
+}
+@media (max-width: 1120px), (pointer: coarse) {
+  #hud .tools #crewToggle {
+    width: 32px;
+    padding: 0;
+  }
+  #crewToggle span {
+    display: none;
+  }
+}
+@media (max-width: 470px) {
+  #crewDialog {
+    padding: 18px;
+  }
+  #hud .tools #crewToggle {
+    width: 28px;
+  }
+}
+@media (max-width: 370px) {
+  #hud .tools button,
+  #hud .tools #crewToggle,
+  #hud .tools #time {
+    width: 24px;
+    padding: 0;
+  }
+  #hud .tools {
+    gap: 0;
+  }
+}

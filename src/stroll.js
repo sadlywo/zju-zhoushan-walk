@@ -7,9 +7,9 @@ import { moveWithCollisions } from './walker.js'
 // adjacent elbows close even where the inner walker takes shorter steps.
 const course = runningLane((47.06 - INNER) / LANE + 0.5)
 const profiles = [
-  { name: 'hy', look: 2, face: 2, gear: '', shirt: 0xdb6c70, height: 0.969, greeting: '一起走一圈吗？' },
-  { name: 'zj', look: 0, face: 0, gear: 'bag', shirt: 0x4283bd, height: 1, greeting: '来呀，一起走！' },
-  { name: 'zjx', look: 1, face: 1, gear: 'cap', shirt: 0x46866c, height: 0.989, greeting: '走完这圈去教超吧！' },
+  { name: '青鸟', look: 2, face: 2, outfit: 'bluebird', gear: '', shirt: 0x22a8b7, height: 0.969, greeting: '我是青鸟，和我们走一圈吗？' },
+  { name: '黄猫', look: 0, face: 3, outfit: 'tabby', gear: 'bag', shirt: 0xf1b329, height: 1, greeting: '我叫黄猫，今天想去中场踢球！' },
+  { name: '白兔', look: 1, face: 4, outfit: 'rabbit', gear: '', shirt: 0xfffefb, height: 0.989, greeting: '我是白兔，走完这圈去教超吧！' },
 ]
 
 // The map is paused while open. Resolve this from the current lap again

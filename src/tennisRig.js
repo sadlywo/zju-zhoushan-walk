@@ -170,7 +170,7 @@ export function tennisRig(scene,walker) {
     new T.MeshBasicMaterial({color:0xebff3d,transparent:true,opacity:.46,depthWrite:false}))
   const up=v(0,1,0), vec=v(), focus=v()
   group.add(cpu.root,ball,landing,shadow,streak,feet)
-  let player, court, followX
+  let player, court, followX, end=1
   function start(target) {
     court=target
     followX=0
@@ -179,6 +179,15 @@ export function tennisRig(scene,walker) {
     group.position.set(court.site.x,.064,court.site.z)
     group.rotation.y=court.angle
     group.visible=true
+  }
+  function opponent(target,look,reverse) {
+    end=reverse ? -1 : 1
+    court=target
+    group.position.set(court.site.x,.064,court.site.z)
+    group.rotation.y=court.angle+(reverse ? Math.PI : 0)
+    if (look) dress(cpu.root,look.look,look)
+    else dress(cpu.root,2,{npc:true,face:3,shirt:new T.Color(0xeb613b),gear:'cap'})
+    followX=0
   }
   function stop() {
     group.visible=false
@@ -216,11 +225,11 @@ export function tennisRig(scene,walker) {
       camera.fov=fov
       camera.updateProjectionMatrix()
     }
-    court.place(camera.position,followX,height,court.length+back)
-    court.place(focus,followX*.68,.42,court.length*.26)
+    court.place(camera.position,followX*end,height,(court.length+back)*end)
+    court.place(focus,followX*.68*end,.42,court.length*.26*end)
     camera.lookAt(focus)
     // Prevent the far ball disappearing below a pixel on small screens.
-    ball.scale.setScalar(Math.max(1,camera.position.distanceTo(court.place(vec,b.x,b.y,b.z))*(.066+.042*portrait)))
+    ball.scale.setScalar(Math.max(1,camera.position.distanceTo(court.place(vec,b.x*end,b.y,b.z*end))*(.066+.042*portrait)))
   }
-  return {start,stop,update}
+  return {start,stop,update,opponent}
 }

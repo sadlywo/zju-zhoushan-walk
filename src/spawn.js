@@ -207,7 +207,13 @@ export function createSpawn(walker, map, handlers, campus) {
     }
     choice = lookIndex
     draftFace = faceIndex
-    swatches.forEach((btn, j) => btn.setAttribute('aria-pressed', choice === j))
+    swatches.forEach((btn, j) => {
+      btn.setAttribute('aria-pressed', choice === j)
+      const outfit = draftFace >= 2
+        ? ['短发 · 蓝白棒球外套', '长发 · 圆框眼镜 · 绿边卫衣', '马尾 · 粉色针织开衫']
+        : ['短发 · 浅色卫衣', '侧分 · 圆框眼镜 · 绿色卫衣', '马尾 · 粉色卫衣']
+      btn.title = looks[j].name + ' · ' + outfit[j]
+    })
     portraits.forEach((btn, j) => btn.setAttribute('aria-pressed', draftFace === j))
     draftBuild = buildIndex
     sizes.forEach((btn, j) => btn.setAttribute('aria-pressed', draftBuild === j))
@@ -334,5 +340,5 @@ export function createSpawn(walker, map, handlers, campus) {
     dress(walker.root, selected, { face, build, pack })
     respawn()
   }
-  return { open, pin, respawn, startAt, draw: viewer.draw }
+  return { open, pin, respawn, startAt, draw: viewer.draw, get outfit() { return {look:selected,face,build,pack} } }
 }

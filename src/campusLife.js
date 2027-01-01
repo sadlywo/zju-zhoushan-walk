@@ -26,6 +26,7 @@ export function createCampusLife({
   visit,
   notify,
   prepare,
+  onPet,
   rest,
 }) {
   const items = keepsakes(entries)
@@ -38,7 +39,7 @@ export function createCampusLife({
     (v) => localStorage.setItem(lifeKey, v),
     notify,
   )
-  const pet = createPetView(scene, camera, hud, save)
+  const pet = createPetView(scene, camera, hud, save, onPet)
   const toggle = button(hud, 'lifeToggle')
   toggle.innerHTML = glyph('book') + '<b>生活手账</b><kbd>I</kbd>'
   toggle.title = '宿舍入住、藏品册和校园猫（I）'

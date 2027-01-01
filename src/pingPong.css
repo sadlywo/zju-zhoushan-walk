@@ -1,0 +1,93 @@
+body:has(#pingPong:not([hidden])) #toast {display:none}
+#pingPong {
+  --ice:#7ce6df;
+  --gold:#ffd975;
+  --edge:clamp(12px,2.1vw,32px);
+  --bottom:max(var(--edge),env(safe-area-inset-bottom));
+  position:fixed;
+  inset:0;
+  z-index:25;
+  font-size:14px;
+  line-height:1.45;
+  touch-action:none;
+  font-variant-numeric:tabular-nums;
+  background:linear-gradient(#0a172a66, transparent 22%, transparent 72%, #0a172a6b);
+}
+#pingPong [hidden], #pingPong[hidden] {display:none}
+.ppBoard,.ppStatus,#ppExit,#ppLevel,#ppSpins,.ppHint,#ppEnd,#ppMove button {
+  background:#0b2235ed;
+  color:#fff;
+  border-radius:15px;
+  border:1px solid #d2eaf72b;
+  box-shadow:0 4px 16px #001e372a;
+  backdrop-filter:blur(12px);
+}
+.ppBoard {position:absolute;left:var(--edge);top:var(--edge);width:174px;padding:8px 14px;font-weight:600}
+.ppTitle,.ppRow,.ppStatus,#ppLevel div,#ppSpins,.ppControls,#ppMove {display:flex;align-items:center;gap:9px}
+.ppTitle {font-weight:bold;padding:4px 0 8px;color:var(--ice)}
+.ppTitle b,.ppRow strong {margin-left:auto}
+.ppTitle b {font-size:12px;font-weight:500}
+.ppTitle i {position:relative;background:var(--ice);width:15px;height:14px;border-radius:50%;transform:rotate(-45deg)}
+.ppTitle i:before,.ppTitle i:after {content:'';position:absolute;background:var(--gold);border-radius:3px}
+.ppTitle i:before {width:4px;height:8px;top:11px}
+.ppTitle i:after {width:5px;height:5px;right:-4px;top:-1px}
+.ppRow {border-top:1px solid #fff2;height:34px}
+.ppRow span {font-size:11px;color:var(--ice)}
+.ppRow strong {font-size:22px}
+.ppRow i {width:8px;height:8px;border:1px solid #ffffff4f;border-radius:50%}
+#pingPong[data-server="1"] [data-side="1"] i,#pingPong[data-server="-1"] [data-side="-1"] i {background:var(--gold)}
+#ppExit,.ppStatus {position:absolute;top:var(--edge)}
+#ppExit {right:var(--edge);padding:11px 17px}
+#pingPong kbd {padding:1px 5px;font:inherit;font-size:.82em;border-radius:5px;border:1px solid currentColor;opacity:.75}
+.ppStatus {left:50%;transform:translateX(-50%);padding:6px 15px 6px 6px;white-space:nowrap;font-weight:600}
+.ppStatus b {background:#27505a;border-radius:10px;padding:6px 12px;color:var(--ice)}
+.ppHit .ppStatus {background:var(--ice);color:#112e3a}
+#ppLevel {position:absolute;bottom:calc(var(--bottom) + 69px);left:var(--edge);padding:7px;text-align:center}
+#ppLevel span {display:block;font-size:12px;color:#cee4ec;padding-top:5px}
+#ppSpins,#ppLevel div {gap:4px}
+#ppSpins {padding:5px}
+#ppLevel button,#ppSpins button {padding:9px 13px;border-radius:10px;gap:5px;background:#fff1}
+#ppLevel button[aria-pressed=true],#ppSpins button[aria-pressed=true] {color:#0e2938;background:var(--ice);font-weight:700}
+.ppControls {position:absolute;inset:auto var(--edge) var(--bottom);justify-content:space-between}
+.ppHint {display:grid;gap:4px;text-align:center;padding:9px 18px;font-size:13px}
+.ppHint b {color:var(--ice)}
+#ppBat,#ppEnd button {background:var(--gold);color:#132f38;min-height:54px;font-size:18px;font-weight:700;padding:0 28px;border-radius:15px;box-shadow:0 5px 16px #0b1a423d}
+#ppBat.ppHeld {background:var(--ice)}
+#ppMove {display:none}
+#ppEnd {position:absolute;top:47%;left:50%;transform:translate(-50%,-50%);width:240px;padding:22px;text-align:center;font-size:16px}
+#ppEnd strong,#ppEnd small {display:block}
+#ppEnd strong {font-size:38px;color:var(--ice);margin:5px 0}
+#ppEnd small {font-size:13px;margin-bottom:16px}
+#ppEnd button {width:100%;font-size:16px;min-height:43px}
+#pingPong[data-phase=final] .ppControls {display:none}
+@media (pointer:coarse),(max-width:799px) {
+  #pingPong kbd,.ppHint {display:none}
+  #ppMove {display:flex;margin-top:8px}
+  #ppMove button {flex:1;height:54px;font-size:26px}
+  #ppMove button:active {background:#306c77}
+  #ppBat {width:82px;height:82px;border-radius:50%;padding:0}
+  #ppLevel {bottom:calc(var(--bottom) + 122px)}
+  #ppSpins button,#ppLevel button {font-size:13px;padding:9px 12px}
+  #ppLevel button {flex:1}
+}
+@media (max-width:650px) {
+  .ppBoard {width:141px;padding:6px 10px;font-size:12px}
+  .ppTitle,.ppRow {gap:6px}
+  .ppRow {height:28px}
+  .ppRow strong {font-size:17px}
+  .ppStatus {top:calc(var(--edge) + 107px);font-size:13px}
+  #ppLevel {left:50%;transform:translateX(-50%);min-width:211px}
+}
+@media (max-height:520px) {
+  .ppBoard {width:134px;padding:5px 8px;font-size:12px}
+  .ppRow {height:23px;gap:5px}
+  .ppRow strong {font-size:16px}
+  .ppTitle {padding:2px 0 4px;gap:4px}
+  .ppStatus {font-size:12px}
+  #ppLevel span {display:none}
+  #ppLevel {bottom:calc(var(--bottom) + 100px);padding:4px}
+  #ppLevel button,#ppSpins button {padding:7px 10px;font-size:12px}
+  #ppMove button {height:43px}
+  #ppExit {padding:8px 12px}
+  #ppBat {width:72px;height:72px}
+}

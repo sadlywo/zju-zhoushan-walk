@@ -130,7 +130,8 @@ export function buildDonghai(kit, entries, ground) {
       for (let j = 0; j < d / 2; j++)
         B(x + s * (w / 2 + 0.035), 2, front + 1 + j * 2, 0.13, 3.31, 1.8, window)
     }
-    const rear = d - 15.25
+    const rear = d - (kind === 'dhData' ? 26.5 : 15.25)
+    if(kind === 'dhData') entries.at(-1).studyDepth = 26.5
     B(x, 2.02, front + d - rear / 2, 21.2, 4.12, rear, navy)
     hit(x, front + d - rear / 2, 21.2, rear, 0, H)
     B(x, 4.088, z, w + 0.92, 0.3, d + 0.97, ivory)

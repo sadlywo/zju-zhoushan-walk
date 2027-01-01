@@ -43,9 +43,12 @@ function createMarker(scene, surfaceHeight) {
   }
 }
 
+import {wage} from './studentLife.js'
+
 export function createMissions({
+  pay,
   hud, travelTo, setPosition, rides, kayaking, notify, scene, surfaceHeight,
-  setNight, setBeacon, startFishing, startPaddling,
+  setNight, setBeacon, startFishing, startPaddling, goToAction, actionGoal,
 }) {
   const journal = createJournal(
     () => localStorage.getItem(missionKey),
@@ -81,6 +84,13 @@ export function createMissions({
   }
   showHub()
 
+  function rewardText(job, best) {
+    const cash = ' · 每次 +¥' + wage(job)
+    if (!best) return '首次完成 +' + job.reward + ' 积分' + cash
+    const label = job.id === 'fitness' && journal.legacyFitness ? '原三项最快' : '最快'
+    return '已获 ' + job.reward + ' 分 · ' + label + ' ' + clock(best) + cash
+  }
+
   function contactPage(person) {
     const job = missions.find((job) => job.id === person.mission)
     const best = job && journal.best[job.id]
@@ -101,7 +111,7 @@ export function createMissions({
       ${job ? `<div class="contact-job">
         <h3><i>${icon(job.icon)}</i>${job.title}</h3>
         <p>${job.detail}</p>
-        <div class="mission-reward">${best ? '已获 ' + job.reward + ' 分 · 最快 ' + clock(best) : '首次完成 +' + job.reward + ' 积分'}</div>
+        <div class="mission-reward">${rewardText(job, best)}</div>
       </div>` : ''}
       ${run ? `<p>正在进行「${run.job.title}」。完成或放弃这项委托后再来找我吧！</p>` : ''}
       <div class="contact-actions">
@@ -127,21 +137,21 @@ export function createMissions({
         <div><h3>同学，欢迎来浙大舟山校区！</h3>
         <p>我是小潮。这里是浙江大学海洋学院，红砖墙和大屋顶延续了玉泉校区的风格。想看船模实验用的大水池，可以去圆池馆。</p>
         <p>从南门沿中轴一直走就是图书馆。从正门下台阶，右边能进智海楼。想逛湖边的话，码头还有皮划艇。</p>
-        <p>${run ? '你正在做「' + run.job.title + '」，完成后再来找我吧！' : '今晚要去启真塔点灯，一起上山吗？这里有四项委托，按 N 或点「舟山委托」也能接。'}</p></div>
+        <p>${run ? '你正在做「' + run.job.title + '」，完成后再来找我吧！' : '今天可以去体育馆做力量训练，也可以去教超门口找金桔。按 N 或点「舟山委托」选任务。'}</p></div>
       </section>` : ''}
-      <div class="mission-list">${missions.map((job) => {
+      <div class="mission-list">${[...missions].sort((a,b) => Number(!!b.main)-Number(!!a.main)).map((job) => {
         const current = run?.job === job
         const best = journal.best[job.id]
         return `<article class="${current ? 'current' : ''}" data-job="${job.id}">
-          <h3><i>${icon(job.icon)}</i>${job.title}</h3>
+          <h3><i>${icon(job.icon)}</i>${job.title}${job.main ? '<span class="main-tag">主线</span>' : ''}</h3>
           <p>${job.detail}</p>
-          <div class="mission-reward">${best ? '已获 ' + job.reward + ' 分 · 最快 ' + clock(best) : '首次完成 +' + job.reward + ' 积分'}</div>
+          <div class="mission-reward">${rewardText(job, best)}</div>
           ${current
-            ? `<div class="mission-actions"><button id="missionAbort">放弃</button><button class="resume">继续 ${run.next}/${job.route.length}</button></div>`
+            ? `<div class="mission-actions"><button id="missionAbort">放弃</button><button class="resume">${job.main?'前往目标':'继续'} ${run.next}/${job.route.length}</button></div>`
             : `<button data-mission="${job.id}" ${run ? 'disabled' : ''}>${best ? '再来一次' : '接取委托'}</button>`}
         </article>`
       }).join('')}</div>
-      <footer>${run ? '先完成或放弃当前委托，再接取下一项。' : '接取后将前往起点。'}途中请勿传送。仅保留已完成的成绩。</footer>`
+      <footer>${run ? '先完成或放弃当前委托，再接取下一项。' : '接取后将前往起点。'}按 O 组队，接同一主线可分工完成。路线挑战途中请勿传送。仅保留已完成的成绩。</footer>`
     board.showModal()
   }
   hub.onclick = () => open()
@@ -168,8 +178,10 @@ export function createMissions({
       notify('已放弃委托')
       return
     }
+    if (btn.classList.contains('resume') && journal.run?.job.main) return goToAction(nextAction())
     const id = btn.dataset.mission
     if (!id || journal.run) return
+    if (missions.some(job=>job.id===id && job.main)) return startMain(id)
     if (id === 'beacon') return startBeacon()
     if (id === 'courier') {
       if (!rides.vehicle?.bike) {
@@ -183,6 +195,26 @@ export function createMissions({
     notify('已接取 · ' + journal.run.job.title)
   }
 
+  function nextAction() {
+    const { job, done } = journal.run
+    return job.route.find((_,i) => !done.has(i))
+  }
+  function startMain(id,stay=false) {
+    if (!missions.some(job => job.main && job.id === id) || !journal.start(id)) return
+    if (!stay) goToAction(nextAction())
+    showHub()
+    notify('已接取主线 · ' + journal.run.job.title)
+  }
+  let share
+  function completeAction(action,remote=false) {
+    const result = journal.completeAction(action)
+    if (result && !remote) share?.(action)
+    if (result?.kind === 'finish') {
+      finish(result)
+      return '主线完成 · ' + result.job.title + (result.reward ? '  +' + result.reward + ' 分' : '')
+    }
+    if (result) return journal.run.job.title + ' · ' + result.next + ' / ' + journal.run.job.route.length
+  }
   function startBeacon() {
     if (!journal.start('beacon')) return false
     previousBeacon = setBeacon(false) ?? !!journal.best.beacon
@@ -196,7 +228,8 @@ export function createMissions({
     showHub()
     if (result.job.id === 'beacon') setBeacon(true)
     const prize = result.reward ? ' +' + result.reward + ' 分' : result.record ? ' 新纪录' : ' 完成'
-    notify(result.job.title + prize + ' · ' + clock(result.elapsed) + (result.saved ? '' : ' · 本次未存档'))
+    const paid = pay?.(result.job)
+    notify(result.job.title + prize + (paid?' +¥'+paid:'') + ' · ' + clock(result.elapsed) + (result.saved ? '' : ' · 本次未存档'))
   }
   function ignite() {
     if (hud.inert) return false
@@ -206,6 +239,11 @@ export function createMissions({
     return true
   }
   function update(dt, frame) {
+    if (journal.run?.job.main && hud.inert) {
+      journal.step(dt, {active:true})
+      mark(null)
+      return
+    }
     if (!journal.run || hud.inert) return
     const vehicle = rides.vehicle
     const race = kayaking.race
@@ -218,16 +256,17 @@ export function createMissions({
       return notify('已离开路线，按 N 或点「舟山委托」重新接取')
     }
     const { job, next, elapsed, hold } = journal.run
-    const goal = job.route[next]
+    const goal = job.main ? actionGoal(nextAction()) : job.route[next]
     if (result) notify(result.label + ' · ' + next + ' / ' + job.route.length)
     const inTower = journal.beaconReady && frame.room?.e.kind === 'tower'
-    mark(job.id === 'regatta' || inTower ? null : goal, elapsed)
+    mark(job.id === 'regatta' || inTower || job.main ? null : goal, elapsed)
     const dx = goal.x - frame.pos.x
     const dz = goal.z - frame.pos.z
     const distance = Math.hypot(dx, dz)
     const angle = Math.atan2(dx, -dz) - frame.yaw - Math.PI / 2
     let text = (goal.label ?? '浮标 ' + (next + 1)) + ' · ' + Math.round(distance) + ' m'
     if (frame.mode === 2) text = '切回跟随视角继续'
+    else if (job.main && distance < 2.7) text = '按 E · ' + goal.label
     else if (inTower && frame.deck && !frame.isNight) text = '按 T 或点「切换夜间」'
     else if (inTower && frame.deck) text = '按 E 或点「点亮灯塔」'
     else if (inTower) text = '按 E 或点「登上观景台」'
@@ -250,7 +289,17 @@ export function createMissions({
     showHub()
   }
   return {
-    update, reset, welcome: (person) => open(true, person?.contact), startBeacon, ignite,
+    update, reset, startMain, completeAction, welcome: (person) => open(true, person?.contact), startBeacon, ignite,
+    onSharedAction(cb) { share=cb },
+    get current() { return journal.run?.job.id },
+    get count() { return journal.run?.next ?? 0 },
+    completed(id) {
+      const run = journal.run
+      return !!run?.job.main && run.done.has(run.job.route.indexOf(id))
+    },
+    get mainHint() {
+      if (journal.run?.job.id === 'fitness') return '下一项 · ' + actionGoal(nextAction()).label + '   按 N 可前往'
+    },
     get beaconActive() { return journal.run?.job.id === 'beacon' },
     get regattaActive() { return journal.run?.job.id === 'regatta' },
     get beaconReady() { return journal.beaconReady },

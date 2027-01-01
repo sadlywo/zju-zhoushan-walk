@@ -273,7 +273,7 @@ export function createWalker(scene) {
     }
     updatePortrait(root, dt, action?.kind === 'wave')
     if (action) gesture.apply(action.kind, action.time, firstPerson)
-    if (bike) cyclist.apply(bike.phase, bike.steer)
+    if (bike) cyclist.apply(bike.phase, bike.steer, bike.scooter)
     if (ball) shooter.apply(ball)
     if (kayak) {
       paddler ??= createPaddler(root, scene)

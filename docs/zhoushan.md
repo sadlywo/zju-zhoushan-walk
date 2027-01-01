@@ -34,7 +34,7 @@
 | --- | --- |
 | ![启真塔砖身与观景台](zhoushan-tower.jpg) | ![旧址白墙和灰瓦](zhoushan-history.jpg) |
 
-在本地网址后加 `?start=library`、`?start=engineering`、`?start=teaching`、`?start=residence`、`?start=market`、`?start=canteen`、`?start=stadium` 或 `?start=donghai` 可以直达相应地点。**B** 列出 34 个入口，包含侧门和连廊。可进入的室内以菜单列出的房间为准。部分楼上窗户使用随视角变化的虚拟房间，未开放所有楼层。
+在本地网址后加 `?start=library`、`?start=engineering`、`?start=teaching`、`?start=residence`、`?start=market`、`?start=canteen`、`?start=stadium` 或 `?start=donghai` 可以直达相应地点。**B** 列出 36 个入口，包含侧门和连廊。可进入的室内以菜单列出的房间为准。部分楼上窗户使用随视角变化的虚拟房间，未开放所有楼层。
 
 ## 建模和资料
 
