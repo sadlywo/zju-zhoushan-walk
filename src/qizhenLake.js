@@ -1,5 +1,7 @@
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { waterWeather, weatherMirror } from './waterWeather.js'
+import { plantShore } from './shoreline.js'
 import { asset } from './assets.js'
 import sites from './lakeSites.json' with { type: 'json' }
 
@@ -32,6 +34,7 @@ export function placeLake(scene, kit, surfaces, model) {
       sx + .046*Math.sin(a), 1.26, sz + .046*Math.cos(a), .98, .198, a, 'white')
     kit.obstacle(sx, sz, .14, .14, a, 1.46)
   }
+  plantShore(scene)
   if (!model) return null
   const water = model.getObjectByName('QizhenWater')
   // Reflector expects a local XY plane at Z=0. Blender exports absolute
@@ -56,12 +59,16 @@ export function placeLake(scene, kit, surfaces, model) {
 // World-space wave bands move independently of the mirror camera. Shore depth
 // drives the change from a sandy bed to jade shallows and blue-green open water.
 export function shadeLake(lake) {
+  lake.name = '启真湖 · 水面'
+  weatherMirror(lake)
   const mat = lake.material
   mat.vertexShader = 'varying vec3 waterPoint; varying float depthMix;\n' + mat.vertexShader.replace(
     'vUv = textureMatrix', 'waterPoint = (modelMatrix * vec4(position,1.)).xyz; depthMix = uv.x; vUv = textureMatrix')
-  mat.fragmentShader = 'varying vec3 waterPoint; varying float depthMix;\n' + mat.fragmentShader.replace(
+  mat.fragmentShader = waterWeather+'varying vec3 waterPoint; varying float depthMix;\n' + mat.fragmentShader.replace(
     'vec4 base = texture2DProj( tDiffuse, vUv );', `
-    vec2 a = waterPoint.xz;
+    vec3 drops = rainSurface(waterPoint.xz, t, distance(cameraPosition,waterPoint));
+    float night = max(twilight,isNight);
+    vec2 a = waterPoint.xz - vec2(.24,.137)*breezeTime;
     vec3 eye = normalize(cameraPosition - waterPoint);
     float grazing = pow(1. - clamp(eye.y, 0., 1.), 3.);
     float shallow = 1. - smoothstep(.0, .64, depthMix);
@@ -73,15 +80,23 @@ export function shadeLake(lake) {
     float ripple = sin(a.x*6.7 + a.y*26.6 + chop*4. + 2.48*t)
                  * cos(a.y*16.3 - a.x*3.75 - t*1.66 + sin(a.x*3.6 - t));
     vec2 slope = vec2(chop*.65 + ripple*.235*fade, sin(a.y*9. + a.x*4. + chop*2. + t)*.32 + chop*.5);
-    vec2 ref = vUv.xy / vUv.w + slope*vec2(.007,.019) * (.48+.52*fade);
-    vec3 reflection = texture2D(tDiffuse, clamp(ref,.001,.999)).rgb;
+    slope *= (.5+1.85*breeze)*(.68+.32*depthMix);
+    slope += .84*drops.xy;
+    vec3 lowSky=mix(vec3(.22,.41,.61),vec3(.54,.245,.133),horizonGlow);
+    lowSky=mix(lowSky,vec3(.214,.277,.33),overcast);
+    vec3 reflection = mix(lowSky*(.91-.23*slope.y),vec3(.016,.043,.083),night);
+    if(mirrorWeight>.5){
+      vec2 ref = vUv.xy / vUv.w + slope*vec2(.009,.0235)*(.48+.52*fade);
+      reflection = texture2D(tDiffuse, clamp(ref,.001,.999)).rgb;
+    }
     float rays = pow(1. - abs(sin(a.x*8.+chop*2.7+t) * cos(a.y*6.-chop*1.7-t*.5)), 9.);
     vec3 bed = mix(vec3(.012,.108,.125), vec3(.076,.26,.194), shallow);
     bed = mix(bed, vec3(.255,.256,.154),1.-smoothstep(.0,.13,depthMix));
     bed += (.022+.064*shallow*rays)*(.55+chop*.3+ripple*.35*fade);
-    vec3 waterColor = mix(bed, vec3(.002,.009,.019),isNight);
+    vec3 waterColor = mix(bed*(1.-overcast*.37), vec3(.002,.009,.019),night);
+    waterColor += drops.z*mix(vec3(.38,.45,.44),vec3(.042,.065,.091),night);
     float glint = smoothstep(.87,1.21,ripple+chop*.36)*fade;
-    waterColor += glint * (.15 + .18*grazing) * (1.-isNight*.96);
+    waterColor += glint * (.15 + .18*grazing) * (1.-night*.96)*(1.-showers*.79);
     waterColor += reflection * vec3(.46,.61,.68) * (.36+.68*grazing);
     `).replace('blendOverlay( base.rgb, color )', 'waterColor')
 }

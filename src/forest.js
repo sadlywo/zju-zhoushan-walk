@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { climate } from './nature.js'
 import { canvasMap, random } from './kit.js'
 
 // One screen-oriented crown per tree. Bake mottled shade into the cutout,
@@ -48,7 +49,7 @@ function crownMap() {
   return atlas
 }
 
-export function forestMaterial() {
+export function forestMaterial(scene = {}) {
   const mat = new T.MeshLambertMaterial({ map: crownMap(), alphaTest: 0.34 })
   mat.onBeforeCompile = (shader) => {
     // Compensate for the transparent black pixels blended into the
@@ -57,7 +58,8 @@ export function forestMaterial() {
       '#include <map_fragment>',
       '#include <map_fragment>\n diffuseColor.rgb /= max(.39, diffuseColor.a);',
     )
-    shader.vertexShader = shader.vertexShader
+    Object.assign(shader.uniforms,climate(scene))
+    shader.vertexShader = 'uniform float breeze, breezeTime;\n' + shader.vertexShader
       .replace(
         '#include <uv_vertex>',
         `
@@ -71,6 +73,10 @@ export function forestMaterial() {
         `
         vec4 mvPosition = modelViewMatrix * instanceMatrix[3];
         mvPosition.xy += transformed.xy * vec2(instanceMatrix[0].x, instanceMatrix[1].y);
+        vec2 cell = instanceMatrix[3].xz;
+        float phase = dot(cell, vec2(.21,.154))-breezeTime;
+        float tilt = (.45 + .18*sin(phase) + .22*cos(phase*1.75)) * breeze;
+        mvPosition.xyz += mat3(viewMatrix) * vec3(.88,0.,.48) * tilt * uv.y;
         gl_Position = projectionMatrix * mvPosition;
       `,
       )
@@ -84,7 +90,7 @@ export function createForest(scene, heightAt) {
   const crown = new T.PlaneGeometry(1, 1)
   const normal = crown.attributes.normal
   for (let i = 0; i < normal.count; i++) normal.setXYZ(i, 0, 1, 0)
-  const trees = new T.InstancedMesh(crown, forestMaterial(), 104 * 138)
+  const trees = new T.InstancedMesh(crown, forestMaterial(scene), 104 * 138)
   const matrix = new T.Matrix4()
   const cool = new T.Color(0x3d6e63),
     warm = new T.Color(0x688b53)

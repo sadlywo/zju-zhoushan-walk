@@ -95,6 +95,36 @@ function poseNormals(geometry) {
   })
 }
 
+// The fitted hm08 heads are authored in local millimetres. Soften each jaw
+// below the ears, give cheeks and lips volume, and bake the colour changes in
+// bind space. The existing expression offsets and UV splits then remain valid.
+function contour(geometry, index) {
+  const { position, color } = geometry.attributes
+  const {smoothstep} = T.MathUtils
+  const {abs, exp} = Math
+  const mouth = [-18,-20,-12,-11,-14][index]
+  const taper = [.037,.021,.052,.023,.047][index]
+  const bell = t => exp(-t*t)
+  for(let i=0;i<position.count;i++) {
+    const x = position.getX(i), y = position.getY(i), z = position.getZ(i)
+    if (z<6 || y>122 || y< -66)continue
+    const a = abs(x)
+    const front = smoothstep(z,27,86)
+    const jaw = bell((y+27)/23)*smoothstep(a,14,59)*smoothstep(z,8,46)
+    const cheek = bell((a-39)/21)*bell((y-20)/14)*front
+    const lip = bell(a/22)*bell((y-mouth)/7.7)*front
+    const nose = bell((a-10)/7.4)*bell((y-10)/8.6)*front
+    const orbit = bell((a-30)/16)*bell((y-43)/10)*front
+    const temple = bell((a-63)/15)*bell((y-62)/34)*front
+    const shadow = 1-.093*orbit-.078*temple-.039*jaw
+    position.setXYZ(i,x*(1-taper*jaw),y,z+1.6*cheek+.91*lip+.7*nose)
+    color.setXYZ(i,
+      Math.min(1,color.getX(i)*shadow*(1+.047*cheek+.026*nose)),
+      color.getY(i)*shadow*(1-.063*cheek-.084*lip-.042*nose),
+      color.getZ(i)*shadow*(1-.029*cheek-.021*nose))
+  }
+  geometry.computeVertexNormals()
+}
 function skinLighting(shader) {
   // A soft, wavelength-dependent transition on the shaded side of the face.
   // Keep the engine's shadow maps, hemisphere and specular response intact.
@@ -104,7 +134,25 @@ function skinLighting(shader) {
      vec3 scattered = max(vec3(0.), dot(geometryNormal, directLight.direction) + wrap) / (1. + wrap);
      reflectedLight.directDiffuse += directLight.color * scattered * BRDF_Lambert(material.diffuseColor);`,
   )
-  shader.fragmentShader = shader.fragmentShader.replace('#include <lights_physical_pars_fragment>', lighting)
+  const varying = 'varying vec3 skinPosition;\n'
+  shader.vertexShader = varying + shader.vertexShader.replace(
+    '#include <begin_vertex>', '#include <begin_vertex>\n skinPosition = position;')
+  shader.fragmentShader = varying + shader.fragmentShader
+    .replace('#include <lights_physical_pars_fragment>', lighting)
+    .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+      // Oil catches the light on the brow, nasal bridge and lower lip. Filter
+      // the fine texture at a distance to prevent sparkling during movement.
+      vec2 p = skinPosition.xy;
+      float front = smoothstep(72.,98.,skinPosition.z);
+      float nose = 1.-smoothstep(6.,22.,abs(p.x));
+      float tzone = max(nose, smoothstep(36.,66.,p.y)) * front;
+      float pores = sin(p.x*5.+p.y*4.) * sin(p.y*8.-p.x*3.);
+      float nearSkin = 1.-smoothstep(.22,.68,max(fwidth(p.x), fwidth(p.y)));
+      roughnessFactor = clamp(roughnessFactor - .126*tzone + .055*pores*nearSkin,.38,.83);`)
+    .replace('#include <opaque_fragment>',`
+      vec3 film = vec3(.052,.027,.021)*pow(1.-saturate(dot(normal,normalize(vViewPosition))),3.);
+      outgoingLight += film * diffuseColor.rgb;
+      #include <opaque_fragment>`)
 }
 
 export async function loadPortraits() {
@@ -141,7 +189,7 @@ export async function loadPortraits() {
   for (const [i, [name, color]] of styles.entries()) {
     const material = new T.MeshPhysicalMaterial({
       map: hair[i], color, side: T.DoubleSide, alphaTest: .34,
-      roughness: .68, specularIntensity: .26, anisotropy: .4, anisotropyRotation: Math.PI / 2,
+      roughness: .68, specularIntensity: .34, anisotropy: .54, anisotropyRotation: Math.PI / 2,
     })
     const geometry = scene.getObjectByName(name).geometry
     if (name === 'ponytail01' || name === 'long01') hairTargets(geometry, name === 'ponytail01')
@@ -150,7 +198,7 @@ export async function loadPortraits() {
   for (const [i] of faces.entries()) {
     const brow = strands(brows[i])
     brow.vertexColors = true
-    brow.color.set(i < 2 ? '#936e63' : '#a6827b')
+    brow.color.set(i < 2 ? '#826357' : '#906a61')
     const skin = new T.MeshStandardMaterial({
       map: skins[i],
       vertexColors: true,
@@ -165,6 +213,7 @@ export async function loadPortraits() {
       for (const [label, id] of Object.entries(mesh.morphTargetDictionary ?? {})) {
         mesh.geometry.morphAttributes.position[id].name = label
       }
+      if (name === 'Skin') contour(mesh.geometry,i)
       if (mesh.morphTargetDictionary) poseNormals(mesh.geometry)
       return { name, geometry: mesh.geometry, material: [skin, eyes, brow, lashes][k] }
     })
@@ -196,6 +245,8 @@ export function wearFace(root, head, index) {
     index,
     expressions: [parts[0], parts[2], parts[3]].filter((mesh) => mesh.morphTargetDictionary),
     eyes: parts[1],
+    brow: parts[2],
+    breath: root.id % 8,
     gazeX: 0,
     gazeY: 0,
     lookTime: 1 + Math.random() * 1.3,
@@ -210,8 +261,14 @@ export function updatePortrait(root, dt, greeting = false, restSmile = 0) {
   if (state.tail) sway(state.tail, dt)
   state.next -= dt
   if (state.next < -0.235) state.next = 2.7 + Math.random() * 3.8
-  const blink =
+  state.breath += dt
+  // Upper lids follow downward glances. Small independent changes in brow
+  // height give some expression even between two widely spaced blinks.
+  const closed =
     T.MathUtils.smoothstep(-state.next, 0, 0.086) * (1 - T.MathUtils.smoothstep(-state.next, 0.105, 0.235))
+  const rest = .043 + .014*Math.sin(state.breath*2.16) + .048*Math.max(0,-state.gazeY)
+  const blink = rest + (1-rest)*closed
+  state.brow.position.y = .00031*Math.sin(state.breath*1.63) + state.smile*.00097
   state.smile = T.MathUtils.damp(state.smile, greeting ? 1 : restSmile, 6, dt)
   for (const mesh of state.expressions) {
     mesh.morphTargetInfluences[mesh.morphTargetDictionary.blink] = blink

@@ -15,6 +15,7 @@ export function architecture(kit, data, ground, towerModel = null, landmark = nu
   const rand = random(102)
   const entries = []
   kit.entryLights = []
+  kit.streetFronts = []
   let footprint
   function register(name, x, z, a, d, kind, passage = false, half = 10.6, base = 0.064) {
     const [X, Z] = local(x, z, a, 0, d / 2)
@@ -176,6 +177,13 @@ export function architecture(kit, data, ground, towerModel = null, landmark = nu
         ? Math.max(2, Math.round((width - 9) / 4.67))
         : Math.max(2, Math.round((width - 3) / (dorm ? 3.45 : 4.45)))
       const bay = (width - (lib ? 9 : 3)) / n
+      // Use the actual bay grid and door exclusions for close-range details.
+      const windows = []
+      kit.streetFronts.push({
+        x: x0, z: z0, a, width, h, level, side, floors, floor, mode,
+        name: name || footprint?.name, entrance: !!name && (!side || (side === 2 && (passage || link))),
+        windows,
+      })
       for (let i = 0; i < n; i++) {
         const u = bay * (i - (n - 1) / 2),
           ww = bay * (lib ? 0.62 : dorm ? 0.71 : 0.68)
@@ -197,6 +205,7 @@ export function architecture(kit, data, ground, towerModel = null, landmark = nu
             hh = lib ? (lobby ? 4.75 : 2.99) : lobby ? 2.62 : dorm ? 2.05 : 2.55
           const y = lobby ? (lib ? 2.42 : 2.13) : j * floor + floor * 0.5 + 0.22
           const v = lobby ? 0.16 : lib ? 0.032 : 0.176
+          if (lobby) windows.push([u, ww, y, hh, v])
           front(u, y, v, ww + 0.24, hh + 0.24, 0.136, lib ? 0x5d3736 : frame)
           front(u, y, v + 0.084, ww, hh, 0.07, glass, rand() > 0.65 ? 0xb6bbc0 : 0xfefefe, false)
           front(u, y, v + 0.14, 0.075, hh, 0.07, frame, undefined, false)

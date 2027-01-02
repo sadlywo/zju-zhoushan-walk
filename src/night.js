@@ -5,7 +5,7 @@ import { canvasMap, local, PI, random } from './kit.js'
 const bearing = -0.205, elevation = 0.25
 const moon = new T.Vector3().setFromSphericalCoords(1, PI / 2 - elevation, PI - bearing)
 
-function starrySky() {
+export function starrySky() {
   const rand = random(813)
   const sky = canvasMap(2048, 1024, (g, w, h) => {
     const air = g.createLinearGradient(0, 0, 0, h)
@@ -68,7 +68,7 @@ function wireWindows(glass, night) {
     shader.fragmentShader = 'uniform float isNight;\nvarying vec3 roomLight;\n' + shader.fragmentShader.replace(
       '#include <emissivemap_fragment>',
       `#include <emissivemap_fragment>
-      totalEmissiveRadiance += isNight * roomLight * smoothstep(.014, .15, diffuseColor.b);`,
+      totalEmissiveRadiance += smoothstep(.34+.38*fract(roomLight.g*3.31),.98,isNight) * roomLight * smoothstep(.014, .15, diffuseColor.b);`,
     )
   }
   glass.needsUpdate = true
@@ -149,10 +149,11 @@ function streetLights(scene, kit) {
 // Called after the usual daylight/dusk preset. No resources or extra draws
 // until the first night visit, then reuse the same maps and instances.
 export function createNight(scene, kit, sun, ambient) {
-  let sky, lamps
+  let sky, lamps, active=false
   const enabled = { value: 0 }
   const reflections = new Map()
   function set(on) {
+    active=!!on
     enabled.value = on ? 1 : 0
     if (kit.waterNight) kit.waterNight.value = enabled.value
     if (kit.trailNight) kit.trailNight.value = enabled.value
@@ -163,7 +164,7 @@ export function createNight(scene, kit, sun, ambient) {
       return
     }
     if (!sky) {
-      sky = starrySky()
+      sky = stars()
       wireWindows(kit.glass, enabled)
       lamps = streetLights(scene, kit)
     }
@@ -186,11 +187,18 @@ export function createNight(scene, kit, sun, ambient) {
     scene.fog.color.set(0x425b82)
   }
   function update(camera) {
-    if (!enabled.value) return
+    if (!active) return
     lamps.update()
     const distance = sun.position.distanceTo(sun.target.position)
     sun.position.copy(moon).multiplyScalar(distance).add(sun.target.position)
     scene.fog.density = 0.0021 * T.MathUtils.clamp(300 / Math.max(1, camera.position.y), 0.36, 1)
   }
-  return { set, update }
+  let map
+  function stars(){ return map??=starrySky() }
+  function blend(t){
+    enabled.value=t
+    if (kit.waterNight) kit.waterNight.value=t
+    if (kit.trailNight) kit.trailNight.value=t
+  }
+  return { set, update, blend, stars }
 }

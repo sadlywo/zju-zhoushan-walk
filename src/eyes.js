@@ -3,7 +3,7 @@ import { MeshStandardMaterial } from 'three'
 // The hm08 iris is recessed. Retain its shading and add the curved tear-film
 // reflection in the same pass, without another pair of transparent shells.
 export function eyeMaterial(iris) {
-  const eyes = new MeshStandardMaterial({ map: iris, roughness: 0.43 })
+  const eyes = new MeshStandardMaterial({ map: iris, roughness: 0.31 })
   eyes.onBeforeCompile = (shader) => {
     const varyings = 'varying vec2 vIris; varying vec3 vCornea;\n'
     shader.vertexShader = varyings + shader.vertexShader.replace(
@@ -27,12 +27,19 @@ export function eyeMaterial(iris) {
       vec3 fibres = vec3(.39,.17,.07) * min(diffuseColor.r, .29)
         + vec3(.75,.4,.18) * min(diffuseColor.g, .13);
       float rim = smoothstep(.085,.114,r);
+      // Limit limbal detail to close range. On smaller faces the iris and
+      // tear film collapse to a single pixel, so damp the highlights too.
+      float nearEye = 1. - smoothstep(.003,.021,footprint);
+      float fibresAngle = atan(vIris.y,vIris.x+.00001);
+      float ring = sin(fibresAngle*48. + 5.*sin(fibresAngle*11.)+r*98.);
+      fibres *= 1.+.24*ring*nearEye;
       float transmitted = 1. + .63 * smoothstep(.00, .075, -vIris.y);
       vec3 pigment = mix(vec3(.006,.004,.005), vec3(.023,.011,.006) + fibres * transmitted, pupil);
       pigment *= 1. - .68 * rim;
-      vec3 sclera = mix(diffuseColor.rgb, vec3(.61,.66,.67), .33);
+      vec3 sclera = mix(diffuseColor.rgb, vec3(.52,.56,.56), .44);
       sclera *= 1. - .18 * smoothstep(.16,.24,abs(vIris.x));
-      float lids = 1. - .42 * smoothstep(.005,.093,vIris.y);
+      float lids = 1. - .49 * smoothstep(.002,.088,vIris.y);
+      sclera *= 1. - .16 * smoothstep(.08,.13,abs(vIris.y));
       diffuseColor.rgb = mix(sclera, pigment, irisMask) * lids;
 
       // A soft skylight and a small window reflection slide across the eye
@@ -42,7 +49,9 @@ export function eyeMaterial(iris) {
       float variance = .010 + .14 * dot(fwidth(ray.xy), fwidth(ray.xy));
       float reflection = exp(-dot(delta,delta)/variance) * .010 / variance;
       float sky = smoothstep(.10,.42,ray.y) * (1. - smoothstep(.48,.9,ray.y));
-      diffuseColor.rgb += vec3(.76,.88,1.) * (.046 * sky + 3.8 * reflection)
+      vec2 fill = ray.xy - vec2(-.31,-.14);
+      float bounce = nearEye * .24*exp(-dot(fill,fill)/.021);
+      diffuseColor.rgb += vec3(.76,.88,1.) * (.056*sky + (1.63+nearEye*1.26)*reflection + bounce)
         * smoothstep(.12,.6,ray.z);`,
     ).replace(
       '#include <normal_fragment_begin>',

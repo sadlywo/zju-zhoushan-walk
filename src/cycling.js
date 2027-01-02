@@ -83,19 +83,22 @@ export function createRiderRig(root) {
     aim(lower, axis.multiplyScalar(d).sub(bend), xHint)
   }
 
-  function grasp(s, suffix) {
+  function grasp(s, suffix, amount = 1) {
     for (const finger of ['index', 'middle', 'ring', 'pinky', 'thumb']) {
       for (let j = 1; j <= 3; j++) {
         const bone = bones.get(finger + '_0' + j + suffix)
         save(bone)
         if (finger === 'thumb') {
-          bone.rotateX(-0.22)
-          if (j === 1) bone.rotateZ(s * 0.6)
-        } else bone.rotateX(j === 1 ? -0.97 : j === 2 ? -1.02 : -0.53)
+          bone.rotateX(-.22*amount)
+          if (j === 1) bone.rotateZ(s*.60*amount)
+        } else {
+          const closing = {index:.91,middle:.96,ring:1,pinky:1.07}[finger]
+          bone.rotateX(-amount*closing*(j === 1 ? .97 : j === 2 ? 1.02 : .53))
+        }
       }
     }
   }
-  return { bones, bag, start, reset, torso, reach, aim, grasp }
+  return { bones, bag, start, reset, torso, reach, aim, grasp, orient }
 }
 
 export function createCyclist(root) {

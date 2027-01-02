@@ -37,6 +37,12 @@ import { buildSpiritStone } from './spiritStone.js'
 import { makeKit } from './kit.js'
 import { architecture } from './architecture.js'
 import { loadLighthouse, createLighthouse } from './lighthouse.js'
+import { createCampusFinish } from './campusFinish.js'
+import { createCoastalWeather } from './coastalWeather.js'
+import { createIslandPhone } from './islandPhone.js'
+import { createCampusPose } from './campusPose.js'
+import { createIslandTime, stamp } from './islandTime.js'
+import { updateNature } from './nature.js'
 import { createNight } from './night.js'
 import { trailStart } from './towerTrail.js'
 import { addCampusDetails } from './campusDetails.js'
@@ -100,7 +106,18 @@ function failed(message) {
   loading.querySelector('p').textContent = message
 }
 async function start() {
-  const { scene, camera, mobile, sample, render } = createDisplay(canvas)
+  const display = createDisplay(canvas)
+  const { scene, camera, mobile, sample, render } = display
+  const params = new URLSearchParams(search)
+  let savedWorld = {}
+  if(!campus)try{savedWorld=JSON.parse(localStorage.getItem('zhoushan.world.1'))||{}}catch{}
+  const timePresets={day:9.5, dawn:6.08, dusk:18, night:21}
+  const clock=campus?null:createIslandTime(savedWorld,{hour:timePresets[params.get('time')],weather:params.get('weather')})
+  let quality = [0,1,2,3].includes(savedWorld.quality)? savedWorld.quality : mobile ? 1 : 2
+  function saveWorld(){
+    if(clock)try{localStorage.setItem('zhoushan.world.1',JSON.stringify({...clock.snapshot(),quality}))}catch{}
+  }
+  window.addEventListener('pagehide',saveWorld)
   let stopped = false
   canvas.addEventListener('webglcontextlost', (event) => {
     event.preventDefault()
@@ -135,7 +152,14 @@ async function start() {
   const fill = new T.PointLight(0xfff4e9, 0, 2.8)
   scene.add(ambient, sun, sun.target, fill)
   const night = createNight(scene, kit, sun, ambient)
-  let lighthouse
+  const skies=campus?null:createCoastalWeather({scene,sky,dusk,sun,ambient,night,display})
+  function setQuality(n){
+    quality=n
+    display.quality(n,sun)
+    saveWorld()
+  }
+  if(clock)display.quality(quality,sun)
+  let lighthouse,phase,minute,phone
   let evening = false,
     isNight = false,
     mode = 0
@@ -161,11 +185,34 @@ async function start() {
     $('#time').setAttribute('aria-label', current + '，' + $('#time').title)
   }
   function setNight() {
+    if(clock)return changeWorld({hour:21})
     evening = false
     isNight = true
     light()
   }
+  function syncTime(){
+    const s=clock.s
+    if(phase!==s.phase){
+      phase=s.phase
+      isNight=phase==='night'
+      evening=phase==='dawn'||phase==='dusk'
+      light()
+      minute=''
+    }
+    const label=stamp(s.hour)+' '+s.label
+    if(minute!==label){
+      $('#time span').textContent=label
+      $('#time').setAttribute('aria-label',label+' · 切换时段')
+      minute=label
+    }
+  }
+  function changeWorld(options){
+    clock.set(options)
+    syncTime()
+    saveWorld()
+  }
   $('#time').onclick = () => {
+    if(clock)return changeWorld({hour:({dawn:9.5,day:18,dusk:21,night:6.08})[clock.s.phase]})
     if (evening) return setNight()
     evening = !isNight
     isNight = false
@@ -196,6 +243,7 @@ async function start() {
     ? branchGrounds(scene, kit, campus, entries, routes)
     : grounds(scene, kit, data, await lakeModel)
   const { waterUpdate, surfaceHeight } = terrain
+  const streets=campus?null:createCampusFinish(scene,kit,data,surfaceHeight)
   const boundary = campus ? branchPerimeter(campus) : terrain.perimeter
   const nearEdge = campus
     ? buildPerimeter(kit, boundary.paths, boundary.gates, boundary.rails, terrain.fenceHeight)
@@ -249,7 +297,17 @@ async function start() {
     run = false,
     photo = false,
     lastMove = 0
-  let selfie = null
+  let selfie = null, sipTime=0, personalPose, posing=false
+  const restoreHud=document.createElement('button')
+  restoreHud.id='restoreHud'
+  restoreHud.hidden=true
+  restoreHud.textContent='返回界面'
+  document.body.append(restoreHud)
+  restoreHud.onclick=()=>{ hud.classList.remove('off');restoreHud.hidden=true }
+  function hideHUD(){
+    hud.classList.toggle('off')
+    restoreHud.hidden=!mobile||!hud.classList.contains('off')
+  }
   function endPortrait() {
     if (!selfie) return
     selfie = null
@@ -828,6 +886,7 @@ async function start() {
         $('#atlas').close()
       return
     }
+    if(phone?.key(e)){e.preventDefault();return}
     if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault()
     if (e.repeat || roadRace?.key(e)) return
     keys.add(e.code)
@@ -901,7 +960,7 @@ async function start() {
         $('#full').click()
         break
       case 'KeyH':
-        hud.classList.toggle('off')
+        hideHUD()
         break
       case 'KeyR':
         spawn.respawn()
@@ -1161,7 +1220,7 @@ async function start() {
       const turn = social.action.angle - bodyAngle
       bodyAngle += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt * 26))
     }
-    ;({ room, near } = interiors.update(pos, dt, mode === 2))
+    ;({ room, near } = interiors.update(pos, dt, mode === 2, quality))
     if(bridge){
       bridge.update(dt,pos)
       const insideBridge=bridgeRoom(bridge.e,pos)
@@ -1349,6 +1408,7 @@ async function start() {
     if (mode === 0 && (basement || camera.position.y > focus.y - Math.sin(pitch + slope) * distance + 0.01)) {
       camera.lookAt(focus)
     }
+    if(posing){personalPose.reset();posing=false}
     walker.update(
       dt,
       speed,
@@ -1362,7 +1422,15 @@ async function start() {
       basketball.pose,
       vehicle?.kayak ? vehicle : null,
       leap,
+      room || deck ? null : surfaceHeight,
     )
+    if(sipTime>0){
+      sipTime=Math.max(0,sipTime-dt)
+      if(!vehicle&&mode===0&&speed<.5&&!social.action&&!leap.airborne&&!basketball.playing){
+        personalPose.apply({time,hold:'cup',sip:Math.sin(sipTime*Math.PI/2.2)})
+        posing=true
+      }else sipTime=0
+    }
     field?.pose(dt)
     if (selfie) {
       head.getWorldPosition(focus)
@@ -1487,7 +1555,7 @@ async function start() {
       hasPassenger:()=>!!team.carpool.guest})
     card=createStudentCard({
       hud,notify,home:()=>life?.home,
-      sunrise(){ isNight=evening=false; light() },
+      sunrise(){ changeWorld({hour:7.5}) },
       travel(id){
         if(id==='jobs') return $('#missionHub').click()
         if(id==='study4')return startActivity({id:'libraryLift',level:4})
@@ -1510,6 +1578,12 @@ async function start() {
       }
     })
     const student=card.model
+    const eat=student.eat
+    student.eat=pack=>{
+      const used=eat(pack)
+      if(used&&pack?.type==='coffee')sipTime=2.2
+      return used
+    }
     maxwell=createMaxwell({scene,entry:entries.find(e=>e.kind==='maxwell'),student,onExit:endActivity,notify})
     dining=createDining({student,scene,entries,walker,camera,pos,notify,end:endActivity,getOutfit:()=>spawn.outfit})
     services=createServices({student,scene,walker,notify,end:endActivity})
@@ -1528,10 +1602,35 @@ async function start() {
       },
       rest() { card.open('sleep') },
     })
+    personalPose=createCampusPose(walker.root)
+    const gest=document.createElement('button')
+    gest.id='gestures'
+    gest.title='招呼、人像和动作'
+    gest.setAttribute('aria-label',gest.title)
+    gest.setAttribute('aria-pressed','false')
+    gest.innerHTML='<i>'+icon('wave')+'</i>'
+    gest.onclick=()=>gest.setAttribute('aria-pressed',hud.classList.toggle('gesturing'))
+    $('#time').before(gest)
+    hud.classList.add('simplified')
+    phone=createIslandPhone({hud,clock,card,changeWorld,setQuality,quality:()=>quality,notify,
+      photo:()=>photo='album',
+      zoom:n=>{camera.zoom=n;camera.updateProjectionMatrix()},
+      canUse:()=>active()&&!tennis.active&&!fishing.active&&!basketball.playing&&!leap.airborne,
+      immersive(){setMode(1);hideHUD()},
+      enterCamera(){if(mode===0&&!selfie)setMode(1)},
+      onLook(on){
+        if(posing){personalPose.reset();posing=false}
+        if(on&&mode===0&&!rides.vehicle&&!social.action){
+          personalPose.apply({hold:'phone'})
+          posing=true
+          render()
+        }
+      }
+    })
   }
-  const params = new URLSearchParams(search)
-  if (params.get('time') === 'night') setNight()
-  if (params.get('time') === 'dusk') {
+  if(clock)syncTime()
+  if (campus && params.get('time') === 'night') setNight()
+  if (campus && params.get('time') === 'dusk') {
     evening = true
     light()
   }
@@ -1582,6 +1681,11 @@ async function start() {
     }
     if (!hud.inert) sample(now, delta)
     elapsed += dt
+    if(clock){
+      clock.advance(hud.inert&&!activity?0:dt)
+      syncTime()
+      updateNature(scene,elapsed,clock.s,quality)
+    }
     update(dt, elapsed, !hud.inert && !vista && !fishing.active && !tennis.active)
     if(card){
       const v=rides.vehicle
@@ -1589,14 +1693,23 @@ async function start() {
       card.refresh()
     }
     updateCrew(dt)
+    if(clock){
+      const indoor=activity ? ![voyage,choir,team.carpool].includes(activity) :
+        !!(mode!==2 && ((room&&!deck)||below(pos.x,pos.z,pos.y)||mode===1&&driverSeat(rides.vehicle)))
+      streets.update(camera,isNight,evening,[54,75,94,122][quality],clock.s.wetness)
+      skies(clock.s,dt,{indoor,actors:pedestrians.actors,quality,aerial:mode===2,camera})
+    }
     render()
     if (photo) {
-      photo = false
+      phone?.capture(canvas,$('#place').textContent)
+      if(photo!=='album'){
       const a = document.createElement('a')
       a.download = '浙大' + (campus?.name ?? '舟山校区') + '-' + $('#place').textContent + '.png'
       a.href = canvas.toDataURL('image/png')
       a.click()
       notify('已保存校园照片')
+      }
+      photo=false
     }
     if (++tick === 2) {
       loading.querySelector('b').style.width = '100%'

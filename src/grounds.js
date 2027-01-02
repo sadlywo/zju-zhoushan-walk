@@ -19,6 +19,7 @@ import { buildTowerTrail, trailPath } from './towerTrail.js'
 import { seaOpening } from './harbor.js'
 import { buildHarbor } from './harborScene.js'
 import { buildPortRoad } from './portRoad.js'
+import { streetMaterials } from './streetSurface.js'
 
 export function ground(x, z, altitude = 0) {
   const garage = garageHeight(x, z, altitude)
@@ -145,6 +146,7 @@ export function grounds(scene, kit, data, model = null) {
   const paving = flat(new T.Color(1.68, 1.83, 2), texture('pavement_01', 3.1))
   const sidewalk = flat(0xd98877, texture('pavement_01', 2.7))
   const asphalt = flat(0x85858a, texture('asphalt_04', 6))
+  kit.streetWeather = streetMaterials(paving, sidewalk, asphalt)
   const stripe = flat(0xeeeae2),
     sand = flat(0xeed8ad, texture('pavement_01', 3.5))
   const curb = flat(0xbab9ae)

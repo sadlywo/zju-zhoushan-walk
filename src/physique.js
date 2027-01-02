@@ -20,7 +20,8 @@ const fold = t => bell(t) - .63 * bell(t - 1.24)
 
 function hood(x, y, z) {
   const edge = ease(abs(x), 120, 236) * ease(y, 510, 650)
-  return [x * (1 - .086 * edge), y - 30 * edge, z + 5 * edge]
+  const gathered = ease(abs(x), 64, 116) * ease(y, 542, 652)
+  return [x * (1 - .115 * edge), y - 33 * edge - 10 * gathered, z + 6 * edge]
 }
 
 function jacket(x, y, z, p) {
@@ -31,19 +32,22 @@ function jacket(x, y, z, p) {
   const torsoWidth = lerp(p.waist + 12, p.chest + 4, rib)
   const torsoDepth = lerp(p.waistDepth + 10, p.chestDepth + 7, rib)
   const waist = lerp(torsoWidth / lerp(180, 197, rib), (198 + (p.hips - 190) * .29) / 224, hip)
-    + .049 * bell((y - 153) / 41) - .013 * bell((y - 4) / 56)
+    + .043 * bell((y - 153) / 41) - .019 * bell((y - 4) / 56) - .026 * bell((y - 262) / 78)
   const fit = 1 - ease(y, 488, 655)
   const depth = lerp(torsoDepth / 136, .84, hip)
   const chest = bell((y - 437) / 89) * bell((a - 80) / 88)
   const drape = (1 - ease(a, 145, 194)) * front
   // Shoulder seams carry the weight of the hood. Build the fabric up over
   // the deltoids without changing the attachment at the base of the neck.
-  const shoulder = (p.shoulders - 289) * ease(a, 64, 185) * bell((y - 587) / 112)
-  const slope = 32 * ease(a, 98, 254) * ease(y, 468, 611)
+  const shoulder = (p.shoulders - 282) * ease(a, 64, 185) * bell((y - 587) / 112)
+  const slope = 30 * ease(a, 98, 254) * ease(y, 468, 611)
   const hem = ease(y, -25, 46) * (1 - ease(y, 188, 327))
-  const folds = hem * (
-    3.1 * fold((y - 71 - .14 * x + 19 * sin(x * .021)) / 22) +
-    3.4 * fold((y - 143 + .28 * a - 13 * sin(x * .03)) / 21) +
+  const sling = ease(y,202,340) * (1-ease(y,404,552)) * ease(a,61,145)
+  const folds = sling * (
+    4.4 * fold((y-260-.52*a+12*s)/25) - 3.8 * fold((y-302-.62*a+12*s)/23)
+  ) + hem * (
+    4.4 * fold((y - 71 - .14 * x + 19 * sin(x * .021)) / 22) +
+    4.1 * fold((y - 143 + .28 * a - 13 * sin(x * .03)) / 21) +
     2.4 * cos(.061 * x + .013 * y)
   )
   const torsoX = x * (1 + (waist - 1) * fit) + s * (.62 * shoulder + folds * .64 * ease(a, 71, 148))
@@ -51,7 +55,7 @@ function jacket(x, y, z, p) {
   // pocket together, blending out before the embroidery and drawstrings.
   const torsoY = y - slope + 53 * (1 - ease(y, 20, 345)) + 9 * hip * (1 - ease(a, 0, 182))
   const torsoZ = z + (z + 34) * (depth - 1) * fit * lerp(.62, .28, front)
-    + folds * (front * 2 - 1) + drape * chest * 2.5
+    + folds * (front * 2 - 1) + drape * chest * 5.4
   const t = (a - y + 811) * .5
   const cross = (a + y - 811) * SQRT1_2
   const sleeve = ease(a, 157, 240) * ease(cross, -125, -67) * ease(t, 144, 243)
@@ -69,7 +73,7 @@ function jacket(x, y, z, p) {
   const cut = lerp(lerp(radius / lerp(60, 71, forearm), crown, cap), .92, cuff)
   const bend = (t - 445 + 14 * cos(angle + .31 * s)) / 19
   const scrunch = (t - 559 - 13 * sin(angle * 2 + s)) / 14
-  const roll = 4.8 * fold(bend) - 3.9 * fold(bend + 1.9) + 3.6 * fold(scrunch)
+  const roll = 6.1 * fold(bend) - 4.6 * fold(bend + 1.9) + 4.6 * fold(scrunch)
     + 2.3 * sin(5 * angle + .008 * t) * ease(t, 275, 371) * (1 - cuff)
   const shift = ((p.shoulders - 289) * .48 - 11) * (1 - ease(t, 255, 557))
   const lift = ((cut - 1) * cross + shift + roll * cos(angle)) * SQRT1_2
@@ -101,8 +105,8 @@ function trousers(x, y, z, p, joint) {
   const pair = lerp(ease(h, 110, 281), ease(h, 71, 227), ease(a, 45, 125))
   const bend = (h - 438 + 27 * cos(angle) - 11 * sin(angle * 2)) / 26
   const breakLine = (h - 834 + 14 * sin(angle + x * .009)) / 18
-  const foldDepth = 4 * fold(bend) - 4 * fold(bend - 2)
-    + 4.9 * fold(breakLine) + 3.6 * fold(breakLine - 2.2)
+  const foldDepth = 5.1 * fold(bend) - 4.8 * fold(bend - 2)
+    + 5.7 * fold(breakLine) + 4.1 * fold(breakLine - 2.2)
     + 2.3 * sin(angle * 5 + h * .008) * ease(h, 535, 758)
   // Ease the inseam to keep adjacent thighs separate in a planted stride.
   const inner = ease(a, 0, 65)

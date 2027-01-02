@@ -23,10 +23,10 @@ export function createDisplay(canvas, pace) {
   const scene = new T.Scene()
   const camera = new T.PerspectiveCamera(56, 1, 0.19, 2700)
   const mobile = matchMedia('(pointer:coarse)').matches
-  let preferred, scale, settle, seconds, frames
+  let preferred, scale, settle, seconds, frames, tier = 2
   function resize() {
     const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight)
-    preferred = pixelRatio(w, h, devicePixelRatio, mobile)
+    preferred = pixelRatio(w, h, devicePixelRatio, mobile)*[.7,.86,1,1.25][tier]
     scale = 1
     settle = 2
     frames = seconds = 0
@@ -60,7 +60,18 @@ export function createDisplay(canvas, pace) {
   function render() {
     renderer.render(scene, camera)
   }
-  return { scene, camera, mobile, sample, render }
+  function quality(n,sun){
+    tier=n
+    const size=(mobile?[768,1024,1536,2048]:[1024,1536,3072,4096])[n]
+    if(sun.shadow.mapSize.x!==size){
+      sun.shadow.map?.dispose()
+      sun.shadow.map=null
+      sun.shadow.mapSize.set(size,size)
+      sun.shadow.needsUpdate=true
+    }
+    resize()
+  }
+  return { scene, camera, mobile, sample, render, quality, expose(value){renderer.toneMappingExposure=value} }
 }
 
 // Geometry is built in batches. Keep the loading manager open between batches

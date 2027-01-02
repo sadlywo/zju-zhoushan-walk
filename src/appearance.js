@@ -79,6 +79,38 @@ const parts = {
   hair: 16761,
   eyes: [19059, 19267],
 }
+// Bake fingertip colour once, in each phalanx's bind frame. The same vertex
+// colours then follow the fingers through gestures, grips and clothing changes.
+function handDetail(body, attributes, labels) {
+  const source = attributes.color, color = new T.BufferAttribute(new Float32Array(labels.length*3),3)
+  const p = new T.Vector3(), rgb = new T.Color()
+  const {bones,boneInverses} = body.skeleton
+  for(let i=0;i<labels.length;i++){
+    rgb.fromBufferAttribute(source,i)
+    if (parts.hands.includes(labels[i])){
+      const id = attributes.skinIndex.getX(i)
+      const name = bones[id].name
+      p.fromBufferAttribute(attributes.position,i).applyMatrix4(body.bindMatrix).applyMatrix4(boneInverses[id])
+      p.multiplyScalar(1000)
+      if (name.includes('_0')) {
+        const crease = bell((p.y-1.5)/3.5)
+        rgb.multiplyScalar(1-.095*crease)
+        rgb.g *= 1-.105*crease
+        if (name.includes('_03')) {
+          const scale = name.startsWith('thumb')?1.32:name.startsWith('pinky')?.88:1
+          p.divideScalar(scale)
+          const nail = smoothstep(p.z,3.4,5.7)*(1-smoothstep(abs(p.x),3,5.2))*smoothstep(p.y,5.8,7.2)
+          const tip = smoothstep(p.y,13.6,16.8)
+          rgb.r *= 1+.11*nail
+          rgb.g *= 1+.015*nail+.33*tip*nail
+          rgb.b *= 1+.16*nail+.4*tip*nail
+        }
+      }
+    }
+    color.setXYZ(i,rgb.r,rgb.g,rgb.b)
+  }
+  return color
+}
 const originals = new WeakMap()
 const uniforms = new WeakMap()
 
@@ -98,6 +130,7 @@ function tailor(body) {
   cloth.color.setScalar(1)
   cloth.roughness = 0.88
   const attributes = fitInseam(geometry.attributes, index, labels)
+  attributes.color = handDetail(body,attributes,labels)
   knit(cloth, attributes, labels)
   const source = { labels, index, cloth, attributes, fits: [] }
   originals.set(attributes.skinIndex, source)
@@ -195,6 +228,9 @@ function knit(material, attributes, labels) {
         if (section > 2.5) {
           diffuseColor.rgb = vec3(1.);
         } else if (section > .5 && section < 1.5) {
+          float grain = .5 + .5 * sin(1900.*g.x + 870.*g.z)*cos(1480.*g.y);
+          float filterWidth = max(fwidth(g.x),fwidth(g.y));
+          diffuseColor.rgb *= 1. - .105*grain*(1.-smoothstep(.0004,.0025,filterWidth));
           float wrist = (x - g.y + .812) * .5;
           float hem = x > .32 ? .604 - wrist : g.y - .072;
           float rib = x > .32 ? x + g.y : g.x;
@@ -213,7 +249,8 @@ function knit(material, attributes, labels) {
         } else if (section > 1.5) {
           float side = abs(g.z + .025);
           float welt = (1.-smoothstep(.002,.002+fwidth(side)+.0001,side))*smoothstep(.14,.18,x);
-          diffuseColor.rgb *= 1. + .27*welt;
+          float weave = sin(1260.*g.x + 570.*g.y) * (1.-smoothstep(.001,.004,fwidth(g.x)));
+          diffuseColor.rgb *= 1. + .34*welt+.108*weave;
         }`)
       .replace('#include <normal_fragment_maps>', `vec3 skinNormal = normal;
         #include <normal_fragment_maps>
@@ -324,7 +361,7 @@ export function dress(root, index, options = {}) {
     collections.set(key, set)
   }
   const head = root.getObjectByName('head')
-  head.scale.setScalar(face >= 2 ? 1.046 : 1.025)
+  head.scale.setScalar(face >= 2 ? 1.056 : 1.041)
   wearFace(root, head, face)
   attach(root.getObjectByName('neck'), 'Collar', set.neck, set.solid)
   const cut = (!hat && fittedHair(look, face)) || hairFor(look, !!hat, face)
@@ -426,9 +463,9 @@ function collection(look, tone, build) {
   const profile = [
     [-19, 124, 3, 75],
     [16, 108, 8, 77],
-    [49, 77, 11, 69],
-    [82, 51, 10, 53],
-    [125, 46, 8, 49],
+    [49, 73, 11, 66],
+    [82, 48, 10, 51],
+    [125, 44, 8, 48],
     [179, 48, 8, 48],
   ]
   const skin = color(tone)
@@ -438,9 +475,9 @@ function collection(look, tone, build) {
     const [r, c, d] = section(profile, y)
     const tendon = bell((abs(a) - 0.18 - y * .0078) / .2) * bell((y - 95) / 58)
     const larynx = bell(a / .27) * bell((y - 109) / 15)
-    const width = [1, 1.065, .921][build]
+    const width = [.972, 1.053, .905][build]
     const skinAO = .21 * bell((y - 135) / 36) + .25 * bell((y - 50) / 20)
-    const tint = skin.clone().multiplyScalar(.82 + .09 * cos(a) - skinAO + .051 * tendon)
+    const tint = skin.clone().multiplyScalar(.78 + .081 * cos(a) - skinAO + .082 * tendon - .048 * larynx)
     return [vec((r * width + 2.5 * tendon) * sin(a), y, c + (d + 2.2*tendon + 3*larynx) * cos(a)), tint]
   })
   const detail = new Surface()
@@ -614,7 +651,7 @@ function luggage(bag, cap, look) {
           y = p.getY(i),
           z = p.getZ(i)
         // Keep the straps above the hood as the shoulders rotate.
-        const lift = isBag ? 0.002 * smoothstep(y, 0.177, 0.25) * smoothstep(abs(x), 0.062, 0.097) : 0
+        const lift = isBag ? 0.012 * smoothstep(y, 0.177, 0.294) * smoothstep(abs(x), 0.062, 0.097) : 0
         pos.setXYZ(i, x, y + lift, z)
         if (isBag) v.multiplyScalar(0.91 + 0.13 * smoothstep(y, -0.18, 0.19))
         attr.setXYZ(i, v.r, v.g, v.b)

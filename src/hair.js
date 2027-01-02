@@ -57,11 +57,11 @@ function fibreAtlas() {
     map,
     vertexColors: true,
     side: T.DoubleSide,
-    roughness: 0.71,
-    specularIntensity: 0.2,
-    anisotropy: 0.48,
+    roughness: 0.64,
+    specularIntensity: 0.26,
+    anisotropy: 0.59,
     anisotropyRotation: PI / 2,
-    alphaTest: 0.29,
+    alphaTest: 0.24,
   })
 }
 
@@ -71,7 +71,7 @@ function haircut(look, cap, narrow, fringeOnly = false) {
     colors = [],
     coords = [],
     indices = []
-  const tone = new T.Color((fringeOnly ? [0x261e1e, 0x201e20, 0x2c2020] : [0x30282a, 0x392927, 0x422d28])[look])
+  const tone = new T.Color((fringeOnly ? [0x332a29, 0x2a2727, 0x3b2b29] : [0x30282a, 0x392927, 0x422d28])[look])
   const width = narrow ? 0.962 : 1
   // Coordinates are millimetres in the head joint's local frame. The shorter
   // skull has a more anterior ear and nape, but the same brow and eye plane.
@@ -136,7 +136,7 @@ function haircut(look, cap, narrow, fringeOnly = false) {
       }
       const m = u * 2 - 1,
         bend = sin(phase + t * 4)
-      const size = 0.4 + 0.61 * sin(PI * t) - 0.31 * t ** 4
+      const size = (0.4 + 0.61 * sin(PI * t) - 0.31 * t ** 4)*(fringeOnly?1-.32*t:1)
       const p = v
         .clone()
         .addScaledVector(side, (m + 0.09 * bend) * size * w)
@@ -312,6 +312,16 @@ function haircut(look, cap, narrow, fringeOnly = false) {
   }
   if (!cap) {
     if (fringeOnly && narrow && !pony) {
+      for(const s of [-1,1]){
+        for(let j=0;j<6;j++){
+          const q = 1.65*j
+          const guide = [
+            [6+q,137,61],[25+q,116,93-q*.14],[48+q,90,94-q*.51],
+            [69+q,53,70-q*.64],[75+q,14,48-q],[80+q,-32-j*5,36-q]
+          ]
+          lock(guide.map(([x,y,z])=>[s*x,y+s*3,z]),2.3,1.38,1.43+j*.1,j%2?3:2,null,16)
+        }
+      }
       // Soften the bob's diagonal part and the longer style at the temples.
       // Fine locks sit above the opaque fitted mesh, away from the eyes.
       if (look === 0) {
@@ -335,7 +345,18 @@ function haircut(look, cap, narrow, fringeOnly = false) {
           const top = smooth(y, 106, 148)
           return [x, y - top * 11, z - top * 9]
         })
-        tuft(guides, w * (pony ? .61 : .78), lift * .67, shade * .93, detail)
+        tuft(guides, w * (pony ? .52 : .69), lift * .56, shade * .93, detail)
+        // Mix narrower, overlapping wisps into the brow instead of ending
+        // all locks at the same sharp silhouette.
+        if (w>5){
+          for (const s of [-1,1]){
+            const fine = guides.map(([x,y,z],j)=>{
+              const t = j/(guides.length-1)
+              return [x+s*(w*.44+2.3*sin(t*4+s)), y+(.8+s*3.7)*t, z+1.48*t]
+            })
+            lock(fine,1.7,w*.13,shade*1.15,2,null,13)
+          }
+        }
       })
     } else {
       fringe(look, tuft)

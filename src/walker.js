@@ -1,5 +1,6 @@
 import { below, sameLevel } from './garage.js'
 import * as THREE from 'three'
+import { createBodyMotion, createStepSurface } from './bodyMotion.js'
 import { updatePortrait } from './faces.js'
 import { createShootingPose } from './shooting.js'
 import { createCyclist } from './cycling.js'
@@ -106,19 +107,63 @@ function footPlant(model, side) {
     if (applied) bones.forEach((bone, i) => bone.quaternion.copy(saved[i]))
     applied = false
   }
-  function solve() {
-    let low = 0
-    for (const i of sole) low = Math.min(low, skin.getVertexPosition(i, target).y)
-    if (low >= -0.001) return
+  const offset = new THREE.Vector3()
+  function solve(steps, phase, motion) {
+    offset.set(0, 0, 0)
+    if (steps.blend > 0) {
+      // Bring the heel and toe closer to the hip. The leading foot rises to the
+      // higher tread first; during swing the sole clears the vertical riser.
+      target.setFromMatrixPosition(ankle.matrixWorld).sub(model.parent.position)
+      offset.copy(steps.forward).multiplyScalar(-steps.blend * motion * 0.5 * (target.dot(steps.forward) + 0.067))
+      let lift = -Infinity
+      for (const i of sole) {
+        skin.getVertexPosition(i, target).applyMatrix4(skin.matrixWorld).add(offset)
+        const tread = steps.height(target.x, target.z)
+        lift = Math.max(lift, tread - target.y)
+      }
+      const swing = Math.max(0, -Math.sin(phase * Math.PI * 2))
+      offset.y = lift + 0.004 + motion * swing * (0.1 + 0.07 * steps.blend)
+    } else {
+      let low = 0
+      for (const i of sole) low = Math.min(low, skin.getVertexPosition(i, target).y)
+      if (low >= -0.001) return
+      offset.y = -MODEL_SCALE * low
+    }
     applied = true
     bones.forEach((bone, i) => saved[i].copy(bone.quaternion))
+    adjust(steps)
+    if (!steps.blend) return
+    // Some heel vertices are also influenced by the calf. Recheck the
+    // deformed sole at riser edges before accepting the ankle target.
+    hip.updateMatrixWorld(true)
+    let deficit = 0
+    for (const i of sole) {
+      skin.getVertexPosition(i, target).applyMatrix4(skin.matrixWorld)
+      deficit = Math.max(deficit, steps.height(target.x, target.z) - target.y)
+    }
+    if (deficit > 0.004) {
+      bones.forEach((bone, i) => bone.quaternion.copy(saved[i]))
+      hip.updateMatrixWorld(true)
+      offset.y += deficit + 0.004
+      adjust(steps)
+    }
+  }
+  function adjust(steps) {
     upper.setFromMatrixPosition(knee.matrixWorld).sub(target.setFromMatrixPosition(hip.matrixWorld))
     lower.setFromMatrixPosition(ankle.matrixWorld).sub(target.setFromMatrixPosition(knee.matrixWorld))
     axis.addVectors(upper, lower)
-    axis.y -= MODEL_SCALE * low
+    axis.add(offset)
+    if (steps.blend) {
+      // On a descent a low target can lie outside the leg's arc. Clamp only
+      // its height, never the heel's horizontal position on the step edge.
+      const limit = upper.length() + lower.length() - 0.0002
+      axis.y = Math.max(axis.y, -Math.sqrt(Math.max(0, limit * limit - axis.x * axis.x - axis.z * axis.z)))
+    }
     const distance = axis.length()
     axis.normalize()
-    bend.copy(upper).addScaledVector(axis, -upper.dot(axis)).normalize()
+    if (steps.blend) bend.copy(steps.forward)
+    else bend.copy(upper)
+    bend.addScaledVector(axis, -bend.dot(axis)).normalize()
     const along = (upper.lengthSq() - lower.lengthSq() + distance ** 2) / (2 * distance)
     const rise = Math.sqrt(Math.max(0, upper.lengthSq() - along ** 2))
 
@@ -180,6 +225,7 @@ export function createWalker(scene) {
   const clips = {}
   scene.add(root)
   let mixer, idle, walk, run, look, spine, left, right, gesture, cyclist, sleeves, legs, shooter, paddler, jumper
+  let bodyMotion, steps
   let motion = 0,
     running = 0,
     still = 0,
@@ -203,6 +249,8 @@ export function createWalker(scene) {
       }
     })
     root.add(model, contact)
+    bodyMotion = createBodyMotion(root)
+    steps = createStepSurface(root)
     gesture = createGesture(root)
     jumper = createJumpPose(model)
     cyclist = createCyclist(root)
@@ -218,7 +266,7 @@ export function createWalker(scene) {
     mixer.update(0)
   })
 
-  function update(dt, speed, heading, firstPerson, action, bike, ball, kayak, leap) {
+  function update(dt, speed, heading, firstPerson, action, bike, ball, kayak, leap, surfaceHeight) {
     root.visible = !firstPerson
     root.rotation.y = Math.PI - heading
     if (!mixer) return
@@ -226,7 +274,7 @@ export function createWalker(scene) {
 
     const { damp, smoothstep, clamp } = THREE.MathUtils
     const tuck = leap?.tuck ?? 0
-    const compression = action || bike || ball || kayak ? 0 : leap?.compression ?? 0
+    const compression = action || bike || ball || kayak ? 0 : (leap?.compression ?? 0)
     const gait = 1 - Math.max(smoothstep(tuck, 0, 0.68), compression)
     contact.material.opacity = 1 - 0.72 * smoothstep(leap?.lift ?? 0, 0, 1.15)
     motion = damp(motion, smoothstep(speed, 0.04, 1.05), 15, dt)
@@ -246,8 +294,11 @@ export function createWalker(scene) {
     if (still > 0.4 && motion < 0.003) phase = (Math.round(phase * 2) * 0.5) % 1
     // Lengthen the stride before increasing cadence at sprint speeds. The
     // boost is intentionally faster than human running, so cap the animation.
+    const onFoot = !firstPerson && !action && !bike && !ball && !kayak && !leap?.airborne && !compression
+    steps.sample(onFoot && surfaceHeight)
     const cadence = 1.76 + 0.34 * smoothstep(speed, 5.3, 8.2) + 0.28 * smoothstep(speed, 8.2, 15.5)
-    phase = (phase + dt * Math.min(cadence, speed / strideLength(running))) % 1
+    const stepLength = strideLength(running) * (1 - 0.5 * steps.blend)
+    phase = (phase + dt * Math.min(cadence + 0.42 * steps.blend, speed / stepLength)) % 1
     walk.time = phase * walk.getClip().duration
     run.time = phase * run.getClip().duration
     // Bank only the torso, so a turn doesn't tilt the supporting foot.
@@ -260,18 +311,27 @@ export function createWalker(scene) {
     gesture.reset()
     left.restore()
     right.restore()
+    steps.reset()
+    bodyMotion.reset()
     jumper.reset()
     spine.rotateZ(-bank)
     mixer.update(dt)
     bank = damp(bank, clamp(turn, -5, 5) * motion * (0.008 + 0.019 * running), 10, dt)
     spine.rotateZ(bank)
     jumper.apply(leap?.lift ?? 0, tuck, compression)
-    if (!firstPerson && (compression || (motion > 0.005 && motion < 0.995) || (running > 0.005 && running < 0.995))) {
-      root.updateMatrixWorld(true)
-      left.solve()
-      right.solve()
+    if (onFoot) {
+      bodyMotion.apply(phase, motion, running, steps.grade, turn)
+      steps.apply(MODEL_SCALE)
     }
-    updatePortrait(root, dt, action?.kind === 'wave')
+    if (
+      !firstPerson &&
+      (steps.blend || compression || (motion > 0.005 && motion < 0.995) || (running > 0.005 && running < 0.995))
+    ) {
+      root.updateMatrixWorld(true)
+      left.solve(steps, phase, motion)
+      right.solve(steps, phase + 0.5, motion)
+    }
+    updatePortrait(root, dt, action?.kind === 'wave', 0.093 * (1 - motion))
     if (action) gesture.apply(action.kind, action.time, firstPerson)
     if (bike) cyclist.apply(bike.phase, bike.steer, bike.scooter)
     if (ball) shooter.apply(ball)

@@ -1,4 +1,8 @@
 import * as T from 'three'
+import { Reflector } from 'three/addons/objects/Reflector.js'
+import { climate } from './nature.js'
+import { waterWeather, weatherMirror } from './waterWeather.js'
+import { createSternTrail } from './sternTrail.js'
 import { random } from './kit.js'
 import { islands, coast, opposite, buoys, seaOpening, worldPoint, quayAngle, coastlineAt } from './harbor.js'
 
@@ -9,7 +13,13 @@ export function buildChannel(scene, kit) {
   const { box, cylinder, grouped } = kit,
     rand = random(4187)
   const shape = new T.Shape(seaOpening.map(([x, z]) => new T.Vector2(x, -z)))
-  const surface = new T.ShapeGeometry(shape).rotateX(-Math.PI / 2)
+  const surface = new T.ShapeGeometry(shape)
+  const sea = new Reflector(surface, { textureWidth: 384, textureHeight: 240, multisample: 0, clipBias: .001 })
+  const mirror = weatherMirror(sea, true)
+  sea.name = '惠民桥 · 潮汐水道'
+  sea.rotation.x = -Math.PI / 2
+  sea.material.dispose()
+  const spray = createSternTrail(scene,waterline)
   const clock = { value: 0 },
     wake = { value: new T.Vector4() },
     turn = { value: 0 }
@@ -22,16 +32,16 @@ export function buildChannel(scene, kit) {
     reflectivity: 0.22,
   })
   water.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, { clock, wake, turn })
+    Object.assign(shader.uniforms, climate(scene), { clock, wake, turn, mirrorWeight:mirror.mirrorWeight, textureMatrix:mirror.textureMatrix, seaView:mirror.tDiffuse })
     shader.vertexShader =
-      'varying vec2 ocean;\n' +
-      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n ocean=position.xz;')
+      'varying vec2 ocean; uniform mat4 textureMatrix; varying vec4 portUV;\n' +
+      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n ocean=vec2(position.x,-position.y); portUV = textureMatrix * vec4(position,1.);')
     shader.fragmentShader =
-      'varying vec2 ocean; uniform float clock,turn; uniform vec4 wake;\n' +
+      waterWeather+'varying vec2 ocean; uniform float clock,turn; uniform vec4 wake; varying vec4 portUV; uniform sampler2D seaView;\n' +
       shader.fragmentShader.replace(
         '#include <normal_fragment_maps>',
         `
-      vec2 p=ocean+vec2(.34,.2)*sin(dot(ocean,vec2(.57,.39))+.35*clock)
+      vec2 p=ocean-vec2(.32,.21)*breezeTime+vec2(.34,.2)*sin(dot(ocean,vec2(.57,.39))+.35*clock)
                    +vec2(.25,-.45)*cos(dot(ocean,vec2(-.24,.61))-.28*clock);
       float t=clock;
       float sw=sin(dot(p,vec2(.8,1.4))+t*.85);
@@ -40,24 +50,37 @@ export function buildChannel(scene, kit) {
       vec2 ripples=vec2(sin(p.x*5.73+sw*2.+t*1.8),cos(p.y*7.38+swell*2.-t*2.25));
       vec2 gust=vec2(sin(p.x*12.52+t*2.4+swell*4.3+sw),sin(p.y*16.13+t*2.5+sw*3.+swell*2.));
       vec2 slopes=vec2(sw,swell)*.055+ripples*.064+gust*.059*(1.-smoothstep(32.,115.,distanceToEye));
+      vec3 rings=rainSurface(ocean,clock,distanceToEye);
+      slopes=slopes*(.66+breeze*1.46)+rings.xy*.152;
       normal=normalize(mat3(viewMatrix)*vec3(slopes.x,1.,slopes.y));
       float f=pow(1.-max(0.,dot(normal,normalize(vViewPosition))),3.);
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.36,.55,.67),.42*f);
+      float cap=smoothstep(1.24,1.92,sw+swell+.07*gust.x)*smoothstep(.44,.98,breeze);
+      diffuseColor.rgb+=vec3(.52,.65,.69)*(rings.z+cap*.27);
       if(wake.w>.001) {
         vec2 dir=vec2(sin(wake.z),cos(wake.z));
-        vec2 rel=p-wake.xy;
+        vec2 rel=ocean-wake.xy;
         float d=dot(rel,dir);
         float x=abs(dot(rel,vec2(dir.y,-dir.x))+turn*.0019*d*d);
         float noise=sw*.3+swell*.35+ripples.x*.28+gust.y*.13;
         float line=abs(x-2.55-.22*(d+10.)+noise);
         float bow=(1.-smoothstep(.1,1.15,line))*smoothstep(-15.,-10.,d)*(1.-smoothstep(-9.,46.,d));
-        float wash=(1.-smoothstep(.1,1.1+.07*max(d,0.),abs(x-1.35)+noise))*smoothstep(11.,14.,d)*(1.-smoothstep(15.,76.,d));
+        float wash=(1.-smoothstep(.1,1.1+.07*max(d,0.),abs(x-1.35)+noise))*smoothstep(11.,14.,d)*(1.-smoothstep(15.,24.,d));
+        cap+=bow+wash;
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.97,.99),clamp((bow+wash)*(.79+noise*.55)*wake.w,0.,1.));
       }
       `,
-      )
+      ).replace('#include <opaque_fragment>', `
+      if(mirrorWeight>.5){
+        vec2 screen=portUV.xy / portUV.w + slopes*vec2(.041,.094);
+        vec3 reflected=texture2D(seaView,clamp(screen,.002,.998)).rgb;
+        float feather=smoothstep(0.,.06,min(min(screen.x,screen.y),min(1.-screen.x,1.-screen.y)));
+        float weight=feather * (.21+.37*f) * (1.-.68*clamp(cap,0.,1.));
+        outgoingLight=mix(outgoingLight,reflected*vec3(.77,.88,.91),weight);
+      }
+      #include <opaque_fragment>`)
   }
-  const sea = new T.Mesh(surface, water)
+  sea.material=water
   sea.position.y = waterline
   sea.receiveShadow = true
   scene.add(sea)
@@ -179,7 +202,9 @@ export function buildChannel(scene, kit) {
 
   function animate(time, camera) {
     clock.value = time
+    spray(time,wake.value)
     water.envMap = scene.background?.isTexture ? scene.background : null
+    water.reflectivity = .22 - .115*mirror.mirrorWeight.value - .084*mirror.overcast.value
     sea.visible = camera.position.x + camera.position.z > 50 || camera.position.y > 42
     if (trees) trees.visible = sea.visible
   }

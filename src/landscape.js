@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { climate } from './nature.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 const TAU = Math.PI * 2
@@ -43,7 +44,40 @@ function branchMap(kind) {
     ctx.quadraticCurveTo(cx + width * dy, cy - width * dx, x, y)
     ctx.fill()
   }
-  if (kind === 'willow') {
+  if (kind === 'ginkgo') {
+    // Each leaf is a split fan attached by a petiole. Follow the main limbs
+    // with short stalks so the sky still reads through the foliage.
+    twig(.5,1,.5,.08,.014)
+    for (let i=0; i<19; i++) {
+      const side = i%2 ? -1 : 1
+      const y0 = .96-i*.041
+      const dx = side * rand(.24,.42) * Math.sin(.57 + .116*i)
+      const dy = -Math.min(y0-.093,rand(.16,.31))
+      twig(.5,y0,.5+dx,y0+dy,.005)
+      for(let k=0;k<16;k++){
+        const t = k/16, a = Math.atan2(dy,dx) + rand(.32,1.24)*(k%2 ? -1 : 1)
+        const size=rand(.034,.066)
+        const x=.5+t*dx, y=y0+t*dy
+        const light=Math.round(rand(145,251))
+        ctx.save()
+        ctx.translate(x,y)
+        ctx.rotate(a)
+        ctx.scale(size,size)
+        twig(0,0,.51,0,.027)
+        ctx.fillStyle='rgb('+light+','+light+',164)'
+        ctx.beginPath()
+        ctx.moveTo(.40,0)
+        ctx.quadraticCurveTo(.68,-.15,.84,-.58)
+        ctx.quadraticCurveTo(1.23,-.30,1.2,-.06)
+        ctx.lineTo(.99,0)
+        ctx.lineTo(1.2,.06)
+        ctx.quadraticCurveTo(1.23,.36,.84,.58)
+        ctx.quadraticCurveTo(.68,.11,.40,0)
+        ctx.fill()
+        ctx.restore()
+      }
+    }
+  } else if (kind === 'willow') {
     for (let i = 0; i < 23; i++) {
       const startX = rand(0.09, 0.91),
         drift = rand(-0.08, 0.08)
@@ -316,6 +350,26 @@ function treeModel(kind) {
       fine.tuft(radial(a, 0.572, y), a, 0.523, 0.58, rand(0.12, 0.78), rand(1.07, 1.61), a)
       fine.tuft(radial(a, 0.34, y + 0.184), a + 0.7, 0.515, 0.49, 1.13, rand(1.19, 1.72), a)
     }
+  } else if (kind === 'ginkgo') {
+    // Upright leader and ascending branches form a narrower, tiered crown.
+    wood.stem(base,vec(.01,.36,.004),.025,.016,9)
+    wood.stem(vec(.01,.35,.004),vec(-.008,.96,0),.017,.003,7)
+    for(let k=0;k<18;k++){
+      const a=k*2.4+rand(-.28,.28), t=k/18, y=.31+.52*t
+      const reach=rand(.124,.20)*(1-.62*t)
+      const origin=vec(.01-.016*t,y,.004)
+      const shoulder=radial(a,reach*.58,y+.077)
+      const tip=radial(a,reach,y+.14+rand(.0,.05))
+      wood.stem(origin,shoulder,.009-.005*t,.004,4)
+      twigs.stem(shoulder,tip,.004,.0016,4)
+      crown.tuft(tip,a,.245-.102*t,.211-.055*t,.23,rand(.91,1.51),a)
+      crown.spray(shoulder,a+.29,.268-.115*t,.213-.04*t,.86,.26,rand(.88,1.38))
+      for(const side of [-1,1]){
+        const fork=tip.clone().add(radial(a+side*1.33,rand(.035,.092),-.023))
+        twigs.stem(shoulder,fork,.003,.001,4)
+        fine.tuft(fork,a+side*.77,.126,.144,.88,1.36,a)
+      }
+    }
   } else if (kind === 'pine') {
     wood.stem(base, vec(0, 0.974, 0), 0.019, 0.002, 8)
     for (let k = 0; k < 8; k++) {
@@ -512,6 +566,7 @@ function furniture(kind) {
 }
 
 const palettes = {
+  ginkgo: [0xdac059, 0xcbb541, 0xe4be55, 0xe0cc69],
   camphor: [0x83ae59, 0x739e5e, 0x618c57, 0x8eab54, 0x78a66a],
   willow: [0xadca5e, 0xa6bd57, 0x9fbf61],
   pine: [0x538965, 0x608e64, 0x58825a],
@@ -550,7 +605,46 @@ function meadowClump() {
   return blades.build()
 }
 
-function leafMaterial(kind, clock) {
+// Curved blades with pale seed panicles stand above the lower mown tufts.
+// All attributes and normals are baked once for the whole instanced layer.
+function meadowSeeds(){
+  const rand=randomStream(845), blades = new Surface()
+  const dark = new THREE.Color(0x828967), light = new THREE.Color(0xfff8b6).multiplyScalar(1.31)
+  function strip(start, dir, reach, w, h, curl, tint) {
+    const base = blades.positions.length / 3
+    const side = radial(dir+Math.PI/2,w,0)
+    for(let j=0;j<4;j++){
+      const t=j/3
+      const mid=start.clone().add(radial(dir,reach*t*t,h*t-curl*t*t))
+      const factor=j===3?.08:1-.1*j
+      const color=dark.clone().lerp(tint,t)
+      for(const s of [-1,1]) blades.point(mid.clone().addScaledVector(side,factor*s),color,(s+1)/2,t)
+    }
+    blades.strip(base,3)
+  }
+  for(let i=0;i<12;i++){
+    const a=i*2.4
+    const start=radial(a,rand(0,.24),-.025)
+    strip(start,a,rand(.12,.43),rand(.012,.024),rand(.35,.82),rand(.12,.34),light)
+    if(i%3)continue
+    const h=rand(.56,.92), reach=rand(.09,.21)
+    const seed=new THREE.Color(0xffda81).multiplyScalar(1.72)
+    strip(start,a,reach,.006,h,0,light)
+    const head=start.clone().add(radial(a,reach,h))
+    for(const angle of [a,a+1.57]){
+      const side=radial(angle,.022,0)
+      const base=blades.positions.length/3
+      for(const [dy,f] of [[0,.22],[.049,1],[.11,.82],[.183,.01]]){
+        const p=head.clone().add(radial(a,dy*.46,dy))
+        for(const s of [-1,1])blades.point(p.clone().addScaledVector(side,f*s),seed,(s+1)/2,1)
+      }
+      blades.strip(base,3)
+    }
+  }
+  return blades.build()
+}
+
+function leafMaterial(kind, clock, wind) {
   const material = new THREE.MeshLambertMaterial({
     map: kind === 'grass' ? null : branchMap(kind),
     vertexColors: true,
@@ -569,18 +663,27 @@ function leafMaterial(kind, clock) {
   )
   material.onBeforeCompile = (shader) => {
     shader.uniforms.foliageTime = clock
-    shader.vertexShader = 'uniform float foliageTime;\n' + shader.vertexShader.replace(
+    Object.assign(shader.uniforms,wind)
+    shader.vertexShader = 'uniform float foliageTime, breeze, breezeTime, detailTier;\n' + shader.vertexShader.replace(
       '#include <begin_vertex>',
       `#include <begin_vertex>
        vec2 p = (instanceMatrix * vec4(position, 1.)).xz;
-       float phase = dot(p, vec2(.38,.15)) + foliageTime * 1.63;
-       float sway = sin(phase) + .39 * sin(phase * 2.45 + p.y);
-       transformed.xz += vec2(.005, .0025) * sway * uv.y * position.y * ${kind === 'grass' ? '10.' : '1.'};`,
+       float phase = dot(p, vec2(.38,.15)) - foliageTime *.62 - breezeTime;
+       float gust = .52 + .27*sin(phase) + .21*sin(phase*1.49+p.y);
+       float flex = breeze*gust + .042*sin(phase*2.45+p.y);
+       if(detailTier>1.5) flex += .06*breeze*sin(phase*3.2+dot(p,vec2(1.43,2.08)));
+       // Transform the wind to the instance's frame. All trees bend in the
+       // same world direction even if the planted yaw and scale differ.
+       vec3 air = vec3(.88,0.,.48) * mat3(instanceMatrix);
+       vec2 lean = air.xz / max(.01,length(air));
+       float leverage = uv.y * position.y;
+       transformed.xz += lean*flex*leverage*${kind === 'grass' ? '.38' : kind === 'willow' ? '.125' : '.062'};`,
     )
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <lights_lambert_pars_fragment>', lighting)
       .replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb /= max(.59, diffuseColor.a);')
   }
+  material.customProgramCacheKey = () => 'campus-leaves-' + kind
   return material
 }
 
@@ -589,7 +692,8 @@ export function createLandscape(scene, seed = 42) {
   const groups = new Map()
   const contacts = []
   const closeups = []
-  const clock = { value: 0 }
+  const clock = { value: 0 }, wind=climate(scene)
+  let quality=-1
   const last = vec(Infinity, 0, 0)
   const axis = new THREE.Vector3()
   const bounds = new THREE.Sphere()
@@ -656,7 +760,10 @@ export function createLandscape(scene, seed = 42) {
     return entry
   }
   function tree(x, z, height = 7, type = 'camphor', y = 0) {
-    const kind = Object.hasOwn(palettes, type) ? type : 'camphor'
+    let kind = Object.hasOwn(palettes, type) ? type : 'camphor'
+    if(seed===76 && (type==='autumn' || (type==='camphor' && x>133 && x<391 && Math.abs(z-5)<10 && Math.floor(x/11)%3===0))) {
+      kind = type==='autumn' && x<-34 ? 'autumn' : 'ginkgo'
+    }
     const width = height * random(0.88, 1.08)
     const entry = place(
       kind,
@@ -713,15 +820,18 @@ export function createLandscape(scene, seed = 42) {
   function update(time, camera) {
     clock.value = time
     const p = camera.position
-    if (last.distanceToSquared(p) < 4) return
+    if (quality===wind.detailTier.value && last.distanceToSquared(p) < 4) return
+    quality=wind.detailTier.value
+    const radiusFactor = [.35, .66, 1, 1.30][quality]
     last.copy(p)
     for (const { mesh, entries, slots, range } of closeups) {
+      const range2=range*radiusFactor*radiusFactor
       let n = 0
       slots?.fill(-1)
       for (let i = 0; i < entries.length; i++) {
         const { matrix, color } = entries[i]
         const m = matrix.elements
-        if ((p.x - m[12]) ** 2 + (p.y - m[13]) ** 2 + (p.z - m[14]) ** 2 > range) continue
+        if ((p.x - m[12]) ** 2 + (p.y - m[13]) ** 2 + (p.z - m[14]) ** 2 > range2) continue
         if (slots) slots[i] = n
         mesh.setMatrixAt(n, matrix)
         if (mesh.instanceColor) mesh.setColorAt(n, color)
@@ -747,7 +857,7 @@ export function createLandscape(scene, seed = 42) {
     const bark = new THREE.MeshLambertMaterial({ vertexColors: true, map: barkMap() })
     const leaves = new Map()
     function foliage(kind) {
-      if (!leaves.has(kind)) leaves.set(kind, leafMaterial(kind, clock))
+      if (!leaves.has(kind)) leaves.set(kind, leafMaterial(kind, clock, wind))
       return leaves.get(kind)
     }
     for (const [kind, entries] of groups) {
@@ -757,7 +867,7 @@ export function createLandscape(scene, seed = 42) {
       }
       const { wood, crown, fringe, fine, twigs } = treeModel(kind)
       if (wood.indices.length) batch(kind + '/stem', entries, wood.build(), bark)
-      const mapKind = kind === 'palm' || kind === 'pine' ? kind : 'broadleaf'
+      const mapKind = ['palm','pine','ginkgo'].includes(kind) ? kind : 'broadleaf'
       batch(kind + '/leaves', entries, crown.build(), foliage(mapKind), true)
       if (twigs.indices.length) detail(kind + '/branches', entries, twigs.build(), bark, 95)
       if (fine.indices.length)
@@ -767,7 +877,7 @@ export function createLandscape(scene, seed = 42) {
       }
     }
     if (heightAt) {
-      const patches = []
+      const patches = [], seeds=[]
       const scatter = randomStream(1176)
       const tint = new THREE.Color(0x97b850)
       function plant(x, z, width, height) {
@@ -780,6 +890,9 @@ export function createLandscape(scene, seed = 42) {
           vec(width, height, width))
         const color = tint.clone().multiplyScalar(scatter(0.87, 1.42))
         patches.push({ matrix, color })
+        if (height>.29 && patches.length%3===0) {
+          seeds.push({matrix:matrix.clone().scale(vec(.88,1.4,.88)),color:new THREE.Color(0xc2c66e)})
+        }
       }
       for (const kind of Object.keys(palettes)) {
         for (const { matrix } of groups.get(kind) || []) {
@@ -799,6 +912,7 @@ export function createLandscape(scene, seed = 42) {
           plant(x + scatter(-0.32, 0.32), z + scatter(-0.29, 0.29), scatter(0.27, 0.59), height * scatter(0.75, 1.35))
         }
       }
+      if(seeds.length) detail('seed-heads', seeds, meadowSeeds(), foliage('grass'), 39, true)
       if (patches.length) detail('meadow', patches, meadowClump(), foliage('grass'), 22, true)
     }
     if (contacts.length)

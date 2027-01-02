@@ -226,13 +226,14 @@ export function createInteriors(scene, kit, entries, zhoushan = false) {
     k.finish()
     for (const b of k.colliders) kit.colliders.push(transformed(e, b))
     const detail = new T.Group()
+    const rooms=[]
     const doors = []
     if (e.half > 10 && !e.hall && !e.gym && !(zhoushan && e.kind === 'canteen')) {
       for (const s of [-1, 1]) {
         const { group: template, boxes } = build(e.kind, s)
-        const room = template.clone()
-        room.position.set(s * 6.4, 0.017, -10.125)
-        detail.add(room)
+        // Keep collision boxes available immediately. Instantiate the display
+        // nodes only on first approach, then reuse them on later visits.
+        rooms.push([template,s])
         for (const b of boxes) kit.colliders.push(transformed(e, b, s * 6.4, -10.125))
       }
       group.add(detail)
@@ -247,9 +248,9 @@ export function createInteriors(scene, kit, entries, zhoushan = false) {
     }
     const front = distantFront && e.kind !== 'tower' && distantFront(e)
     if (front) scene.add(front)
-    sets.push({ group, front, detail, doors, e, open: 0, animate })
+    sets.push({ group, front, detail, rooms, doors, e, open: 0, animate })
   }
-  function update(pos, dt, flying) {
+  function update(pos, dt, flying, quality=2) {
     let nearest = Infinity,
       entry = null,
       room = null,
@@ -258,8 +259,16 @@ export function createInteriors(scene, kit, entries, zhoushan = false) {
     for (const set of sets) {
       const { e, group, detail, doors } = set
       const dist = Math.hypot(pos.x - e.x, pos.z - e.z)
-      detail.visible = !flying && dist < 56
-      group.visible = flying || dist < 173
+      detail.visible = !flying && dist < [33,43,56,75][quality]
+      if(detail.visible && set.rooms.length){
+        for(const [template,side] of set.rooms){
+          const room=template.clone()
+          room.position.set(side*6.4,.017,-10.125)
+          detail.add(room)
+        }
+        set.rooms.length=0
+      }
+      group.visible = (!set.front && flying) || dist < [115,142,173,220][quality]
       if (set.front) set.front.visible = !group.visible
       const [x, z] = relative(e, pos.x, pos.z)
       const inside = insideEntry(e, x, z)

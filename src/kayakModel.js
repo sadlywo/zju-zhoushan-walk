@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { climate } from './nature.js'
 import { paddleTip } from './paddling.js'
 import { inside } from './grounds.js'
 import campus from './osm.json' with { type: 'json' }
@@ -315,6 +316,7 @@ function buildHull(color, number) {
 // samples remain in world space as the kayak turns or changes direction.
 function waterEffects(scene) {
   const lake = campus.water[0].points
+  const u = climate(scene)
   const level = 0.078
   const geometry = new T.BufferGeometry()
   const positions = new T.BufferAttribute(new Float32Array(4096 * 3), 3).setUsage(T.DynamicDrawUsage)
@@ -333,6 +335,7 @@ function waterEffects(scene) {
       side: T.DoubleSide,
     }),
   )
+  foam.name = '皮划艇 · 双侧水花与尾波'
   foam.material.forceSinglePass = true
   foam.frustumCulled = false
   foam.visible = false
@@ -346,7 +349,7 @@ function waterEffects(scene) {
     count = 0
   function point(x, y, z, opacity) {
     positions.setXYZ(vertices, x, y, z)
-    colors.setW(vertices++, opacity)
+    colors.setW(vertices++, opacity*(1-u.twilight.value*.77))
   }
   function triangle(a, b, c) {
     indices.array[count++] = a
@@ -368,7 +371,7 @@ function waterEffects(scene) {
   }
   function splash({ x, z, age, seed, strength }) {
     const t = age / 1.26
-    for (const ring of [0, 1]) {
+    for (let ring=0;ring<(u.detailTier.value<1?1:2);ring++) {
       const radius = 0.052 + (0.74 - 0.19 * ring) * sqrt(t)
       const width = (0.051 - 0.02 * ring) * (1 - 0.55 * t)
       for (let j = 0; j <= 24; j++) {
@@ -387,12 +390,12 @@ function waterEffects(scene) {
       }
     }
     if (age > 0.36) return
-    for (let j = 0; j < 9; j++) {
+    for (let j = 0; j < [3,6,9,12][u.detailTier.value]; j++) {
       const a = j * 2.4 + seed
       const d = age * (0.22 + 0.64 * abs(sin(a * 5)))
       const height = age * (1.27 + 0.49 * sin(4 * a) - 4.9 * age)
       if (height <= 0) continue
-      const px = x + d * cos(a),
+      const px = x + d * cos(a)+u.breeze.value*age*age,
         py = level + height,
         pz = z + d * sin(a)
       const r = 0.009 + 0.004 * cos(2 * a),
@@ -416,11 +419,14 @@ function waterEffects(scene) {
     const strength = smoothstep(speed, 0.1, 2.9)
     const s = sin(boat.yaw),
       c = cos(boat.yaw)
-    for (const sample of trail) sample.age += dt
-    while (trail.length && trail[0].age > 1.82) trail.shift()
+    // Dissipate the last ripples within two seconds once propulsion stops.
+    for (const sample of trail) sample.age += dt * (speed <= .13 ? 1.32 : 1)
+    const tier=u.detailTier.value
+    const lifetime=[1.25,1.82,2.22,2.52][tier]
+    while (trail.length && trail[0].age > lifetime) trail.shift()
     const latest = trail[trail.length - 1]
     const direction = Math.sign(boat.speed)
-    if (speed > 0.13 && (!latest || latest.age > 0.055)) {
+    if (speed > 0.13 && (!latest || latest.age > [.089,.062,.055,.044][tier])) {
       if (latest && latest.direction !== direction) trail.length = 0
       trail.push({ x: last.x, z: last.z, s, c, strength, age: 0, direction })
     }
@@ -446,17 +452,18 @@ function waterEffects(scene) {
     }
     vertices = count = 0
     for (const side of sides) {
-      for (const line of [0, 1]) {
+      for (let line=0;line<(tier>1 ? 3 : 2);line++) {
         for (let i = 0; i < trail.length; i++) {
           const a = trail[i],
-            t = a.age / 1.82
+            t = a.age / lifetime
           const wave = sin(7 * t - 3 * time + side) + 0.4 * sin(37 * t + 2 * time)
-          const reach = side * (0.354 + (0.98 - 0.45 * line) * t + 0.029 * wave)
-          const along = a.direction * (0.94 - 0.56 * line)
+          const forkWidth = (.58+.52*a.strength)*(.65+.31*tier)
+          const reach = side * (0.354 + forkWidth*(1-.37*line)*t + 0.029*wave*(1+u.breeze.value))
+          const along = a.direction * (.94-.67*line)
           const thickness = (0.038 + 0.09 * t) * (0.88 + 0.21 * wave)
           const opacity = a.strength * (1 - t) * (0.48 + 0.21 * wave) * smoothstep(trail.length - i, 1, 4)
           crest(
-            a.x + a.c * reach + a.s * along,
+            a.x + a.c * reach + a.s * along + u.breeze.value*t*.18,
             a.z + a.s * reach - a.c * along,
             a.c * thickness,
             a.s * thickness,
@@ -488,12 +495,14 @@ export function createKayakModel(scene, color = 0xf57919, number = 1) {
   root.add(hull)
   scene.add(root)
   const updateWater = waterEffects(scene)
+  const wind = climate(scene)
   function update(boat, dt, time) {
     root.position.copy(boat.position)
     root.rotation.y = PI - boat.yaw
-    hull.rotation.x = 0.005 * sin(1.8 * time + number) + 0.006 * boat.effort * sin(boat.phase * 2)
+    const roll=wind.breeze.value
+    hull.rotation.x = (0.005 + .009*roll) * sin(1.8 * time + number) + 0.006 * boat.effort * sin(boat.phase * 2)
     hull.rotation.z =
-      0.012 * sin(2.15 * time + number) - 0.023 * boat.effort * sin(boat.phase) - 0.021 * boat.steer
+      (0.012 + .022*roll) * sin(2.15 * time + number) - 0.023 * boat.effort * sin(boat.phase) - 0.021 * boat.steer
     updateWater(boat, dt, time)
   }
   return { root, update }

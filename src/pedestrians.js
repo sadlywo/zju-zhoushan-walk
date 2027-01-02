@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { dress } from './appearance.js'
+import { createBodyMotion } from './bodyMotion.js'
 import { updatePortrait } from './faces.js'
 import { createGesture } from './gestures.js'
 import { local, random } from './kit.js'
@@ -391,6 +392,7 @@ function makeActor(scene, walker) {
     run = action('run')
   const gesture = createGesture(root)
   const fall = createFallPose(root)
+  const gait = createBodyMotion(root)
   let strollPose
   function pose(p, dt) {
     if (this.person !== p) {
@@ -424,7 +426,9 @@ function makeActor(scene, walker) {
     strollPose?.reset()
     fall.reset()
     gesture.reset()
+    gait.reset()
     mixer.update(0)
+    if (!p.action) gait.apply(cycle.time / cycle.getClip().duration, p.motion, running ? 1 : 0)
     updatePortrait(root, dt, p.action?.kind === 'wave', p.link ? .28 : 0)
     if (p.action?.kind === 'fall') fall.apply(p)
     else gesture.apply(p.action?.kind ?? null, p.action?.elapsed ?? 0)
@@ -559,5 +563,5 @@ export function createPedestrians(scene, walker, colliders, surfaceHeight, entri
       right.link(middle.root)
     }
   }
-  return { people, update, react, volunteer, canTalk, speaker }
+  return { people, actors, update, react, volunteer, canTalk, speaker }
 }
