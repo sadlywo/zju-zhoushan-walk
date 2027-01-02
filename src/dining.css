@@ -201,6 +201,10 @@
   border-radius: 12px;
   padding: 0 17px;
 }
+#dining[data-stage='queue'] .mealBox,
+#dining[data-stage='pickup'] .mealBox,
+#dining[data-stage='recycle'] .mealBox,
+#dining[data-stage='stacking'] .mealBox,
 #dining[data-stage='cook'] .mealBox,
 #dining[data-stage='eat'] .mealBox {
   top: auto;

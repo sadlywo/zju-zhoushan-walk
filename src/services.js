@@ -81,7 +81,7 @@ export function createServices({ scene, walker, notify, end, student }) {
     if (id === 'study') {
       if (step === 'menu')
         body =
-          caption(index === 5 ? '单人位 · 静下心整理潮位观测数据。' : '选一把椅子，坐下来做一段海洋观测笔记。') +
+          caption(library&&walker.root.userData.studyBuddy ? walker.root.userData.studyBuddy.name+'在等你。选 01–04 入座，结伴专注 15 秒。' : index === 5 ? '单人位 · 静下心整理潮位观测数据。' : '选一把椅子，坐下来做一段海洋观测笔记。') +
           choices('chair', ['01', '02', '03', '04', '05'], index) +
           (library?'':'<div class="svChoice">' +
           button('chair5', '单人静室 · 06', index === 5 ? 'chosen' : '') +

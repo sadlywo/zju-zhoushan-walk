@@ -2,6 +2,7 @@ import * as T from 'three'
 import { faces, defaultFace, wearFace, fittedHair, bindHair } from './faces.js'
 import { studentOutfit } from './studentOutfits.js'
 import { hairFor, fringeFor } from './hair.js'
+import {wearFrom} from './wardrobeBook.js'
 import { sculptBody } from './physique.js'
 
 export const builds = ['匀称', '运动', '纤细']
@@ -335,6 +336,29 @@ function attach(bone, name, geometry, material) {
 // Fit the shoulder straps without overriding the walk and run tracks for the bag.
 const bagFit = [[.92, .93, .94], [.96, .95, .96], [.88, .92, .90]]
 const collections = new Map()
+const luggageColors={
+ cliff:['#243544','#c56734','#5c2e1e','#eb8f44','#fef2aa'],
+ spruce:['#433829','#416d57','#342b20','#658677','#d4b68b'],
+ night:['#10192b','#1c2838','#50d6dd','#1c2838','#befff7'],
+ cream:['#945b64','#e0cdb2','#6d4047','#efe6cc','#a6626d']
+}
+const sneakerColors={
+ jade:['#7bcdc1','#174f60','#f1ffd6'],carbon:['#26334a','#fc9245','#97968b'],
+ cider:['#b54c3a','#fbebcc','#fff8c8'],ice:['#c9d7f3','#354695','#fdfaff']
+}
+function sneakers(body,source,id){
+   const swatches=sneakerColors[id].map(color)
+   const {position}=source.attributes,tint=body.geometry.attributes.color
+   if(!source.shoes)source.shoes=Array.from(source.labels.keys()).filter(i=>parts.shoes.includes(source.labels[i]))
+   for(const i of source.shoes){
+      const y=position.getY(i),z=position.getZ(i)
+      const patch=z<-.061||abs(z+.16*y+.158)<.024&&y<-.895
+      const c=swatches[y<-.966?2:patch?1:0]
+      tint.setXYZ(i,c.r,c.g,c.b)
+   }
+   tint.needsUpdate=true
+}
+const cuts={trim:[0,0],sweep:[1,1],bob:[0,3],long:[1,4],tail:[2,2]}
 export function dress(root, index, options = {}) {
   const body = root.getObjectByName('casual-walker')
   if (!body) return
@@ -351,9 +375,11 @@ export function dress(root, index, options = {}) {
   const tone = faces[face].tone
   const build = Number.isInteger(options.build) && builds[options.build] ? options.build : look
   bag.scale.fromArray(bagFit[build])
+  const wear=wearFrom(options.wear)
   const source = outfit(body, look, options.shirt, tone, build)
   const studentStyle = !options.npc && face >= 2 ? ['varsity', 'sailor', 'cardigan'][look] : undefined
-  studentOutfit(body, source, parts, options.outfit ?? studentStyle)
+  studentOutfit(body, source, parts, options.outfit ?? wear.top ?? studentStyle)
+  if(wear.shoes)sneakers(body,source,wear.shoes)
   const key = [look, face, build].join(':')
   let set = collections.get(key)
   if (!set) {
@@ -361,20 +387,21 @@ export function dress(root, index, options = {}) {
     collections.set(key, set)
   }
   const head = root.getObjectByName('head')
-  head.scale.setScalar(face >= 2 ? 1.056 : 1.041)
+  head.scale.setScalar(face >= 2 ? 1.031 : 1.026)
   wearFace(root, head, face)
   attach(root.getObjectByName('neck'), 'Collar', set.neck, set.solid)
-  const cut = (!hat && fittedHair(look, face)) || hairFor(look, !!hat, face)
+  const [cutIndex,cutFace]=cuts[wear.hair]??[look,face]
+  const cut = (!hat && fittedHair(cutIndex, cutFace)) || hairFor(cutIndex, !!hat, cutFace)
   bindHair(root, attach(head, 'Hair', cut.geometry, cut.material))
-  if (!hat && (face >= 2 || look !== 2)) {
-    const layer = fringeFor(look, face)
+  if (!hat && (cutFace >= 2 || cutIndex !== 2)) {
+    const layer = fringeFor(cutIndex, cutFace)
     attach(head, 'Fringe', layer.geometry, layer.material).visible = true
   } else {
     const layer = head.getObjectByName('Fringe')
     if (layer) layer.visible = false
   }
   attach(head, 'Jewellery', set.detail, set.solid).visible = look !== 0
-  luggage(bag, cap, look)
+  luggage(bag, cap, look,wear.bag)
 }
 
 // Parametric surfaces share one draw call per opaque accessory group.
@@ -616,13 +643,14 @@ function embroidery(body, source, look, build) {
 }
 
 const bags = new WeakMap()
-function luggage(bag, cap, look) {
+function luggage(bag, cap, look,variant) {
   const key = bag.geometry.attributes.normal
   if (!bags.has(key)) bags.set(key, { bag: bag.geometry, cap: cap.geometry, variants: [] })
   const original = bags.get(key)
   const style = styles[look]
-  const [strap, body, seam, pocket, tag] = style.pack
-  if (!original.variants[look]) {
+  const [strap, body, seam, pocket, tag] = luggageColors[variant]??style.pack
+  const keyStyle=variant||look
+  if (!original.variants[keyStyle]) {
     const swatches = [
       '#162638',
       '#234573',
@@ -651,7 +679,7 @@ function luggage(bag, cap, look) {
           y = p.getY(i),
           z = p.getZ(i)
         // Keep the straps above the hood as the shoulders rotate.
-        const lift = isBag ? 0.012 * smoothstep(y, 0.177, 0.294) * smoothstep(abs(x), 0.062, 0.097) : 0
+        const lift = isBag ? -0.004 * smoothstep(y, 0.177, 0.294) * smoothstep(abs(x), 0.062, 0.097) : 0
         pos.setXYZ(i, x, y + lift, z)
         if (isBag) v.multiplyScalar(0.91 + 0.13 * smoothstep(y, -0.18, 0.19))
         attr.setXYZ(i, v.r, v.g, v.b)
@@ -713,7 +741,7 @@ function luggage(bag, cap, look) {
       [78, -101, -318],
       [78, -87, -318],
     ])
-    original.variants[look] = {
+    original.variants[keyStyle] = {
       bag: dye(original.bag, true),
       cap: dye(original.cap, false),
       label,
@@ -721,7 +749,7 @@ function luggage(bag, cap, look) {
       detail: detail.geometry(),
     }
   }
-  const set = original.variants[look]
+  const set = original.variants[keyStyle]
   bag.geometry = set.bag
   cap.geometry = set.cap
   attach(bag, 'Canvas label', set.patch, set.label).castShadow = false

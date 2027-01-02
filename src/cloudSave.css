@@ -1,0 +1,92 @@
+#cloudSave {
+  width: min(460px, 94vw);
+  max-height: 90dvh;
+  overflow: auto;
+  background: #f4f7f6;
+  color: #18364c;
+  border: 0;
+  box-sizing: border-box;
+  border-radius: 22px;
+  padding: 21px;
+  font:
+    14px/1.6 system-ui,
+    sans-serif;
+}
+#cloudSave::backdrop {
+  background: #05243990;
+}
+#cloudSave .cvHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+#cloudSave h2 {
+  margin: 0;
+  font-size: 22px;
+}
+#cloudSave small {
+  color: #1a716e;
+  font-weight: 700;
+}
+#cloudSave section {
+  background: white;
+  padding: 13px 15px;
+  border-radius: 16px;
+  margin-top: 12px;
+  border: 1px solid #e0e9eb;
+}
+#cloudSave label {
+  font-weight: bold;
+}
+#cloudSave input:not([hidden]) {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  border-radius: 9px;
+  border: 1px solid #bad1d1;
+  background: #f5fafa;
+  color: #19334a;
+  font: 15px system-ui;
+  padding: 10px;
+  margin: 6px auto;
+}
+#cloudSave button {
+  background: #e2f0ef;
+  color: #0b565b;
+  border: 0;
+  font-weight: bold;
+  padding: 9px 13px;
+  border-radius: 12px;
+  cursor: pointer;
+  margin: 4px 5px 0 0;
+}
+#cloudSave button:is([data-cloud='save'], [data-cloud='restore'], [data-cloud='connect']) {
+  background: #116967;
+  color: white;
+}
+#cloudSave button:hover {
+  filter: brightness(0.93);
+}
+#cloudSave p {
+  font-size: 13px;
+  color: #456171;
+  margin: 6px 0;
+}
+#cloudSave #cvStatus:not(:empty) {
+  background: #153b4e;
+  color: white;
+  padding: 12px 15px;
+  border-radius: 12px;
+  margin-top: 10px;
+}
+@media (max-width: 530px) {
+  #cloudSave {
+    padding: 13px;
+  }
+  #cloudSave input {
+    font-size: 16px;
+  }
+  #cloudSave section {
+    padding: 11px;
+  }
+}

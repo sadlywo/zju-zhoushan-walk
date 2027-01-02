@@ -78,16 +78,20 @@ export function createShipSession(net) {
   function change() {
     const next = net.connected ? net.hostId : null
     if (next !== owner) {
+      // A relay host change keeps the last agreed coordinates and working
+      // stations. The new authority removes the departing player below.
+      const takeover = net.transport === 'relay' && next && owner
       owner = next
       recommendations.clear()
       inputs = neutral
-      members = aboard ? [net.id] : []
-      captain = aboard ? net.id : null
       awaiting = !authority()
-      if (!authority()) {
-        state = newCruise()
-        net.send({ kind: 'aboard', active: aboard })
-      } else if (!aboard) state = newCruise()
+      if (!takeover) {
+        members = aboard ? [net.id] : []
+        captain = aboard ? net.id : null
+        if (!authority() || !aboard) state = newCruise()
+      }
+      if (!authority()) net.send({ kind: 'aboard', active: aboard })
+      else if (takeover) roster(net.id, aboard)
     }
     if (authority()) {
       for (const id of members) if (id !== net.id && !net.peers.includes(id)) roster(id, false)

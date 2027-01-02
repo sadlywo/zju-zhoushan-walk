@@ -106,10 +106,12 @@ export function plantShore(scene) {
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, u)
     shader.vertexShader =
-      'uniform float breezeTime,breeze;\n' +
+      'uniform float breezeTime,breeze,seasonTurn,snow;\n' +
       shader.vertexShader.replace(
         '#include <project_vertex>',
         `vec4 world=instanceMatrix*vec4(transformed,1.);
+       if(seasonTurn>1.5)vColor.rgb=mix(vColor.rgb,vec3(.57,.37,.085),.16+.31*position.y);
+       vColor.rgb=mix(vColor.rgb,vec3(.68,.77,.81),snow*min(.84,position.y*.61));
        float sway=sin(dot(world.xz,vec2(.96,.441))-breezeTime*1.3);
        world.xz+=vec2(.89,.46)*(.31*breeze+(.024+.115*breeze)*sway)*position.y*position.y;
        vec4 mvPosition=modelViewMatrix*world;

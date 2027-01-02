@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { climate } from './nature.js'
+import { broadleafFamilies, leafCycle, meadow } from './seasonNature.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 const TAU = Math.PI * 2
@@ -241,10 +242,13 @@ class Surface {
   colors = []
   uvs = []
   indices = []
+  ages = []
+  age = 0
   point(p, tint, u = 0, v = 0) {
     this.positions.push(p.x, p.y, p.z)
     this.colors.push(tint.r, tint.g, tint.b)
     this.uvs.push(u, v)
+    this.ages.push(this.age)
   }
   strip(start, count) {
     for (let n = 0; n < count; n++) {
@@ -282,6 +286,7 @@ class Surface {
   // A bowed strip of foliage. Curvature keeps crowns visible from above.
   spray(origin, bearing, width, length, pitch, bend, light, steps = 2) {
     const first = this.positions.length / 3
+    this.age = (this.age + .618034) % 1
     const side = radial(bearing + Math.PI / 2, width / 2, 0)
     const p = origin.clone()
     for (let i = 0; i <= steps; i++) {
@@ -300,6 +305,7 @@ class Surface {
   // the sun while the lower edge curls under the branch.
   tuft(center, angle, width, height, tilt, light, roll = 0) {
     const i = this.positions.length / 3
+    this.age = (this.age + .618034) % 1
     const tangent = radial(angle - Math.PI / 2, width * 0.5, 0)
     const vertical = radial(angle, -Math.sin(tilt), Math.cos(tilt)).multiplyScalar(height * 0.5)
     const normal = radial(angle, Math.cos(tilt), Math.sin(tilt))
@@ -319,6 +325,7 @@ class Surface {
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(this.positions, 3))
     geometry.setAttribute('color', new THREE.Float32BufferAttribute(this.colors, 3))
     geometry.setAttribute('uv', new THREE.Float32BufferAttribute(this.uvs, 2))
+    geometry.setAttribute('branchAge', new THREE.Float32BufferAttribute(this.ages, 1))
     geometry.setIndex(this.indices)
     geometry.computeVertexNormals()
     return geometry
@@ -644,9 +651,10 @@ function meadowSeeds(){
   return blades.build()
 }
 
-function leafMaterial(kind, clock, wind) {
+function leafMaterial(kind, map, clock, wind) {
+  const cycle=leafCycle(kind)
   const material = new THREE.MeshLambertMaterial({
-    map: kind === 'grass' ? null : branchMap(kind),
+    map,
     vertexColors: true,
     side: THREE.DoubleSide,
     alphaTest: kind === 'grass' ? 0 : 0.27,
@@ -661,10 +669,10 @@ function leafMaterial(kind, clock, wind) {
      vec3 through = vec3(.47, .52, .24) * back * (.52 + forward * forward);
      vec3 irradiance = (vec3(dotNL) + through) * directLight.color;`,
   )
-  material.onBeforeCompile = (shader) => {
+  function bend(shader) {
     shader.uniforms.foliageTime = clock
     Object.assign(shader.uniforms,wind)
-    shader.vertexShader = 'uniform float foliageTime, breeze, breezeTime, detailTier;\n' + shader.vertexShader.replace(
+    shader.vertexShader = 'attribute float branchAge;uniform float foliageTime, breeze, breezeTime, detailTier, seasonTurn, snow;\n' + shader.vertexShader.replace(
       '#include <begin_vertex>',
       `#include <begin_vertex>
        vec2 p = (instanceMatrix * vec4(position, 1.)).xz;
@@ -677,11 +685,25 @@ function leafMaterial(kind, clock, wind) {
        vec3 air = vec3(.88,0.,.48) * mat3(instanceMatrix);
        vec2 lean = air.xz / max(.01,length(air));
        float leverage = uv.y * position.y;
-       transformed.xz += lean*flex*leverage*${kind === 'grass' ? '.38' : kind === 'willow' ? '.125' : '.062'};`,
+       transformed.xz += lean*flex*leverage*${kind === 'grass' ? '.38' : kind === 'willow' ? '.125' : '.062'};
+       ${cycle.drop}`,
     )
+    if (kind==='broadleaf') shader.vertexShader = 'attribute float crownType;\n'+shader.vertexShader
+  }
+  material.onBeforeCompile = (shader) => {
+    bend(shader)
+    shader.vertexShader = shader.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n'+cycle.tint)
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <lights_lambert_pars_fragment>', lighting)
       .replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb /= max(.59, diffuseColor.a);')
+  }
+  if (map) {
+    const depth = new THREE.MeshDepthMaterial({
+      map, depthPacking: THREE.RGBADepthPacking, alphaTest: .31, side: THREE.DoubleSide,
+    })
+    depth.onBeforeCompile = bend
+    depth.customProgramCacheKey = () => 'campus-leaf-depth-' + kind
+    material.leafDepth = depth
   }
   material.customProgramCacheKey = () => 'campus-leaves-' + kind
   return material
@@ -693,7 +715,7 @@ export function createLandscape(scene, seed = 42) {
   const contacts = []
   const closeups = []
   const clock = { value: 0 }, wind=climate(scene)
-  let quality=-1
+  let quality=-1, drifting=false
   const last = vec(Infinity, 0, 0)
   const axis = new THREE.Vector3()
   const bounds = new THREE.Sphere()
@@ -792,6 +814,23 @@ export function createLandscape(scene, seed = 42) {
     place('bench', x, z, rot, 1, 1, 1, 2.65, 1.3, y)
   }
   function batch(name, entries, geometry, material, tinted = false, shadow = true, slots = null) {
+    // One strip of trees runs from campus to the wharf. A single bound for
+    // such a strip would submit every crown even from a cabin on the ship.
+    // Only split dense permanent batches. The close-up slot lists rely on
+    // one mesh per species and already have their own distance filter.
+    if (shadow && !slots && entries.length>85) {
+      const cells = new Map()
+      for (const entry of entries) {
+        const p=entry.matrix.elements
+        const key=Math.floor((p[12]+80)/185)+','+Math.floor((p[14]+80)/185)
+        if (!cells.has(key)) cells.set(key,[])
+        cells.get(key).push(entry)
+      }
+      if (cells.size>1) {
+        for (const cell of cells.values()) batch(name,cell,geometry,material,tinted)
+        return
+      }
+    }
     const mesh = new THREE.InstancedMesh(geometry, material, entries.length)
     mesh.name = 'landscape/' + name
     entries.forEach((entry, index) => {
@@ -801,6 +840,7 @@ export function createLandscape(scene, seed = 42) {
     })
     if (slots || entries.some((entry) => entry.draws)) mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
     mesh.castShadow = mesh.receiveShadow = shadow
+    if(shadow && material.leafDepth)mesh.customDepthMaterial = material.leafDepth
     scene.add(mesh)
     return mesh
   }
@@ -820,12 +860,15 @@ export function createLandscape(scene, seed = 42) {
   function update(time, camera) {
     clock.value = time
     const p = camera.position
-    if (quality===wind.detailTier.value && last.distanceToSquared(p) < 4) return
+    const leaves = wind.detailTier.value>0 && (wind.seasonTurn.value===0 || wind.seasonTurn.value===2 || (wind.seasonTurn.value===1 && wind.twilight.value>.02))
+    if (quality===wind.detailTier.value && last.distanceToSquared(p) < 4 && leaves===drifting) return
+    drifting=leaves
     quality=wind.detailTier.value
-    const radiusFactor = [.35, .66, 1, 1.30][quality]
+    const radiusFactor = (wind.handheld.value ? [.23,.44,.68,.87] : [.35, .66, 1, 1.30])[quality]
     last.copy(p)
     for (const { mesh, entries, slots, range } of closeups) {
       const range2=range*radiusFactor*radiusFactor
+      if(mesh.name==='landscape/season' && !leaves){mesh.visible=false;continue}
       let n = 0
       slots?.fill(-1)
       for (let i = 0; i < entries.length; i++) {
@@ -855,9 +898,9 @@ export function createLandscape(scene, seed = 42) {
     built = true
     const solid = new THREE.MeshLambertMaterial({ vertexColors: true })
     const bark = new THREE.MeshLambertMaterial({ vertexColors: true, map: barkMap() })
-    const leaves = new Map()
+    const leaves = new Map(), falling=[]
     function foliage(kind) {
-      if (!leaves.has(kind)) leaves.set(kind, leafMaterial(kind, clock, wind))
+      if (!leaves.has(kind)) leaves.set(kind, leafMaterial(kind, kind==='grass' ? null : branchMap(kind), clock, wind))
       return leaves.get(kind)
     }
     for (const [kind, entries] of groups) {
@@ -867,14 +910,28 @@ export function createLandscape(scene, seed = 42) {
       }
       const { wood, crown, fringe, fine, twigs } = treeModel(kind)
       if (wood.indices.length) batch(kind + '/stem', entries, wood.build(), bark)
-      const mapKind = ['palm','pine','ginkgo'].includes(kind) ? kind : 'broadleaf'
-      batch(kind + '/leaves', entries, crown.build(), foliage(mapKind), true)
+      // Keep one shared atlas and program for all broadleaf crowns. The
+      // species lives on the geometry, never in mutable per-draw uniforms.
+      const crownType = broadleafFamilies.indexOf(kind)
+      const mapKind = crownType>=0 ? 'broadleaf' : kind
+      function canopy(surface) {
+        const geo=surface.build()
+        if(crownType>=0)geo.setAttribute('crownType',new THREE.BufferAttribute(
+          new Uint8Array(geo.attributes.position.count).fill(crownType),1))
+        return geo
+      }
+      if(['ginkgo','camphor','autumn','willow'].includes(kind)) falling.push(...entries)
+      batch(kind + '/leaves', entries, canopy(crown), foliage(mapKind), true)
       if (twigs.indices.length) detail(kind + '/branches', entries, twigs.build(), bark, 95)
       if (fine.indices.length)
-        detail(kind + '/tips', entries, fine.build(), foliage(mapKind), kind === 'shrub' ? 47 : 95, true)
+        detail(kind + '/tips', entries, canopy(fine), foliage(mapKind), kind === 'shrub' ? 47 : 95, true)
       if (fringe.indices.length) {
         batch(kind + '/fringe', entries, fringe.build(), foliage('willow'), true)
       }
+    }
+    if (seed===76 && falling.length) {
+      const {geo,mat}=meadow(wind)
+      detail('season',falling,geo,mat,34)
     }
     if (heightAt) {
       const patches = [], seeds=[]

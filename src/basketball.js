@@ -3,6 +3,7 @@ import { canvasMap, random } from './kit.js'
 import { BALL, courtFor, launch, stepShot, timing, shotVelocity, flightPoint } from './court.js'
 import { gripPoint } from './shooting.js'
 import { gymScoreboard } from './gymInterior.js'
+import { hoopsPanel } from './hoopsPanel.js'
 import { $, notify } from './ui.js'
 
 const { smoothstep, clamp } = T.MathUtils
@@ -146,6 +147,7 @@ export function createBasketball(scene, sports, player) {
   const origin = vec(),
     catchPoint = vec(),
     screen = vec()
+  let multiplayer, game, activePosition
   let current = null,
     nearby = null,
     goal = null,
@@ -169,6 +171,8 @@ export function createBasketball(scene, sports, player) {
   stats()
   function drop(reset = true) {
     if (!current) return
+    if (game?.active) reset = true
+    multiplayer?.leave()
     if (!reset && !attempt) {
       const p = current.ball.position
       p.y = current.floor + BALL
@@ -199,6 +203,10 @@ export function createBasketball(scene, sports, player) {
     return true
   }
   function press() {
+    if (game?.active && !game.owner) {
+      if (game.state) game.action('grab')
+      return
+    }
     if (!current || attempt || throwTime !== null || charge !== null || !goal) return
     delay = 0
     charge = 0
@@ -231,6 +239,7 @@ export function createBasketball(scene, sports, player) {
   shoot.onlostpointercapture = cancel
   $('#putBall').onclick = () => drop(false)
   function track(pos, enabled) {
+    activePosition = pos
     nearby = null
     if (!enabled) {
       drop()
@@ -301,9 +310,24 @@ export function createBasketball(scene, sports, player) {
   }
   function step(dt, yaw, heading, speed) {
     guide(null)
-    if (current) {
+    const changed = multiplayer?.view(activePosition || player, dt, current)
+    if (changed) {
+      attempt = throwTime = charge = null
+      returnTime = delay = 0
+      pose.raise = pose.extend = 0
+      shoot.classList.remove('charging')
+    }
+    if (current && game?.active && !game.owner) {
+      const state = game.state
+      pose.weight = 0
+      meter.style.setProperty('--power', '0%')
+      goal = current.goals[1]
+      current.ball.position.fromArray(state?.ball || current.home.toArray())
+      current.ball.rotation.z += dt * 4.963
+    } else if (current) {
       const ball = current.ball
-      if ((throwTime === null && charge === null) || !goal) goal = current.target(player, yaw)
+      if (game?.owner) goal = current.goals[1]
+      else if ((throwTime === null && charge === null) || !goal) goal = current.target(player, yaw)
       const range = horizontal(player, goal.rim)
       const { middle, width } = timing(range)
       zone.style.left = (middle - width) * 100 + '%'
@@ -328,7 +352,10 @@ export function createBasketball(scene, sports, player) {
         pose.raise = startRaise + (1 - startRaise) * smoothstep(throwTime, 0, 0.113)
         pose.extend = smoothstep(throwTime, 0.08, 0.23)
         pose.weight = 1 - smoothstep(throwTime, 0.33, 0.69)
-        if (throwTime >= 0.23 && !attempt) {
+        if (game?.owner) {
+          if (throwTime - dt < 0.23 && throwTime >= 0.23) game.action('shoot', releasePower)
+          if (throwTime >= 1.19) throwTime = null
+        } else if (throwTime >= 0.23 && !attempt) {
           firstBounce = -1
           gripPoint(ball.position, pose, player, heading)
           attempt = launch(ball.position, current, goal, releasePower, player)
@@ -360,7 +387,14 @@ export function createBasketball(scene, sports, player) {
   }
   function draw(camera) {
     cue.hidden = true
-    if (current && goal && !attempt) {
+    if (current && game?.state && !game.owner && game.state.phase !== 'final') {
+      screen.copy(current.ball.position)
+      screen.y += 0.63
+      cue.textContent =
+        game.state.phase === 'rebound'
+          ? '争抢篮板'
+          : horizontal(player, current.ball.position).toFixed(1) + ' m'
+    } else if (current && goal && !attempt && (!game?.active || game.owner)) {
       screen.copy(goal.rim)
       screen.y += 1.22
       cue.textContent =
@@ -378,6 +412,10 @@ export function createBasketball(scene, sports, player) {
     cue.style.top = (1 - screen.y) * 50 + '%'
   }
   return {
+    attach(team, notify) {
+      multiplayer = hoopsPanel(team, courts, notify, { board, score, record, status, shoot, stats })
+      game = multiplayer.game
+    },
     track,
     step,
     draw,

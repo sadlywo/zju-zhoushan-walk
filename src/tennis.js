@@ -83,7 +83,7 @@ export function createTennis(scene, sports, walker, enter, leave) {
       },
       stop(){
         reset()
-        rig.opponent(court)
+        rig.opponent(court,walker.root.userData.tennisBuddy)
         game=solo
         solo=null
         updateLevel()
@@ -110,6 +110,7 @@ export function createTennis(scene, sports, walker, enter, leave) {
     updateLevel()
     rig??=tennisRig(scene,walker)
     rig.start(court)
+    rig.opponent(court,walker.root.userData.tennisBuddy)
     reset()
     document.body.classList.add('tennis')
     ui.hidden=false
@@ -189,7 +190,10 @@ export function createTennis(scene, sports, walker, enter, leave) {
     duel?.draw(s.stage)
     if (ui.dataset.phase!==s.stage) ui.dataset.phase=s.stage
     levels.hidden=!!(online || waiting || s.stage!=='ready' && s.stage!=='point')
-    show('.duelOpponent', online ? duel.name : '陪练')
+    const buddy=walker.root.userData.tennisBuddy
+    const title=online ? duel.name : buddy?.name ?? '陪练'
+    show('.duelOpponent', title)
+    if(buddy&&!online&&!waiting&&result(s)&&s.points+s.opponent>0)buddy.onDone()
     if (online)show('#tnLevel','联机')
     if (ui.dataset.server!==String(s.server)) ui.dataset.server=s.server
     show('[data-player="1"] b', String(s.points))
@@ -201,7 +205,7 @@ export function createTennis(scene, sports, walker, enter, leave) {
     swing.classList.toggle('tnHeld',held())
     end.hidden=!!waiting || s.stage!=='final'
     if (!end.hidden) {
-      show('#tnEnd span',s.winner===1 ? '单打获胜' : (online ? duel.name : '陪练')+'获胜')
+      show('#tnEnd span',s.winner===1 ? '单打获胜' : title+'获胜')
       show('#tnEnd strong',s.points+'  :  '+s.opponent)
       show('#tnEnd small',$('#tnLevel').textContent+' · 最长回合 '+s.best+' 拍')
     }

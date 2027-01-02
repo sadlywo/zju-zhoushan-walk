@@ -428,7 +428,7 @@ function makeActor(scene, walker) {
     gesture.reset()
     gait.reset()
     mixer.update(0)
-    if (!p.action) gait.apply(cycle.time / cycle.getClip().duration, p.motion, running ? 1 : 0)
+    if (!p.action) gait.apply(cycle.time / cycle.getClip().duration, p.motion, running ? 1 : 0,0,0,p.idleTime)
     updatePortrait(root, dt, p.action?.kind === 'wave', p.link ? .28 : 0)
     if (p.action?.kind === 'fall') fall.apply(p)
     else gesture.apply(p.action?.kind ?? null, p.action?.elapsed ?? 0)
@@ -523,6 +523,7 @@ export function createPedestrians(scene, walker, colliders, surfaceHeight, entri
     let groupPriority = Infinity
     for (const p of people) {
       if (!p.strollGroup) step(p)
+      if (p.invited) continue
       if (p.lane && walker.root.userData.trackLanes?.has(p.lane)) continue
       const dist = camera.position.distanceToSquared(p.position)
       if (dist > (p.lane ? 212 : 105) ** 2) continue

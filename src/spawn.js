@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
+import { wardrobeBook, wearFrom } from './wardrobeBook.js'
 import { dress, looks, builds } from './appearance.js'
 import { faces, defaultFace, updatePortrait } from './faces.js'
 import { $, icon, notify } from './ui.js'
@@ -50,6 +51,7 @@ function portrait(walker) {
   scene.add(person, main, main.target, rim, new T.HemisphereLight(0xf3fbff, 0xf2dacf, 1.77))
   let angle = straight,
     drag,
+    focusMode='',
     close = true,
     zoom = 1
   canvas.onpointerdown = (e) => {
@@ -77,14 +79,16 @@ function portrait(walker) {
   let width = 0,
     height = 0
   return {
+    frame(kind){focusMode=kind;angle=kind==='bag'?3.22:kind==='shoes'?.66:straight;frameFace(kind==='hair')},
     reset() {
+      focusMode=''
       person.rotation.y = angle = straight
       zoom = 1
       changePose(0)
       mixer.update(.24)
     },
-    show(look, face, near, build, pack) {
-      dress(person, look, { face, build, pack })
+    show(look, face, near, build, pack, wear) {
+      dress(person, look, { face, build, pack,wear })
       frameFace(near)
     },
     draw(dt) {
@@ -113,6 +117,11 @@ function portrait(walker) {
         T.MathUtils.lerp(1.16, focus.y + .026, zoom),
         focus.z + T.MathUtils.lerp(4.13, near, zoom),
       )
+      if(!close && focusMode){
+        const [y,d]=focusMode==='shoes'?[.108,Math.max(1.06,1.31/camera.aspect)]:focusMode==='bag'?[1.22,2.21]:[1.185,2.92]
+        focus.set(0,y,0)
+        camera.position.set(0,y+.19,d)
+      }
       camera.lookAt(focus)
       renderer.render(scene, camera)
     },
@@ -132,6 +141,7 @@ export function createSpawn(walker, map, handlers, campus) {
     build = Number.isInteger(pref.build) && builds[pref.build] ? pref.build : selected,
     pack = pref.pack !== false,
     anchor = pref.anchor ?? '0'
+  let wardrobe=wardrobeBook().wear
   let draft,
     choice,
     draftFace,
@@ -218,7 +228,7 @@ export function createSpawn(walker, map, handlers, campus) {
     draftBuild = buildIndex
     sizes.forEach((btn, j) => btn.setAttribute('aria-pressed', draftBuild === j))
     $('#pack').setAttribute('aria-pressed', draftPack)
-    viewer.show(choice, draftFace, near, draftBuild, draftPack)
+    viewer.show(choice, draftFace, near, draftBuild, draftPack,wardrobe)
   }
   $('#pack').onclick = () => {
     draftPack = !draftPack
@@ -266,7 +276,7 @@ export function createSpawn(walker, map, handlers, campus) {
     face = draftFace
     build = draftBuild
     pack = draftPack
-    dress(walker.root, choice, { face, build, pack })
+    dress(walker.root, choice, { face, build, pack,wear:wardrobe })
     panel.close()
     begun = true
   }
@@ -337,8 +347,14 @@ export function createSpawn(walker, map, handlers, campus) {
   function startAt(index) {
     anchor = String(index)
     begun = true
-    dress(walker.root, selected, { face, build, pack })
+    dress(walker.root, selected, { face, build, pack,wear:wardrobe })
     respawn()
   }
-  return { open, pin, respawn, startAt, draw: viewer.draw, get outfit() { return {look:selected,face,build,pack} } }
+  return { open, pin, respawn, startAt, viewer, draw: viewer.draw, get outfit() { return {look:selected,face,build,pack, wear:{...wardrobe}} }, setWear(value,carry=pack){
+    wardrobe=wearFrom(value)
+    const changed=pack!==carry
+    pack=carry
+    dress(walker.root,selected,{face,build,pack,wear:wardrobe})
+    if(changed)persist()
+  } }
 }

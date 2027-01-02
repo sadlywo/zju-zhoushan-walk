@@ -1,6 +1,8 @@
 import * as T from 'three'
 import { parts, specimen } from './blueModels.js'
 import { fieldActor } from './bluePlayer.js'
+import { expeditionScene } from './blueDiveScene.js'
+import { creature } from './blueExpeditionModels.js'
 import { habitat, paint } from './blueHabitat.js'
 import { blueStations, terrainHeight, surveys } from './blueMission.js'
 import { canvasMap } from './kit.js'
@@ -20,12 +22,12 @@ export function blueSigns(scene) {
     sign.rotation.y = quayAngle
     hub.add(sign)
     const k = parts(sign, new T.MeshPhongMaterial({ vertexColors: true }))
-    k.box(0x0e3a47, 0, 2.17, 0, 3.55, 1.047, 0.133)
+    k.box(0x0e3a47, 0, 2.58, 0, 3.55, 1.047, 0.133)
     for (const side of [-1, 1]) {
-      k.rod(0x8cb3b6, 0.06, [1.39 * side, 0.076, 0], [1.39 * side, 2.17, 0])
+      k.rod(0x8cb3b6, 0.06, [1.39 * side, 0.076, 0], [1.39 * side, 2.58, 0])
       k.box(0xfba839, side * 1.39, 0.83, 0, 0.151, 0.15, 0.153)
     }
-    k.box(0xd1ebee, 0, 2.729, 0, 3.78, 0.055, 0.299)
+    k.box(0xd1ebee, 0, 3.139, 0, 3.78, 0.055, 0.299)
     k.finish()
     const map = canvasMap(768, 210, (g, w, h) => {
       g.fillStyle = '#0b4557'
@@ -41,7 +43,7 @@ export function blueSigns(scene) {
       g.fillText(s.name, w / 2, 157, 686)
     })
     const panel = new T.Mesh(new T.PlaneGeometry(3.453, 0.964), new T.MeshBasicMaterial({ map }))
-    panel.position.set(0, 2.176, 0.071)
+    panel.position.set(0, 2.586, 0.071)
     sign.add(panel)
   }
   scene.add(hub)
@@ -215,7 +217,7 @@ function displayCase(scene) {
     if (current?.name !== sample.id) {
       if (current) current.visible = false
       if (!models[sample.id]) {
-        const m = specimen(sample.id, material)
+        const m = sample.mode === 'photo' ? creature(sample.id, material) : specimen(sample.id, material)
         m.traverse(setLayer)
         m.position.y = -0.582
         root.add(m)
@@ -253,7 +255,8 @@ export function fieldScene(scene, camera) {
     camera.fov = 58
     camera.updateProjectionMatrix()
     if (space) space.root.visible = false
-    space = spaces[s.mode] ??= area(s, scene)
+    space?.dispose?.()
+    space = s.project ? expeditionScene(scene, s, layer) : (spaces[s.mode] ??= area(s, scene))
     space.root.visible = true
   }
   function draw(s, dt, angle) {
@@ -273,6 +276,8 @@ export function fieldScene(scene, camera) {
     camera.updateProjectionMatrix()
     previous = null
     space.root.visible = false
+    space.dispose?.()
+    space = null
     turntable.root.visible = false
   }
   return { enter, draw, exit }

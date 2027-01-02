@@ -5,6 +5,12 @@ const styles = {
   varsity: { coat: '#315281', sleeve: '#fff1d7', braid: '#ffce80', pants: '#b6af9f', flare: 0.22, hem: 0.011 },
   sailor: { coat: '#f8f0da', sleeve: '#f8f0da', braid: '#225748', pants: '#343e53', flare: 0.08, hem: 0 },
 }
+// Alternate dyes and sewn panels share the same fitted pattern and skeleton.
+styles.sunset={...styles.varsity,cut:styles.varsity,coat:'#943f48',sleeve:'#f1dbc2',braid:'#e4ac73',pants:'#403c45'}
+styles.regatta={...styles.varsity,cut:styles.varsity,coat:'#134b60',sleeve:'#efa147',braid:'#fbefc9',pants:'#2e4654'}
+styles.almond={...styles.cardigan,cut:styles.cardigan,coat:'#d4ae7a',sleeve:'#d4ae7a',braid:'#694938',pants:'#56483d'}
+styles.fog={...styles.cardigan,cut:styles.cardigan,coat:'#749ab5',sleeve:'#749ab5',braid:'#f4fbfe',pants:'#3f4c63'}
+styles.reef={...styles.sailor,cut:styles.sailor,coat:'#ec836a',sleeve:'#eb8469',braid:'#ffefdf',pants:'#473751'}
 // The track companions have their own fabrics, leaving selectable outfits untouched.
 styles.bluebird = { ...styles.cardigan, cut: styles.cardigan, coat: '#22a8b7', sleeve: '#22a8b7', braid: '#baf6e7' }
 styles.tabby = { ...styles.varsity, cut: styles.varsity, coat: '#f1b329', sleeve: '#ffd660', braid: '#633a1c' }
@@ -62,7 +68,7 @@ function panel(style) {
   c.fillStyle = style.coat
   c.fillRect(-256, -708, 512, 768)
   if ((style.cut ?? style) === styles.cardigan) {
-    const aqua = style === styles.bluebird
+    const aqua = style === styles.bluebird||style===styles.fog
     for (const s of [-1, 1]) {
       for (let column = 35; column < 150; column += 23) {
         const cable = [[s * column, 0]]
@@ -193,9 +199,9 @@ function panel(style) {
     shape('#ffebce', collar, 21)
     shape('#315281', collar, 9)
     for (let y = 103; y <= 600; y += 78) button(y)
-    patch('Z', 80, 422, '900 105px Georgia,serif', '#fff0cf', '#dea642', 8)
+    patch(style===styles.regatta?'帆':'Z', 80, 422, '900 105px Georgia,serif', '#fff0cf', '#dea642', 8)
     patch('1897', 78, 398, 'bold 18px Georgia,serif', '#fff0cf')
-    patch('Ocean', -75, 457, 'bold italic 26px Georgia,serif', '#f6e4c4')
+    patch(style===styles.regatta?'SAIL':style===styles.sunset?'Island':'Ocean', -75, 457, 'bold italic 26px Georgia,serif', '#f6e4c4')
     for (let y = 433; y <= 449; y += 8)
       shape(
         '#f5be70',

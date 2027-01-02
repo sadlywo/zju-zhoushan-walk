@@ -1,3 +1,4 @@
+import { createCup, activeDrivers, settleCup, validCup, cupRoute } from './roadRaceCup.js'
 import { roadCourses } from './roadRaceCourse.js'
 
 // The existing crew connection relays reliable, ordered messages and assigns
@@ -72,8 +73,9 @@ export function createRaceRoom(net, { now = () => performance.now(), notify = ()
   const observed = new Map()
   const isHost = () => !!net?.connected && net.id === net.hostId
   const elapsed = () => (room ? (now() + offset - room.start) / 1000 : 0)
+  const interval = () => (room?.phase === 'interval' ? Math.max(0, (room.cup.nextAt - now() - offset) / 1000) : 0)
   const mine = () => (seat && room?.id === seat ? room.rows.find((p) => p.id === net.id) : undefined)
-  const send = (op, extra = {}) => net?.send({ kind: 'portRace', race: room?.id, op, ...extra })
+  const send = (op, extra = {}) => net?.send({ kind: 'portRace', race: room?.id, op, leg: room?.cup?.leg, ...extra })
   const label = (id) => (id === net.id ? net.nickname : net.names.get(id))
   function clear() {
     room = undefined
@@ -86,7 +88,21 @@ export function createRaceRoom(net, { now = () => performance.now(), notify = ()
   }
   function broadcast() {
     if (!room || !isHost()) return
-    if (room.phase === 'race' && room.rows.every((p) => p.state !== 'racing')) room.phase = 'complete'
+    if (room.phase === 'race' && room.rows.every((p) => p.state !== 'racing')) {
+      if (room.cup)
+        settleCup(
+          room.cup,
+          room.rows,
+          ranking(room.rows).filter((p) => p.state === 'finished'),
+          score,
+          now(),
+        )
+      room.phase = room.cup?.nextAt ? 'interval' : 'complete'
+    }
+    if (room.phase === 'interval' && activeDrivers(room.rows).length < 2) {
+      room.phase = 'complete'
+      room.cup.nextAt = 0
+    }
     lastSent = now()
     send('state', {
       at: lastSent,
@@ -95,13 +111,18 @@ export function createRaceRoom(net, { now = () => performance.now(), notify = ()
       assist: room.assist,
       phase: room.phase,
       rows: room.rows,
+      cup: room.cup,
     })
   }
-  function host(route, assist, car) {
+  function host(route, assist, car, championship = false) {
     if (!isHost() || (room && room.phase !== 'complete') || !roadCourses[route]) return false
     clear()
     const id = net.id + '-' + Math.round(now()) + '-' + ++round
     room = { id, owner: net.id, phase: 'lobby', route, assist, start: 0, rows: [row(net.id, label(net.id), car)] }
+    if (championship) {
+      room.cup = createCup(route)
+      Object.assign(room.rows[0], { history: [], retired: false })
+    }
     seat = id
     broadcast()
     return true
@@ -115,10 +136,22 @@ export function createRaceRoom(net, { now = () => performance.now(), notify = ()
   }
   function start() {
     if (!isHost() || !mine() || room.phase !== 'lobby' || room.rows.length < 2) return false
+    launch()
+    return true
+  }
+  function launch() {
+    if (room.phase === 'interval') {
+      room.cup.leg++
+      room.cup.nextAt = 0
+      room.route = cupRoute(room.cup)
+    }
+    observed.clear()
+    lastReport = 0
     room.phase = 'race'
     room.start = now() + 3000
     for (const p of room.rows) {
-      p.state = 'racing'
+      Object.assign(p, row(p.id, p.name, p.car))
+      p.state = p.retired ? 'out' : 'racing'
       observed.set(p.id, { at: now(), splits: [] })
     }
     broadcast()
@@ -128,7 +161,10 @@ export function createRaceRoom(net, { now = () => performance.now(), notify = ()
     const p = room.rows.find((p) => p.id === id)
     if (!p) return
     if (room.phase === 'lobby') room.rows.splice(room.rows.indexOf(p), 1)
-    else if (p.state === 'racing') p.state = 'out'
+    else {
+      if (p.state === 'racing') p.state = 'out'
+      if (room.cup && room.phase !== 'complete') p.retired = true
+    }
     broadcast()
   }
   function leave() {
@@ -138,8 +174,9 @@ export function createRaceRoom(net, { now = () => performance.now(), notify = ()
       if (room.phase === 'lobby') {
         send('cancel')
         clear()
-      } else if (self?.state === 'racing') remove(net.id)
-    } else if (!self || self.state === 'ready' || self.state === 'racing') send('leave')
+      } else if (self?.state === 'racing' || (room.cup && room.phase !== 'complete')) remove(net.id)
+    } else if (!self || self.state === 'ready' || self.state === 'racing' || (room.cup && room.phase !== 'complete'))
+      send('leave')
     seat = ''
     finalReport = null
   }
@@ -203,12 +240,14 @@ export function createRaceRoom(net, { now = () => performance.now(), notify = ()
       return
     const time = now()
     if (isHost()) {
-      if (m.race !== room?.id) return
+      if (m.race !== room?.id || (room.cup && m.leg !== room.cup.leg)) return
       if (m.op === 'leave') return remove(from)
       if (m.op === 'report' && room.phase === 'race') return accept(from, m)
       if (room.phase !== 'lobby' || !Number.isFinite(m.stamp)) return
       if (m.op === 'join' && clean(m.car) && !room.rows.some((p) => p.id === from) && room.rows.length < gridSize) {
-        room.rows.push(row(from, label(from), m.car))
+        const entrant = row(from, label(from), m.car)
+        if (room.cup) Object.assign(entrant, { history: [], retired: false })
+        room.rows.push(entrant)
         broadcast()
       }
       if (m.op === 'join' || m.op === 'ping') send('pong', { to: from, stamp: m.stamp, at: now() })
@@ -231,7 +270,7 @@ export function createRaceRoom(net, { now = () => performance.now(), notify = ()
     }
     if (
       m.op !== 'state' ||
-      !['lobby', 'race', 'complete'].includes(m.phase) ||
+      !['lobby', 'race', 'interval', 'complete'].includes(m.phase) ||
       !integer(m.route, 0, roadCourses.length - 1) ||
       typeof m.assist !== 'boolean' ||
       !between(m.at, 0, Number.MAX_SAFE_INTEGER) ||
@@ -239,12 +278,17 @@ export function createRaceRoom(net, { now = () => performance.now(), notify = ()
       !Array.isArray(m.rows) ||
       !integer(m.rows.length, 1, gridSize) ||
       !m.rows.every((p) => validRow(p, roadCourses[m.route])) ||
+      !validCup(m.cup, m.rows, m.route, m.phase, m.at) ||
       m.rows[0].id !== from ||
       new Set(m.rows.map((p) => p.id)).size !== m.rows.length
     )
       return
     const newRace = m.race !== room?.id
-    if (!newRace && m.at < room.stamp) return
+    if (!newRace && (m.at < room.stamp || !!room.cup !== !!m.cup || m.cup?.leg < room.cup?.leg)) return
+    if (!newRace && m.cup?.leg > room.cup?.leg) {
+      lastReport = 0
+      finalReport = null
+    }
     if (newRace) {
       clear()
       if (m.phase === 'lobby') notify('房主发起码头竞速 · 驾驶汽车按 Q 加入')
@@ -259,6 +303,7 @@ export function createRaceRoom(net, { now = () => performance.now(), notify = ()
       assist: m.assist,
       start: m.start,
       stamp: m.at,
+      cup: m.cup,
       rows: m.rows.map((p) => ({ ...p, name: clean(p.name), car: clean(p.car) })),
     }
     if (mine()?.state !== 'racing') finalReport = null
@@ -274,14 +319,15 @@ export function createRaceRoom(net, { now = () => performance.now(), notify = ()
       }
       const peers = net.peers
       for (const p of [...room.rows]) {
-        if (p.state !== 'ready' && p.state !== 'racing') continue
+        if (p.retired || (p.state !== 'ready' && p.state !== 'racing' && !room.cup)) continue
         if (
           (p.id !== net.id && !peers.includes(p.id)) ||
           (p.state === 'racing' && (elapsed() > timeout || t - observed.get(p.id).at > 25000))
         )
           remove(p.id)
       }
-      if (t - lastSent > (room.phase === 'lobby' ? 900 : 160)) broadcast()
+      if (room.phase === 'interval' && interval() <= 0) return launch()
+      if (t - lastSent > (room.phase === 'race' ? 160 : 900)) broadcast()
     } else {
       if (room.phase !== 'complete' && t - lastHost > 18000) return clear()
       if (seat && !mine() && (t - joinSince > 5500 || room.phase !== 'lobby')) return leave()
@@ -304,6 +350,7 @@ export function createRaceRoom(net, { now = () => performance.now(), notify = ()
     receive,
     report,
     elapsed,
+    interval,
     isHost,
     mine,
     get room() {

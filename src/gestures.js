@@ -78,8 +78,7 @@ export function createGesture(root) {
     const b = bones.get(name)
     save(b)
     frame.identity()
-    for (let parent = b.parent; parent && parent !== root; parent = parent.parent)
-      frame.premultiply(parent.quaternion)
+    for (let parent = b.parent; parent && parent !== root; parent = parent.parent) frame.premultiply(parent.quaternion)
     y.fromArray(direction).normalize()
     z.crossVectors(x.fromArray(side), y).normalize()
     x.crossVectors(y, z)
@@ -133,9 +132,10 @@ export function createGesture(root) {
     const strike = smoothstep(t, 0.327, kickContact) * (1 - smoothstep(t, 0.506, 0.637))
     restHeight = hips.position.y
     hips.position.y += kickLift(t)
-    tilt('hips', 0, chamber * 13, 3 * tuck)
+    const recoil = smoothstep(t, 0.46, 0.56) * (1 - smoothstep(t, 0.58, 0.76))
+    tilt('hips', -3 * strike, chamber * 16 - 6 * recoil, 4 * tuck)
     tilt('spine', 13 * crouch - 16 * tuck, -21 * chamber, -4 * tuck)
-    tilt('chest', 3 * crouch - 7 * strike, -11 * chamber, -5 * tuck)
+    tilt('chest', 5 * crouch - 7 * strike + 5 * recoil, -13 * chamber, -5 * tuck)
     tilt('neck', -8 * crouch + 10 * tuck, 8 * chamber)
     tilt('head', -4 * crouch + 10 * tuck, 9 * chamber, 4 * tuck)
     // The support leg folds back under the centre of mass while the striking
@@ -162,18 +162,26 @@ export function createGesture(root) {
     // Save all previously touched joints, including joints unused in this pose.
     for (const [bone, q] of restored) q.copy(bone.quaternion)
     applied = true
+    if (kind === 'diploma') {
+      const w = Math.min(1, t)
+      aim('upperarm_R', [-0.18, -0.97, 0.14], [-1, 0, 0], w)
+      aim('forearm_R', [0.46, 0.34, 0.78], [-1, 0, 0.4], w)
+      aim('hand_R', [0.72, 0.52, 0.33], [-0.55, 0.76, 0], w)
+      fingers('_R', 0.73 * w)
+      return
+    }
     if (kind === 'kick') return flyingKick(t, firstPerson)
     if (kind === 'football') {
       // Plant the left foot, wind up at the right knee and drive the instep
       // through a low ball. The arms counter-rotate with the shooting leg.
-      const w = smoothstep(t, 0, .09) * (1 - smoothstep(t, .3, .55))
-      const swing = smoothstep(t, .075, .27)
-      const follow = smoothstep(t, .19, .31)
+      const w = smoothstep(t, 0, 0.09) * (1 - smoothstep(t, 0.3, 0.55))
+      const swing = smoothstep(t, 0.075, 0.27)
+      const follow = smoothstep(t, 0.19, 0.31)
       tilt('spine', 7 * w, (16 - swing * 31) * w, -7 * w)
-      leg('_L', 11, -6, 1, .097, w)
-      leg('_R', -17 + 76 * swing, -70 + 117 * swing, -21 + 38 * follow, .082, w)
-      aim('upperarm_L', [.63, -.7, .28 - .62 * swing], [-1, 0, 0], w)
-      aim('upperarm_R', [-.55, -.71, -.36 + .66 * swing], [-1, 0, 0], w)
+      leg('_L', 11, -6, 1, 0.097, w)
+      leg('_R', -17 + 76 * swing, -70 + 117 * swing, -21 + 38 * follow, 0.082, w)
+      aim('upperarm_L', [0.63, -0.7, 0.28 - 0.62 * swing], [-1, 0, 0], w)
+      aim('upperarm_R', [-0.55, -0.71, -0.36 + 0.66 * swing], [-1, 0, 0], w)
       return
     }
     if (kind === 'wave') {
@@ -209,20 +217,19 @@ export function createGesture(root) {
     const w = smoothstep(t, 0, 0.135) * (1 - smoothstep(t, 0.38, 0.63))
     const reach = smoothstep(t, 0.116, contactAt) * (1 - smoothstep(t, 0.275, 0.435))
     const wind = smoothstep(t, 0.06, 0.225) * (1 - smoothstep(t, 0.272, 0.51))
-    tilt('spine', 11 * wind, 19 * wind - 4 * w, -2 * w)
-    tilt('chest', 6 * wind, 18 * wind - 5 * w, -3 * wind)
+    const chamber = smoothstep(t, 0.01, 0.082) * (1 - smoothstep(t, 0.082, 0.191))
+    const recover = smoothstep(t, 0.25, 0.37) * (1 - smoothstep(t, 0.39, 0.61))
+    // Wind the opposite shoulder back, then follow through and recover the guard.
+    tilt('spine', 11 * wind - 4 * chamber, 19 * wind - 4 * w - 9 * chamber, -2 * w)
+    tilt('spine1', 2 * reach, 4 * reach - 6 * recover, 2 * chamber)
+    tilt('chest', 6 * wind - 3 * recover, 18 * wind - 5 * w - 6 * chamber, -3 * wind)
     tilt('neck', -8 * wind, -17 * wind + 3 * w)
     tilt('head', -2 * wind, -10 * wind + 3 * w)
     guard('_L', w)
     aim('upperarm_R', [-0.16 + 0.25 * reach, -0.91 + 0.71 * reach, 0.39 + 0.57 * reach], [-1, 0, 0], w)
-    aim(
-      'forearm_R',
-      [0.27 - 0.12 * reach, 0.77 - 0.71 * reach, 0.52 + 0.46 * reach],
-      [-1, 0.18 * reach, 0],
-      w,
-    )
+    aim('forearm_R', [0.27 - 0.12 * reach, 0.77 - 0.71 * reach, 0.52 + 0.46 * reach], [-1, 0.18 * reach, 0], w)
     aim('hand_R', [0.23 - 0.08 * reach, 0.78 - 0.73 * reach, 0.57 + 0.42 * reach], [-1, 0.55 * reach, 0], w)
-    fingers('_R', w)
+    fingers('_R', w * (0.96 + 0.09 * reach))
   }
   return { reset, apply }
 }

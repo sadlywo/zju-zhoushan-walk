@@ -47,14 +47,19 @@ export function createDining({ student, walker, entries, end, onExit, notify, ge
   let camera,
     originalFov,
     closeup = false
-  let tickets = 0
+  let tickets = 0, guest, returns = 0
   function spot(room) {
     if (mode || room?.e !== entry) return
-    offered = diningSpot(room.x, room.z)
+    offered = returns && Math.abs(room.x-10.4)<3.49 && Math.abs(room.z+3.65)<2.57 ?
+      {id:'canteen', name:'归还餐盘 · '+returns, recycle:true} : diningSpot(room.x, room.z)
     return offered
   }
   function start() {
     if (mode) return
+    if (offered?.recycle) {
+      world.start(0)
+      return recycle()
+    }
     table = offered?.table ?? 0
     if (!tables[table][2]) table = 0
     stall = offered?.stall ?? 0
@@ -62,20 +67,22 @@ export function createDining({ student, walker, entries, end, onExit, notify, ge
     cart = []
     topic = table % exchanges.length
     closeup = false
-    world.start(table)
+    guest=walker.root.userData.dinnerBuddy
+    world.start(table,guest)
     mode = 'order'
     menu()
   }
   function stop() {
     if (!mode) return
     world.stop()
+    guest=null
     if (camera) {
       camera.fov = originalFov
       camera.updateProjectionMatrix()
     }
     if (pack?.left) notify?.('剩余餐食已打包 · 按 Z 查看餐袋')
     pack=null
-    if (bites === 3) notify?.('光盘行动 · 用餐完成')
+    if (returns) notify?.('请将餐盘送到进门右侧的餐具回收台')
     mode = ''
     offered = camera = null
     root.hidden = true
@@ -141,9 +148,16 @@ export function createDining({ student, walker, entries, end, onExit, notify, ge
     pack=student.purchase('meal',cart.map(d=>d.name).join(' · '),money(cart),18+18*cart.length)
     if(!pack)return
     tickets++
-    mode = 'cook'
+    mode = 'queue'
     time = 0
     world.setWindow(cart[0].index, cart[0].shape)
+    world.queue(0)
+    present('<small>'+windows[cart[0].index].name+'　/　取餐号 '+String(tickets).padStart(3,'0')+
+      '</small><h2>排队中 · 前方 2 人</h2><progress value="0" max="2.6"></progress>')
+  }
+  function cooking(){
+    mode='cook'
+    time=0
     world.cook()
     present(
       '<small>' +
@@ -155,8 +169,15 @@ export function createDining({ student, walker, entries, end, onExit, notify, ge
         '</p><progress value="0" max="1.8"></progress>',
     )
   }
+  function recycle() {
+    mode='recycle'
+    time=0
+    world.recycle()
+    present('<small>餐具回收台　/　TRAY RETURN</small><h2>餐盘回收</h2><p>倒掉汤水，再将餐盘叠放到最右边。</p>'+
+      '<div class="mealActions">'+button('stack','归还餐盘 × '+returns,'mealGo')+'</div>')
+  }
   function tableCard() {
-    const name = tables[table][2]
+    const name = guest?.name??tables[table][2]
     const [first, answer, reply] = exchanges[topic]
     const detail =
       topic === 0 && cart[0].index !== 0
@@ -164,7 +185,7 @@ export function createDining({ student, walker, entries, end, onExit, notify, ge
         : answer
     const text =
       conversation === 1
-        ? detail
+        ? (guest&&topic===2?'我在整理'+guest.major+'的课堂笔记，一起吃完这顿再去图书馆吧。':detail)
         : conversation === 2
           ? reply
           : bites === 3
@@ -173,7 +194,7 @@ export function createDining({ student, walker, entries, end, onExit, notify, ge
               ? '这顿饭真不错。吃完再去湖边走走吧。'
               : bites === 1
                 ? '你点的' + cart[0].name + '看着真不错。'
-                : '这里有空位，坐！我刚才还在想，今天能遇见谁呢。'
+                : guest?'我来占位啦！下次换我约你，想尝尝不同窗口的菜。':'这里有空位，坐！我刚才还在想，今天能遇见谁呢。'
     const say = conversation === 1 ? '一起吧！' : conversation === 2 ? '换个话题' : first
     const title = bites === 3 ? '用餐完成' : '同桌用餐'
     present(
@@ -194,12 +215,26 @@ export function createDining({ student, walker, entries, end, onExit, notify, ge
         '</p></div>' +
         '<div class="mealActions">' +
         button('chat', say) +
-        (bites < 3 ? button('eat', '吃一口　' + bites + '/3', 'mealGo') : button('leave', '收好餐盘　→', 'mealGo')) +
+        (bites < 3 ? button('eat', '吃一口　' + bites + '/3', 'mealGo') : button('return', '前往回收台　→', 'mealGo')) +
         '</div>',
     )
   }
   function choose(op, node) {
     if (op === 'leave') return exit()
+    if(mode==='pickup' && op==='take') {
+      mode='eat'
+      time=0
+      world.sit(cart)
+      return tableCard()
+    }
+    if(mode==='eat' && bites===3 && op==='return')return recycle()
+    if(mode==='recycle' && op==='stack') {
+      mode='stacking'
+      time=0
+      present('<h2>餐盘已归还</h2><p>光盘行动 · 谢谢配合！</p>')
+      returns=0
+      return
+    }
     if (mode === 'order') {
       if (op === 'order') return order()
       if (op === 'stall') {
@@ -236,7 +271,8 @@ export function createDining({ student, walker, entries, end, onExit, notify, ge
     if (e.code === 'Enter' || e.code === 'Space') {
       if (document.activeElement?.closest('#dining button')) return true
       e.preventDefault()
-      choose(mode === 'eat' ? (bites === 3 ? 'leave' : 'eat') : 'order')
+      choose(mode === 'eat' ? (bites === 3 ? 'return' : 'eat') :
+        mode==='pickup'?'take':mode==='recycle'?'stack':'order')
     }
     if (e.code === 'KeyG' && mode === 'eat') choose('chat')
     if (mode === 'order' && /^Digit[1-4]$/.test(e.code))
@@ -250,13 +286,23 @@ export function createDining({ student, walker, entries, end, onExit, notify, ge
       originalFov = lens.fov
     }
     time += dt
+    if (mode === 'stacking') {
+      world.stack(Math.min(1,time/.78))
+      if(time>=1.03)return exit()
+    }
+    if (mode === 'queue') {
+      world.queue(Math.min(1,time/2.6))
+      box.querySelector('progress').value=time
+      if(time>=2.6)cooking()
+      else if(time>=1.3)box.querySelector('h2').textContent='排队中 · 前方 1 人'
+    }
     if (mode === 'cook') {
       box.querySelector('progress').value = time
       if (time >= 1.8) {
-        mode = 'eat'
+        mode = 'pickup'
         time = 0
-        world.sit(cart)
-        tableCard()
+        present('<small>取餐号 '+String(tickets).padStart(3,'0')+'</small><h2>餐品备好了</h2><p>'+
+          cart.map(d=>d.name).join(' · ')+'</p><div class="mealActions">'+button('take','取餐入座','mealGo')+'</div>')
       }
     }
     if (bite > 0) {
@@ -264,6 +310,10 @@ export function createDining({ student, walker, entries, end, onExit, notify, ge
       if (bite >= 1) {
         student.eat(pack)
         bites++
+        if(bites===3){
+          returns++
+          guest?.onDone()
+        }
         bite = conversation = 0
         tableCard()
       }

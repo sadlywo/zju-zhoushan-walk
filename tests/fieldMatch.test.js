@@ -23,9 +23,9 @@ function play(state, seconds, act = () => {}) {
   }
 }
 
-test('六条分道的弧长补偿、终点线、下沉场地与前进角匹配', () => {
+test('八条分道的弧长补偿、终点线、下沉场地与前进角匹配', () => {
   const state = newField()
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 8; i++) {
     assert.ok(join(state, String(i), 'race'))
     const runner = state.members[i]
     let last = trackPlace(runner, 0),

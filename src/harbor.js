@@ -135,6 +135,8 @@ export const quays = [
   [145, -43, 4, 49],
   [101, -9, 55, 9],
   [196, -8, 37, 10],
+  [-131.1, -14.103, 12, 4.4],
+  [-151.3, -14.103, 12, 4.4],
 ]
 export const buoys = [
   [-87, 46],
@@ -158,6 +160,11 @@ const sections = portRoads.flatMap(({ points, width, name }) =>
   }),
 )
 export function portRoadAt(x, z) {
+  if (x > 147 && x < 219 && z > 352.2 && z < 375) return '海天大道 · 商业街'
+  if (x >= -415 && x <= 58 && z > 1025 && z < 1340) {
+    const [u, v] = dockPoint(x, z)
+    if (u > -451 && u < -28 && Math.abs(v - coastlineAt(u) + 8) <= 5.5) return '滨海公路'
+  }
   if (z < 329 || z > 1030 || x < -157 || x > 472) return
   for (const s of sections) {
     const a = x - s.x,
@@ -168,7 +175,13 @@ export function portRoadAt(x, z) {
 }
 export function inHarbor(x, z, vehicle = false) {
   if (z < 329) return false
+  if (x > 147 && x < 219 && z > 352.2 && z < 375) return !vehicle
   if (portRoadAt(x, z)) return true
+  if (!vehicle && z > 1062 && z < 1170) {
+    const [u, v] = dockPoint(x, z)
+    if ((Math.abs(u + 141) < 1.52 && v > -38 && v <= -8) ||
+        (Math.abs(u + 141) < 18.18 && Math.abs(v + 7.65) < 3.34)) return true
+  }
   if (z < 930 || z > 1072 || x < 0 || x > 119) return false
   const [u, v] = dockPoint(x, z)
   return (

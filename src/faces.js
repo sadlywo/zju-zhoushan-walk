@@ -103,7 +103,9 @@ function contour(geometry, index) {
   const {smoothstep} = T.MathUtils
   const {abs, exp} = Math
   const mouth = [-18,-20,-12,-11,-14][index]
-  const taper = [.037,.021,.052,.023,.047][index]
+  const taper = [.082,.049,.072,.042,.067][index]
+  const jawline = [2.3,1.7,2.7,3.9,1.8][index]
+  const smile=geometry.morphAttributes.position[1]
   const bell = t => exp(-t*t)
   for(let i=0;i<position.count;i++) {
     const x = position.getX(i), y = position.getY(i), z = position.getZ(i)
@@ -116,12 +118,25 @@ function contour(geometry, index) {
     const nose = bell((a-10)/7.4)*bell((y-10)/8.6)*front
     const orbit = bell((a-30)/16)*bell((y-43)/10)*front
     const temple = bell((a-63)/15)*bell((y-62)/34)*front
-    const shadow = 1-.093*orbit-.078*temple-.039*jaw
-    position.setXYZ(i,x*(1-taper*jaw),y,z+1.6*cheek+.91*lip+.7*nose)
+    const chin=bell(a/32)*bell((y+50)/16)*front
+    const malar=bell((a-49)/17)*bell((y-9)/26)*smoothstep(z,8,62)
+    const ridge=bell(a/7)*bell((y-29)/19)*front
+    const nostril=bell((a-7)/4.7)*bell((y-5)/3.6)*front
+    const cupid=bell(a/6)*bell((y-mouth-6)/3)*front
+    const crease=bell((a-31)/19)*bell((y-53)/3.8)*front
+    const shadow = 1-.081*orbit-.103*temple-.052*jaw-.195*nostril-.079*crease-.038*cupid
+    position.setXYZ(i,x*(1-taper*jaw-.043*malar+.023*chin),y+chin*jawline,
+      z+2.34*cheek+1.33*lip+.55*nose+.81*ridge-.68*nostril-.91*chin)
+    // The outside corner rises first and the lower cheek follows. Keep the
+    // displacement away from the lids so a smile can coexist with a blink.
+    const corner=bell((a-17)/9)*bell((y-mouth)/8)*front
+    smile.setXYZ(i,smile.getX(i)+.57*Math.sign(x)*corner,
+       smile.getY(i)+(x<0?.97:1.4)*corner+.97*cheek,
+       smile.getZ(i)+1.55*cheek-.88*corner)
     color.setXYZ(i,
-      Math.min(1,color.getX(i)*shadow*(1+.047*cheek+.026*nose)),
-      color.getY(i)*shadow*(1-.063*cheek-.084*lip-.042*nose),
-      color.getZ(i)*shadow*(1-.029*cheek-.021*nose))
+      Math.min(1,color.getX(i)*shadow*(1+.074*cheek+.031*nose+.045*lip)),
+      color.getY(i)*shadow*(1-.078*cheek-.123*lip-.047*nose),
+      color.getZ(i)*shadow*(1-.018*cheek-.031*nose-.057*lip))
   }
   geometry.computeVertexNormals()
 }
@@ -146,9 +161,11 @@ function skinLighting(shader) {
       float front = smoothstep(72.,98.,skinPosition.z);
       float nose = 1.-smoothstep(6.,22.,abs(p.x));
       float tzone = max(nose, smoothstep(36.,66.,p.y)) * front;
-      float pores = sin(p.x*5.+p.y*4.) * sin(p.y*8.-p.x*3.);
+      vec2 cell = p*2.1 + skinPosition.z*.43;
+      float pores=fract(52.982*fract(dot(floor(cell),vec2(.06711,.00584))))-.5;
       float nearSkin = 1.-smoothstep(.22,.68,max(fwidth(p.x), fwidth(p.y)));
-      roughnessFactor = clamp(roughnessFactor - .126*tzone + .055*pores*nearSkin,.38,.83);`)
+      diffuseColor.rgb*=1.+.073*pores*nearSkin;
+      roughnessFactor = clamp(roughnessFactor - .146*tzone + .11*pores*nearSkin,.38,.83);`)
     .replace('#include <opaque_fragment>',`
       vec3 film = vec3(.052,.027,.021)*pow(1.-saturate(dot(normal,normalize(vViewPosition))),3.);
       outgoingLight += film * diffuseColor.rgb;
@@ -184,13 +201,21 @@ export async function loadPortraits() {
       forceSinglePass: true,
     })
   const lashes = strands(lash)
-  lashes.opacity = 0.81
+  lashes.opacity = 0.94
   const eyes = eyeMaterial(iris)
   for (const [i, [name, color]] of styles.entries()) {
     const material = new T.MeshPhysicalMaterial({
-      map: hair[i], color, side: T.DoubleSide, alphaTest: .34,
-      roughness: .68, specularIntensity: .34, anisotropy: .54, anisotropyRotation: Math.PI / 2,
+      map: hair[i], color, side: T.DoubleSide, alphaTest: .27,
+      roughness: .57, specularIntensity: .44, anisotropy: .66, anisotropyRotation: Math.PI / 2,
     })
+    material.onBeforeCompile=shader=>{
+      shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+        float u=vMapUv.x+.0018*sin(42.*vMapUv.y+vMapUv.x*18.);
+        float fibres=sin(2354.*u+sin(219.*u)*1.8)*.13+.085*sin(1068.*u+12.*vMapUv.y);
+        float closeHair=1.-smoothstep(.0007,.0035,fwidth(u));
+        diffuseColor.rgb=(diffuseColor.rgb+vec3(.004,.0029,.0023))*(1.+closeHair*fibres);
+      `)
+    }
     const geometry = scene.getObjectByName(name).geometry
     if (name === 'ponytail01' || name === 'long01') hairTargets(geometry, name === 'ponytail01')
     cuts[i] = { geometry, material }
@@ -198,11 +223,12 @@ export async function loadPortraits() {
   for (const [i] of faces.entries()) {
     const brow = strands(brows[i])
     brow.vertexColors = true
-    brow.color.set(i < 2 ? '#826357' : '#906a61')
+    brow.color.set(i < 2 ? '#705043' : '#603e38')
+    brow.alphaTest=.012
     const skin = new T.MeshStandardMaterial({
       map: skins[i],
       vertexColors: true,
-      roughness: 0.65,
+      roughness: 0.624,
       color: ['#fff8f6', '#e5d9d4', '#fff7f4', '#fbeae7', '#fff1ed'][i],
     })
     skin.onBeforeCompile = skinLighting
@@ -255,20 +281,25 @@ export function wearFace(root, head, index) {
   })
 }
 
-export function updatePortrait(root, dt, greeting = false, restSmile = 0) {
+export function updatePortrait(root, dt, greeting = false, restSmile = 0, attention) {
   const state = animation.get(root)
   if (!state) return
   if (state.tail) sway(state.tail, dt)
   state.next -= dt
-  if (state.next < -0.235) state.next = 2.7 + Math.random() * 3.8
+  if (state.next < -0.235) {
+    state.double=!state.double&&Math.random()<.16
+    state.next=state.double?.12:2.35+Math.random()*3.7
+  }
   state.breath += dt
   // Upper lids follow downward glances. Small independent changes in brow
   // height give some expression even between two widely spaced blinks.
   const closed =
     T.MathUtils.smoothstep(-state.next, 0, 0.086) * (1 - T.MathUtils.smoothstep(-state.next, 0.105, 0.235))
-  const rest = .043 + .014*Math.sin(state.breath*2.16) + .048*Math.max(0,-state.gazeY)
+  const effort=attention?.effort||0
+  const rest = .04 + .023*Math.sin(state.breath*2.16) + .054*Math.max(0,-state.gazeY)+.12*effort+.075*state.smile
   const blink = rest + (1-rest)*closed
-  state.brow.position.y = .00031*Math.sin(state.breath*1.63) + state.smile*.00097
+  state.brow.position.y = .00052*Math.sin(state.breath*1.63) + state.smile*.0011-.0018*effort
+  state.brow.rotation.z=.013*Math.sin(state.breath*1.24)*state.smile
   state.smile = T.MathUtils.damp(state.smile, greeting ? 1 : restSmile, 6, dt)
   for (const mesh of state.expressions) {
     mesh.morphTargetInfluences[mesh.morphTargetDictionary.blink] = blink
@@ -286,6 +317,7 @@ export function updatePortrait(root, dt, greeting = false, restSmile = 0) {
   }
   const weights = state.eyes.morphTargetInfluences
   const { gazeX, gazeY } = state.eyes.morphTargetDictionary
-  weights[gazeX] = T.MathUtils.damp(weights[gazeX], state.gazeX, 31, dt)
-  weights[gazeY] = T.MathUtils.damp(weights[gazeY], state.gazeY, 31, dt)
+  const target=attention?.yaw||0,vertical=attention?.pitch||0
+  weights[gazeX] = T.MathUtils.damp(weights[gazeX], T.MathUtils.clamp(state.gazeX+2.1*target,-1,1), 31, dt)
+  weights[gazeY] = T.MathUtils.damp(weights[gazeY], T.MathUtils.clamp(state.gazeY+1.86*vertical,-1,1), 31, dt)
 }

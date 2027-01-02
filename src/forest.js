@@ -59,7 +59,7 @@ export function forestMaterial(scene = {}) {
       '#include <map_fragment>\n diffuseColor.rgb /= max(.39, diffuseColor.a);',
     )
     Object.assign(shader.uniforms,climate(scene))
-    shader.vertexShader = 'uniform float breeze, breezeTime;\n' + shader.vertexShader
+    shader.vertexShader = 'uniform float breeze, breezeTime, seasonTurn, snow;\n' + shader.vertexShader
       .replace(
         '#include <uv_vertex>',
         `
@@ -74,6 +74,10 @@ export function forestMaterial(scene = {}) {
         vec4 mvPosition = modelViewMatrix * instanceMatrix[3];
         mvPosition.xy += transformed.xy * vec2(instanceMatrix[0].x, instanceMatrix[1].y);
         vec2 cell = instanceMatrix[3].xz;
+        float grove=.5+.32*sin(cell.x*.041+cell.y*.014)+.18*fract(cell.y*.328);
+        if(seasonTurn<.5) vColor.rgb*=vec3(1.21,1.26,.97);
+        if(seasonTurn==2.)vColor.rgb=mix(vColor.rgb,vec3(.41,.114,.033),smoothstep(.36,.9,grove)*.68);
+        if(seasonTurn>2.5)vColor.rgb=mix(vColor.rgb*vec3(.88,.74,.78),vec3(.62,.75,.81),snow*grove*uv.y);
         float phase = dot(cell, vec2(.21,.154))-breezeTime;
         float tilt = (.45 + .18*sin(phase) + .22*cos(phase*1.75)) * breeze;
         mvPosition.xyz += mat3(viewMatrix) * vec3(.88,0.,.48) * tilt * uv.y;

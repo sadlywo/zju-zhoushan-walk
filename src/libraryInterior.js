@@ -38,7 +38,7 @@ function plaque(k, x, y, z, w, h, a, title, line) {
   })
 }
 
-// Door recesses at all three stops use the same west-wall coordinates.
+// Door recesses use the same west-wall coordinates.
 export function libraryLift(k, level, m) {
   const B = k.box
   B(-10.251, 1.62, -3.45, 0.36, 3.24, 2.648, ink)
@@ -60,12 +60,12 @@ export function libraryLift(k, level, m) {
     2.412,
     0.473,
     PI / 2,
-    level + 'F　图书馆电梯',
-    '1F  门厅     ·     2F  大堂     ·     4F  自习',
+    level + 'F　电梯 · 楼梯',
+    '1F 门厅   ·   2F 大堂   ·   3F 阅览   ·   4F 自习',
   )
   k.obstacle(-10.177, -3.45, 0.532, 2.758, 0, 3.23)
   if (level === 1) {
-    plaque(k, -4.424, 2.93, -4.84, 2.891, 0.485, 0, '← 电梯 · 二楼 / 四楼', 'LOBBY      /      READING ROOM')
+    plaque(k, -4.424, 2.93, -4.84, 2.891, 0.485, 0, '← 电梯 · 二 / 三 / 四楼', 'LOBBY      /      READING ROOM')
     for (const x of [-5.47, -3.39]) B(x, 3.382, -4.84, 0.028, 0.4, 0.032, brass)
   }
 }

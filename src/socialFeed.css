@@ -1,0 +1,209 @@
+#socialCampus {
+  .circleMeta,
+  .circleProfile,
+  .circlePerson,
+  .circleTools,
+  .circleForm,
+  .circleAuthor,
+  .circleActions,
+  .circleNav {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .circleMeta {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    margin: 10px 0 8px;
+    color: #214554;
+  }
+  .circleMeta small,
+  .circleProfile small,
+  .circlePerson small,
+  .circleNow small {
+    display: block;
+    color: #59747b;
+    font-size: 12px;
+  }
+  .circleMeta small {
+    flex-basis: 100%;
+  }
+  .circleMeta small button {
+    padding: 4px 8px;
+    min-height: 28px;
+    font-weight: bold;
+    color: #117977;
+  }
+  .circleNav,
+  .circleActions {
+    margin: 11px 0;
+  }
+  .circleNav button,
+  .circleActions button {
+    flex: 1;
+    min-width: 0;
+    font-weight: bold;
+    font-size: 13px;
+    padding: 7px 1px;
+    background: #e1efeb;
+    color: #15645e;
+    white-space: nowrap;
+  }
+  .circleNav button.active,
+  .circleActions button:hover {
+    background: #176762;
+    color: white;
+  }
+  .circleNow,
+  .circleIntro,
+  .circleStory {
+    padding: 14px 15px;
+    border-radius: 15px;
+    background: #ffeed4;
+    color: #56351d;
+    margin: 12px 0;
+    line-height: 1.6;
+  }
+  .circleIntro {
+    background: linear-gradient(120deg, #18445c, #1d706c);
+    color: white;
+  }
+  .circleNow button,
+  .circleStory small,
+  .circleCard > small {
+    float: right;
+  }
+  .circleNow button,
+  .circleStory button {
+    padding: 7px 11px;
+    background: #fff9ed;
+    color: #764821;
+    font-size: 13px;
+    font-weight: bold;
+  }
+  .circleStory button {
+    margin: 6px 6px 0 0;
+  }
+  .circleQuote,
+  .circleIntro p,
+  .circleStory p,
+  .circleCard p {
+    font-size: 14px;
+    margin: 6px 0;
+  }
+  .circleIntro p {
+    color: #d6f9f6;
+  }
+  .circleProfile img,
+  .circlePerson img,
+  .circleAuthor img {
+    width: 41px;
+    height: 46px;
+    border-radius: 50%;
+    background: #e6f0ec;
+    object-fit: cover;
+  }
+  .circleProfile {
+    background: #fff;
+    border-radius: 13px;
+    padding: 12px;
+    margin: 12px 0;
+    line-height: 1.7;
+  }
+  .circleProfile > div,
+  .circlePerson > div {
+    flex: 1;
+    min-width: 0;
+    text-align: left;
+  }
+  .circlePerson,
+  .circleCard {
+    background: white;
+    width: 100%;
+    padding: 12px 15px;
+    margin: 0 0 7px;
+    border-radius: 15px;
+    overflow-wrap: anywhere;
+    line-height: 1.6;
+  }
+  .circleAuthor {
+    display: inline-flex;
+    padding: 0 6px 0 0;
+    color: #126660;
+  }
+  .circleCard > small {
+    color: #56736d;
+    font-size: 12px;
+  }
+  .circleTools {
+    justify-content: end;
+  }
+  .circleTools button {
+    background: #f2f7f6;
+    font-size: 12px;
+    color: #47726c;
+  }
+  .circleTools .active {
+    color: #b04053;
+    background: #fff1f2;
+  }
+  .circleQuote {
+    font-size: 13px;
+    background: #f1f7f6;
+    border-radius: 9px;
+    padding: 7px 9px;
+    color: #315951;
+  }
+  .circlePerson small {
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    overflow: hidden;
+  }
+  .circleMessages {
+    margin: 18px 0;
+    display: flex;
+    flex-direction: column;
+    align-items: start;
+    gap: 10px;
+    overflow-wrap: anywhere;
+  }
+  .circleMessages p {
+    padding: 9px 12px;
+    margin: 0;
+    background: white;
+    border-radius: 4px 14px 14px;
+    max-width: 83%;
+    line-height: 1.6;
+  }
+  .circleMessages p.mine {
+    align-self: flex-end;
+    color: #fff;
+    background: #197773;
+    border-radius: 14px 4px 14px 14px;
+  }
+  .circleForm {
+    padding: 6px;
+    margin: 7px 0 12px;
+    background: white;
+    border-radius: 12px;
+    box-shadow: 0 2px 12px #1a556115;
+  }
+  [data-compose='dm'] {
+    position: sticky;
+    bottom: 0;
+  }
+  .circleForm input {
+    font-family: inherit;
+    color: #163a45;
+    font-size: 16px;
+    flex: 1;
+    width: 10px;
+    background: #f5f7f7;
+    border: 1px solid #d3e3e3;
+    border-radius: 9px;
+    padding: 9px;
+  }
+  footer button {
+    margin: 5px 8px 5px 0;
+  }
+}

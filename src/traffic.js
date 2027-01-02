@@ -289,7 +289,7 @@ function chassisHeight(surfaceHeight, body) {
 
 export function driving(kit, data, surfaceHeight, available, roadside) {
   let active = null,
-    lastPeople = []
+    lastPeople = [], crew=[]
   function land(x, z) {
     if (data.drivable) return data.drivable(x, z)
     const plaza = z >= 290 && z < 331 && x > -42 && x < 36
@@ -332,6 +332,14 @@ export function driving(kit, data, surfaceHeight, available, roadside) {
       if (driver) step.blocker = b
       return true
     }
+    // Crew collision proxies only affect the local car and exit search.
+    // Never move a remote player. Two drivers spawning at one parking
+    // anchor must still be able to separate without getting locked together.
+    for(const b of crew){
+      if(Math.abs((probe.y??own?.y??0)-b.y)>1.4||!hit(probe,b,.05))continue
+      if(driver&&hit(own,b,.05)&&Math.hypot(probe.x-b.x,probe.z-b.z)>Math.hypot(own.x-b.x,own.z-b.z))continue
+      return true
+    }
     return !lower && people.some((p) => containsPerson(probe, p.position))
   }
   function nearest(p) {
@@ -356,7 +364,7 @@ export function driving(kit, data, surfaceHeight, available, roadside) {
   }
   // Also used by a passenger leaving a teammate's car. A remote car is a
   // pose, not an entry in the local fleet, and must never change ownership.
-  function door(car, overlap = car.body) {
+  function door(car, overlap = car.body, seat) {
     const b = car.body,
       c = Math.cos(b.rot),
       s = Math.sin(b.rot)
@@ -370,8 +378,9 @@ export function driving(kit, data, surfaceHeight, available, roadside) {
       if (Math.abs(point.y - (b.y ?? 0)) > 1.25) return null
       return clearPath(point, b, kit.colliders, overlap) ? point : null
     }
-    for (const v of car.bike ? [0, 0.44, -0.44] : [0, -0.82, 0.91, -1.46, 1.46]) {
-      for (const side of [-1, 1]) {
+    const row=seat===1||seat===2?[-1.08,-.64,-1.62,0,.88]:seat===0?[.39,.88,0,-.82,-1.46]:[0,-.82,.91,-1.46,1.46]
+    for (const v of car.bike ? [0, 0.44, -0.44] : row) {
+      for (const side of seat===1||seat===undefined&&!car.bike?[1,-1]:[-1,1]) {
         const u = side * (b.w * 0.5 + 1.07)
         result = safe(u, v)
         if (result) break
@@ -468,6 +477,7 @@ export function driving(kit, data, surfaceHeight, available, roadside) {
     door,
     drive,
     blocked,
+    setCrew(list){crew=list},
     people(list) {
       lastPeople = list
     },
@@ -671,11 +681,21 @@ export function createTraffic(scene, kit, data, surfaceHeight, routes) {
     return available.find(v => v.type === pose.ride && !v.body.driven && !v.body.autonomous &&
       Math.abs(v.position.y - pose.y) < 1.4 && hit(v.body, b))?.body
   }
-  function passengerExit(pose) {
+  function passengerExit(pose,seat) {
     const body = remoteBody(pose)
-    return body ? controls.door({ body }, passengerOverlap(pose)) : null
+    return body ? controls.door({ body }, passengerOverlap(pose),seat) : null
   }
-  return { update, cars: available, nearest, enter, exit, drive, requestStop, passengerExit, passengerOverlap }
+  function setCrew(poses){
+    const proxies=[]
+    for(const p of poses){
+      if(p.aboard||p.mode==='passenger'||p.mode==='inside'||p.mode==='lab'||p.ride==='kayak')continue
+      if(![p.x,p.y,p.z,p.yaw].every(Number.isFinite))continue
+      const car=p.mode==='ride'&&remoteBody(p)
+      proxies.push(car||{x:p.x,y:p.y,z:p.z,w:.66,d:p.mode==='ride'?1.88:.66,rot:PI-p.yaw})
+    }
+    controls.setCrew(proxies)
+  }
+  return { update, cars: available, nearest, enter, exit, drive, requestStop, passengerExit, passengerOverlap,setCrew }
 }
 
 // Build the body from bevelled transverse sections. Lower edges trace the

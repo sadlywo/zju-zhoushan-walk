@@ -1,3 +1,4 @@
+import { upperCourses } from './upperCourses.js'
 // Term records live with the campus card so sleeping, final grades and a cross-tab
 // reload all operate on the same saved day. Enrolment is optional.
 export const subjects = [
@@ -43,6 +44,10 @@ export const subjects = [
     ],
   },
 ]
+export function currentCourses(s) {
+  if (!s.program?.active || !s.program.years.length) return subjects
+  return subjects.concat(upperCourses.slice(0, s.program.years.length))
+}
 export const clubs = ['跑团', '爱猫社', '海洋调查社', '赛车社', '垂钓社']
 export const clubGoals = [
   '今天累计运动 30 秒',
@@ -59,7 +64,7 @@ const list = (xs, max) =>
 const scores = (xs, max) => (Array.isArray(xs) ? xs.slice(0, max).map((x) => +!!x) : [])
 export function readTerm(raw, duration) {
   if (!raw || !duration || raw.duration !== duration) return null
-  const courses = list(raw.courses, subjects.length).slice(0, 2)
+  const courses = list(raw.courses, subjects.length + upperCourses.length).slice(0, 2)
   return {
     duration,
     met: int(raw.met, 2),
@@ -183,7 +188,7 @@ export function schedule(s, i = s.days.length) {
   return {
     i,
     course,
-    name: subjects[course]?.name,
+    name: currentCourses(s)[course]?.name,
     hour: i % 2 ? 14 : 9,
     exam: i === t.duration - 1 ? 'final' : i === midDay(t.duration) - 1 ? 'mid' : null,
   }
@@ -205,7 +210,7 @@ export function question(s, kind) {
     c = t.courses[j % 2]
     index = (j + (kind === 'mid' ? 1 : 3)) % 6
   } else return
-  const subject = subjects[c],
+  const subject = currentCourses(s)[c] ?? subjects[c % subjects.length],
     [label, ...choices] = subject.questions[index],
     key = (index * 2 + c + i + 1) % 3
   return {

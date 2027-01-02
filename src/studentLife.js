@@ -1,4 +1,6 @@
 import {readTerm,readDiplomas,closeTermDay,termEvent} from './semester.js'
+import {restoreDegree,recordCampus,yearResult} from './degree.js'
+import {restoreSurvey} from './researchLog.js'
 export const studentKey = 'zhoushan.student.1'
 export const studyGoal = 30
 export const motionGoal = 45
@@ -82,6 +84,9 @@ function restore(text) {
     distance: num(r.distance),
     duration,
     semester:readTerm(r.semester,duration),
+    program:restoreDegree(r.program),
+    bounties:[0,1,2].map(i=>integer(r.bounties?.[i])),
+    survey:restoreSurvey(r.survey),
     diplomas:readDiplomas(r.diplomas),
     days: duration ? readDays(r.days, duration - 1) : [],
     records: [],
@@ -208,6 +213,7 @@ export function studentLife(storage, onUnlock = () => {}, onNotice = () => {}) {
     sync()
     const pay = s.rounds++ === 0 ? 20 : 6
     grant('books')
+    recordCampus(s,'shelve')
     adjust(-2, 4, 3)
     transact('图书馆归架', pay * 100)
     return pay
@@ -257,6 +263,7 @@ export function studentLife(storage, onUnlock = () => {}, onNotice = () => {}) {
     const met = s.study >= studyGoal
     s.totalStudy += dt
     s.study += dt
+    if(!met&&s.study>=studyGoal)recordCampus(s,'read')
     if (quiet) {
       s.quiet += dt
       if (s.quiet >= 30) grant('private')
@@ -329,7 +336,9 @@ export function studentLife(storage, onUnlock = () => {}, onNotice = () => {}) {
         s.duration = 0
       }
     }
+    const retiring=s.semester
     closeTermDay(s,report)
+    yearResult(s,report,retiring)
     s.day++
     s.study = s.motion = s.income = s.rounds = 0
     adjust(-12, 14, -100)

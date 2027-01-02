@@ -73,11 +73,12 @@ export function buildChannel(scene, kit) {
       ).replace('#include <opaque_fragment>', `
       if(mirrorWeight>.5){
         vec2 screen=portUV.xy / portUV.w + slopes*vec2(.041,.094);
-        vec3 reflected=texture2D(seaView,clamp(screen,.002,.998)).rgb;
+        vec3 reflected=mirrorSurface(seaView,screen,outgoingLight);
         float feather=smoothstep(0.,.06,min(min(screen.x,screen.y),min(1.-screen.x,1.-screen.y)));
         float weight=feather * (.21+.37*f) * (1.-.68*clamp(cap,0.,1.));
         outgoingLight=mix(outgoingLight,reflected*vec3(.77,.88,.91),weight);
       }
+      outgoingLight+=solarPath(slopes,normalize(vViewPosition)*mat3(viewMatrix))*.7;
       #include <opaque_fragment>`)
   }
   sea.material=water

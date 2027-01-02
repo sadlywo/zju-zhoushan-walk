@@ -20,7 +20,7 @@ export function eyeMaterial(iris) {
       `#include <map_fragment>
       float r = length(vIris);
       float footprint = min(.074, max(.004, .36 * length(fwidth(vIris))));
-      float pupil = smoothstep(.043 - footprint, .043 + footprint, r);
+      float pupil = smoothstep(.048 - footprint, .048 + footprint, r);
       float irisMask = 1. - smoothstep(.117 - footprint, .117 + footprint, r);
       // Sample the radial fibres and amber flecks from the original atlas.
       // Mipmaps at a distance include the sclera, so bound the pigment.
@@ -32,11 +32,14 @@ export function eyeMaterial(iris) {
       float nearEye = 1. - smoothstep(.003,.021,footprint);
       float fibresAngle = atan(vIris.y,vIris.x+.00001);
       float ring = sin(fibresAngle*48. + 5.*sin(fibresAngle*11.)+r*98.);
-      fibres *= 1.+.24*ring*nearEye;
+      float fleck = sin(92.*fibresAngle+14.*r)*cos(75.*fibresAngle-24.*r);
+      fibres *= 1.+(.26*ring+.32*fleck)*nearEye;
+      fibres += vec3(.072,.033,.009)*(1.-smoothstep(.05,.088,r))*nearEye;
       float transmitted = 1. + .63 * smoothstep(.00, .075, -vIris.y);
       vec3 pigment = mix(vec3(.006,.004,.005), vec3(.023,.011,.006) + fibres * transmitted, pupil);
       pigment *= 1. - .68 * rim;
-      vec3 sclera = mix(diffuseColor.rgb, vec3(.52,.56,.56), .44);
+      vec3 sclera = mix(diffuseColor.rgb, vec3(.61,.59,.56), .5);
+      sclera *= vec3(1.,.92,.89)+vec3(0.,.08,.11)*(1.-smoothstep(.134,.232,abs(vIris.x)));
       sclera *= 1. - .18 * smoothstep(.16,.24,abs(vIris.x));
       float lids = 1. - .49 * smoothstep(.002,.088,vIris.y);
       sclera *= 1. - .16 * smoothstep(.08,.13,abs(vIris.y));

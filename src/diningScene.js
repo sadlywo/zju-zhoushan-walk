@@ -183,6 +183,38 @@ export function diningScene(floor, walker, getOutfit) {
   scoop.position.set(0.109, -0.08, 0.003)
   spatula.add(handle, scoop)
   booth.add(china, burner, spatula)
+  const waiting=[]
+  const tray=new T.Mesh(new T.BoxGeometry(.613,.025,.429),new T.MeshLambertMaterial({color:0x417778}))
+  tray.visible=false
+  group.add(tray)
+  function queue(t){
+    mode='queue'
+    if(!waiting.length)for(let i=0;i<2;i++){
+      const npc=person(walker,{look:i+1,face:2+i,shirt:new T.Color(i?0x56818c:0xa95b42)})
+      npc.body.rotation.y=Math.PI
+      waiting.push(npc)
+      booth.add(npc.body)
+    }
+    for(const [i,npc] of waiting.entries()) {
+      const step=T.MathUtils.clamp(t*2-i,0,1)
+      npc.body.visible=step<1
+      npc.body.position.set(-step*1.753,.002,.966+i*.846-Math.min(t*2,i)*.846)
+      npc.body.rotation.y=Math.PI+step*1.432
+      npc.mixer.setTime(t*2.6+i*.43)
+    }
+  }
+  function recycle(){
+    mode='recycle'
+    if(visitor)visitor.body.visible=false
+    setting?.root.removeFromParent()
+    setting=null
+    tray.visible=true
+    stack(0)
+  }
+  function stack(t){
+    tray.position.set(9.526+.589*t,1.31-.146*t+Math.sin(t*Math.PI)*.186,-2.183-t*1.375)
+    tray.rotation.z=Math.sin(t*Math.PI*2)*.239
+  }
   let setting,
     visitor,
     chef,
@@ -292,12 +324,23 @@ export function diningScene(floor, walker, getOutfit) {
     }
   }
   floor.tick = update
-  function start(index) {
+  function seatGuest(guest){
+    const i=kernels.findIndex(d=>d.i===seat)
+    if(i<0||!actors[i])return
+    const identity=guest??kernels[i]
+    const {body}=actors[i]
+    body.name=identity.name+' · 用餐'
+    dress(body,identity.look,{face:identity.face,build:identity.build,npc:true,shirt:identity.shirt,outfit:identity.outfit})
+  }
+  let visiting=false
+  function start(index,guest) {
     active = true
     mode = 'menu'
     seat = index
     setWindow(0)
     update(0.052)
+    visiting=!!guest
+    if(visiting)seatGuest(guest)
   }
   function sit(cart) {
     mode = 'eat'
@@ -320,6 +363,10 @@ export function diningScene(floor, walker, getOutfit) {
     setting = meal
   }
   function stop() {
+    for(const npc of waiting)npc.body.visible=false
+    tray.visible=false
+    if(visiting)seatGuest(null)
+    visiting=false
     active = false
     mode = ''
     if (visitor) visitor.body.visible = false
@@ -332,7 +379,11 @@ export function diningScene(floor, walker, getOutfit) {
   function camera(lens, closeup = false) {
     const portrait = lens.aspect < 0.89
     const tilt = portrait ? 1.01 : 0
-    if (mode === 'eat') {
+    if(mode==='recycle'){
+      eye.set(9.557,1.867,portrait ? -1.042 : -1.503)
+      focus.set(9.557,.89-tilt*.863,-3.577)
+      lens.fov=portrait?84:59
+    }else if (mode === 'eat') {
       const p = seatPlacement(seat)
       eye.set(p.x - (closeup ? 0.945 : 1.81), closeup ? 1.718 : 1.47, p.z - seatZ + (closeup ? 0.159 : 0.044))
       focus.set(p.x, closeup ? 0.826 - tilt * 0.43 : 0.997 - tilt * 0.654, p.z - seatZ + (portrait ? 0 : 0.33))
@@ -354,6 +405,11 @@ export function diningScene(floor, walker, getOutfit) {
         .set(stall.x, zoom ? 1.26 - tilt * 0.435 : 1.805 - tilt * 1.24, stall.z)
         .addScaledVector(right, portrait ? 0 : zoom ? 0.242 : 0.879)
       lens.fov = portrait ? 82 : zoom ? 41 : 53
+      if(mode==='queue'){
+        eye.set(stall.x,2.167,stall.z).addScaledVector(forward,3.318).addScaledVector(right,2.261)
+        focus.set(stall.x,.944-tilt*.792,stall.z).addScaledVector(forward,.717)
+        lens.fov=portrait?78:62
+      }
     }
     floor.group.localToWorld(eye)
     floor.group.localToWorld(focus)
@@ -368,6 +424,9 @@ export function diningScene(floor, walker, getOutfit) {
     update,
     camera,
     sit,
+    queue,
+    recycle,
+    stack,
     cook() {
       mode = 'cook'
     },

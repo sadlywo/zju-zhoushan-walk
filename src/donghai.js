@@ -142,10 +142,24 @@ export function buildDonghai(kit, entries, ground) {
         taper = (i - 1) ** 1.5 * 0.49
       const W = w - taper,
         X = x + (kind === 'dhRobots' ? 1 : -1) * taper * 0.5
-      B(X, y + 2.05, z, W, 4.21, d, window)
-      B(X, y + 0.26, z, W + 0.68, 0.56, d + 0.74, ivory)
-      B(X, y + 3.9, z, W + 0.2, 0.46, d + 0.22, 0x577b92)
-      B(X, y + 0.61, z, W + 0.19, 0.125, d + 0.24, 0x28465b)
+      // The optical lab occupies the front-centre bay on the first upper
+      // level. Keep each exterior band intact around the 19.6 × 17 m room.
+      function band(Y, width, height, depth, color) {
+        if (kind !== 'dhData' || Y + height/2 < level + 4.9 || Y - height/2 > level + 9.28)
+          return B(X, Y, z, width, height, depth, color)
+        const from = front+.39, to = front+17.588
+        const frontDepth = from-(z-depth/2), rearDepth = z+depth/2-to
+        B(X,Y,from-frontDepth/2,width,height,frontDepth,color)
+        B(X,Y,to+rearDepth/2,width,height,rearDepth,color)
+        for(const side of sides) {
+          const edge = x+side*9.866, outer = X+side*width/2
+          B((edge+outer)/2,Y,(from+to)/2,Math.abs(edge-outer),height,to-from,color)
+        }
+      }
+      band(y + 2.05, W, 4.21, d, window)
+      band(y + 0.26, W + 0.68, 0.56, d + 0.74, ivory)
+      band(y + 3.9, W + 0.2, 0.46, d + 0.22, 0x577b92)
+      band(y + 0.61, W + 0.19, 0.125, d + 0.24, 0x28465b)
       for (const s of sides) {
         for (let j = 0; j <= Math.floor(W / 2.8); j++) {
           const u = X + W / 2 - (j * W) / Math.floor(W / 2.8)

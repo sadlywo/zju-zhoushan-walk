@@ -19,9 +19,39 @@ const marks = {
   tune: 'M3 6h8m4 0h6m-18 6h4m4 0h10m-18 6h11m4 0h3M11 4v4h4V4zM7 10v4h4v-4zM14 16v4h4v-4z',
   album: 'M3 4h18v16H3zM3 17l7-7 6 6 3-3 2 2m-5-7h1',
 }
-const sym = (n) => (marks[n] ? '<svg viewBox="0 0 24 24" fill="none"><path d="' + marks[n] + '"/></svg>' : icon(n))
+const sym = (n) =>
+  marks[n] ? '<svg viewBox="0 0 24 24" fill="none"><path d="' + marks[n] + '"/></svg>' : icon(n)
 const qnames = ['省电', '均衡', '高清', '极致']
 const albumKey = 'zs.photos.1'
+const groups = [
+  ['校园', ['career', 'semester', 'events', 'research', 'map', 'explore', 'tasks']],
+  ['联机', ['crew', 'contracts', 'friends', 'contacts', 'feed']],
+  ['海洋', ['ocean', 'tide', 'dive', 'rov', 'angling']],
+  ['生活', ['myDorm', 'life', 'card', 'wallet', 'personal', 'wardrobe', 'delivery', 'garage']],
+  ['工具', ['cloudSave', 'weather', 'photo', 'album', 'screen', 'immersive']],
+]
+const quick = ['map', 'career', 'explore', 'crew', 'contracts', 'ocean', 'cloudSave', 'semester']
+const synonyms = {
+  explore: '教学楼 楼梯 电梯 食堂 宿舍 阳台 图书馆 智海楼 东海实验室 商业街 惠民桥 码头 公路',
+  career: '大学 毕业 学期 校历',
+  semester: '考试 课程 学期',
+  crew: '组队 房间 邀请',
+  contracts: '合作 任务',
+  tide: '滩涂 潮汐',
+  ocean: '沉船 探险',
+  angling: '钓鱼 鱼获',
+  rov: '遥控 潜艇',
+  card: '背包 睡觉 成就 自习',
+  myDorm: '宿舍 装修 家具',
+  personal: '脸型 外观',
+  wardrobe: '换装 衣服',
+  garage: '汽车 超跑',
+  delivery: '配送 跑腿',
+  cloudSave: '备份 恢复 账号 同步',
+  screen: '画质 设置',
+  weather: '时间 季节',
+}
+const winterNames = { drizzle: '小雪', rain: '大雪', storm: '暴风雪' }
 export function createIslandPhone({
   hud,
   clock,
@@ -36,6 +66,7 @@ export function createIslandPhone({
   canUse,
   onLook,
   enterCamera,
+  season = () => null,
 }) {
   const $ = (s) => document.querySelector(s)
   const toggle = document.createElement('button')
@@ -109,50 +140,104 @@ export function createIslandPhone({
   }
   const option = (type, key, title, checked) =>
     '<button data-' + type + '="' + key + '" aria-pressed="' + !!checked + '">' + title + '</button>'
+  function directory() {
+    const tools = document.createElement('div')
+    tools.className = 'phBrowse'
+    tools.innerHTML =
+      '<input type="search" aria-label="搜索应用" placeholder="搜索应用或功能" autocomplete="off" enterkeyhint="search">' +
+      '<div class="phCategories" role="group" aria-label="应用分类">' +
+      ['全部', ...groups.map(([name]) => name)]
+        .map((name) => '<button type="button" data-group="' + name + '">' + name + '</button>')
+        .join('') +
+      '</div>'
+    const main = modal.querySelector('main')
+    main.before(tools)
+    const area = main.querySelector('.phDirectory'),
+      input = tools.querySelector('input')
+    const banner = main.querySelector('.phBanner')
+    const known = new Set(groups.flatMap(([, ids]) => ids))
+    const other = [...apps.keys()].filter((id) => !known.has(id))
+    const palette = ['#19665e', '#205675', '#ae5a39', '#506097', '#906828', '#2c706f']
+    const indexed = [...apps.keys()]
+    let category = '全部'
+    function render() {
+      const q = input.value.trim().toLowerCase()
+      const all = category === '全部'
+      banner.hidden = !all || !!q
+      tools
+        .querySelectorAll('button')
+        .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.group === category)))
+      area.replaceChildren()
+      const printed = new Set()
+      function section(label, ids) {
+        const grid = document.createElement('div')
+        grid.className = 'phApps'
+        for (const id of ids) {
+          const app = apps.get(id)
+          if (!app || printed.has(id)) continue
+          const name = [app.title, id, label, synonyms[id]].join(' ').toLowerCase()
+          if (q && !q.split(/\s+/).every((part) => name.includes(part))) continue
+          const tile = document.createElement('button')
+          tile.dataset.app = id
+          const mark = document.createElement('i')
+          mark.style.background = app.shade || palette[indexed.indexOf(id) % palette.length]
+          mark.innerHTML = sym(app.symbol)
+          mark.setAttribute('aria-hidden', 'true')
+          tile.append(mark, document.createTextNode(app.title))
+          grid.append(tile)
+          printed.add(id)
+        }
+        if (!grid.childElementCount) return
+        const heading = document.createElement('h3')
+        heading.textContent = label
+        area.append(heading, grid)
+      }
+      if (all && !q) section('快速入口', quick)
+      for (const [label, ids] of groups)
+        if (all || category === label) section(label, label === '工具' ? [...ids, ...other] : ids)
+      if (!printed.size)
+        area.innerHTML =
+          '<p role="status">没有匹配的应用。试试更短的关键词。</p><button class="phPrimary" data-group="全部">显示全部</button>'
+      main.scrollTop = 0
+    }
+    function select(name) {
+      category = name
+      input.value = ''
+      input.blur()
+      render()
+    }
+    tools.onclick = (e) => {
+      const name = e.target.closest('[data-group]')?.dataset.group
+      if (name) select(name)
+    }
+    area.onclick = (e) => {
+      if (e.target.closest('[data-group]')) select('全部')
+    }
+    input.oninput = () => {
+      category = '全部'
+      render()
+    }
+    input.onkeydown = (e) => {
+      if (e.isComposing) return
+      if (e.key === 'Escape' && input.value) {
+        e.preventDefault()
+        select('全部')
+      }
+      if (e.key === 'Enter') {
+        e.preventDefault()
+        const results = area.querySelectorAll('[data-app]')
+        if (results.length === 1) results[0].click()
+        else results[0]?.focus()
+      }
+    }
+    render()
+  }
   function draw(next) {
     const s = clock.s
     page = next
     const title = apps.get(next)?.title || '舟山校园'
     let body = ''
     if (next === 'home') {
-      const first = [
-        'map',
-        'semester',
-        'card',
-        'tasks',
-        'tide',
-        'dive',
-        'rov',
-        'angling',
-        'crew',
-        'friends',
-        'contacts',
-        'myDorm',
-        'life',
-        'personal',
-        'delivery',
-        'garage',
-        'weather',
-        'photo',
-        'album',
-        'wallet',
-      ]
-      const ordered = first.filter((id) => apps.has(id)).concat([...apps.keys()].filter((id) => !first.includes(id)))
-      const tiles = ordered
-        .map((id) => [id, apps.get(id)])
-        .map(
-          ([id, a], i) =>
-            '<button data-app="' +
-            id +
-            '"><i style="background:' +
-            (a.shade || ['#19665e', '#205675', '#ae5a39', '#506097', '#906828', '#2c706f'][i % 6]) +
-            '">' +
-            sym(a.symbol) +
-            '</i>' +
-            a.title +
-            '</button>',
-        )
-        .join('')
       body =
         '<div class="phBanner"><div><b>' +
         stamp(s.hour) +
@@ -162,9 +247,7 @@ export function createIslandPhone({
         s.label +
         '</small></div><button data-app="wallet">校园余额<strong>' +
         yuan(card.model.s.cash) +
-        '</strong></button></div><div class="phApps">' +
-        tiles +
-        '</div>'
+        '</strong></button></div><section class="phDirectory" aria-label="应用列表"></section>'
     } else if (next === 'weather') {
       body =
         '<div class="phBanner"><div><b>' +
@@ -176,7 +259,9 @@ export function createIslandPhone({
         '</div>' +
         '<h3>岛上天气</h3><div class="phGrid">' +
         Object.entries({ auto: ['自动变化'], ...fronts })
-          .map(([k, v]) => option('weather', k, v[0], s.weather === k))
+          .map(([k, v]) =>
+            option('weather', k, season() === 'winter' ? (winterNames[k] ?? v[0]) : v[0], s.weather === k),
+          )
           .join('') +
         '</div>' +
         '<h3>时段</h3><div class="phGrid">' +
@@ -221,6 +306,7 @@ export function createIslandPhone({
       '</b><button data-app="exit" aria-label="关闭手机">×</button></header><main>' +
       body +
       '</main>'
+    if (next === 'home') directory()
     if (next === 'album')
       for (const shot of album) {
         const a = document.createElement('a'),

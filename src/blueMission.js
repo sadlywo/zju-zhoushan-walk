@@ -36,7 +36,7 @@ export const surveys = {
 export const blueStations = Object.fromEntries(
   Object.keys(surveys).map((id, i) => {
     const [x, z] = worldPoint(9.4 + i * 4.4, -1.76)
-    return [id, { id, x, z, yaw: -quayAngle, name: surveys[id].name + ' · ' + surveys[id].area }]
+    return [id, { id, x, z, yaw: -quayAngle, name: id === 'rov' ? '驾驶 ROV · 六项探索' : surveys[id].name + ' · ' + surveys[id].area }]
   }),
 )
 export function nearStation(p) {
@@ -142,9 +142,10 @@ export const models = [
 }))
 
 export function terrainHeight(mode, x, z) {
+  if (mode === 'wreck' && Math.abs(x) < 4.1 && z < 4.5 && z > -12.4) return -24.56
   if (mode === 'tide')
     return 0.193 * z + 0.087 * sin(x * 1.2 + z * 0.17) + 0.052 * cos(x * 0.6 - z * 1.72) + 0.021 * sin(z * 3.66)
-  const base = mode === 'dive' ? -5.43 : -22.75
+  const base = mode === 'dive' || mode === 'photo' || mode === 'farm' ? -5.43 : mode === 'sub' ? -108.8 : -22.75
   return (
     base +
     0.197 * (z - 8) +

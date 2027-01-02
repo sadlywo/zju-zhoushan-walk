@@ -152,7 +152,7 @@ function waves(root, u) {
   root.add(new T.Mesh(geo, material))
 }
 
-function sky(root, u, land) {
+export function sky(root, u, land, deep=false) {
   const sky = new T.Mesh(
     new T.SphereGeometry(147, 40, 23),
     new T.ShaderMaterial({
@@ -180,7 +180,8 @@ function sky(root, u, land) {
           c+=vec3(.97,.84,.49)*pow(max(0.,dot(a,normalize(vec3(-.5,.37,-.67)))),107.);
        `
            : `
-          vec3 c=haze*(.83+.77*a.y)+vec3(.044,.233,.187)*pow(max(0.,a.y),4.);
+       vec3 c=haze*(.83+.77*a.y)+vec3(.044,.233,.187)*pow(max(0.,a.y),4.);
+       ${deep ? 'c=mix(c,haze,1.-smoothstep(-.12,.25,a.y));':''}
           float beam=sin(a.x*31.+a.y*15.+a.z*4.+t*.186)*.5+.5;
           c+=vec3(.027,.093,.091)*pow(beam,9.)*max(0.,a.y);
        `
@@ -192,6 +193,7 @@ function sky(root, u, land) {
     }),
   )
   root.add(sky)
+  return sky
 }
 
 function stonefield(root, mat, mode, exclusions) {
@@ -417,7 +419,7 @@ function fishSchool(root, mat, mode) {
     k.small(0x202328, 0.234, 0.042, s * 0.091, 0.034)
     k.oval(0xe2a73e, -0.077, 0.228 * s, 0, 0.164, 0.062, 0.024, 0, 0, -0.41 * s)
   }
-  const n = mode === 'rov' ? 22 : 56
+  const n = mode === 'rov' ? 22 : mode==='photo' ? 10 : ['farm','wreck','pollution','sub'].includes(mode)? 18:56
   const school = new T.InstancedMesh(k.finish().geometry, mat, n)
   school.frustumCulled = false
   root.add(school)
@@ -464,7 +466,7 @@ function motes(root) {
 }
 export function habitat(root, s, mat, u) {
   const land = s.mode === 'tide'
-  sky(root, u, land)
+  const dome=sky(root, u, land,s.mode==='sub')
   ground(root, s.mode, u)
   stonefield(root, mat, s.mode, s.samples)
   if (land) return beach(root, mat, u)
@@ -473,6 +475,7 @@ export function habitat(root, s, mat, u) {
   const swim = fishSchool(root, mat, s.mode)
   const particles = motes(root)
   return (t, p) => {
+    if(s.mode==='sub') dome.position.y=p.y
     swim(t)
     particles(t, p)
   }

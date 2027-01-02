@@ -1,10 +1,14 @@
 import * as T from 'three'
+import { climate } from './nature.js'
+import { flurries } from './seasonNature.js'
 import { random } from './kit.js'
 
 // Draw an equirectangular sky at the far plane. The same camera rotation works
 // in the water reflection pass. The sun direction also controls cast shadows.
 function skyDome(scene, sky, dusk, stars) {
   const uniform = {
+    seasonTurn:climate(scene).seasonTurn,
+    snow:climate(scene).snow,
     dayMap: { value: sky },
     goldMap: { value: dusk },
     starMap: { value: stars },
@@ -28,7 +32,7 @@ function skyDome(scene, sky, dusk, stars) {
     uniform vec3 towards;
     uniform vec4 tint;
     uniform sampler2D dayMap,goldMap,starMap;
-    uniform float drift;
+    uniform float drift,seasonTurn,snow;
     void main(){
       vec3 d=normalize(dir);
       vec2 uv=vec2(atan(d.z,d.x)*.15915494+.5,asin(d.y)*.31830989+.5);
@@ -42,6 +46,11 @@ function skyDome(scene, sky, dusk, stars) {
       vec3 gray=mix(vec3(.32,.42,.5),vec3(.126,.19,.245),h)*(.72+v*.96);
       gray=mix(gray,vec3(.053,.078,.163)*(.8+v*.62),tint.y);
       c=mix(c,gray,tint.z);
+      vec3 grade=seasonTurn<.5 ? vec3(1.04,1.015,1.01) :
+        seasonTurn<1.5 ? vec3(.93,1.05,1.12) :
+        seasonTurn<2.5 ? vec3(1.13,1.015,.935) : vec3(.94,1.01,1.16);
+      c*=mix(grade,vec3(1.),tint.y);
+      c=mix(c,vec3(.69,.79,.87),snow*(1.-tint.y)*(.56-.31*h));
       c=mix(c,mix(vec3(.55,.68,.72),vec3(.085,.13,.22),tint.y),tint.w*exp(-h*2.9));
       gl_FragColor=vec4(c,1.);
       #include <tonemapping_fragment>
@@ -100,7 +109,7 @@ function showers(scene) {
   mesh.visible = false
   scene.add(mesh)
   return (s, dt, indoor, q) => {
-    mesh.visible = !indoor && s.rain > 0.02
+    mesh.visible = !indoor && climate(scene).showers.value > 0.02
     if (!mesh.visible) return
     mat.uniforms.moment.value += dt * (14 + 5 * s.wind)
     mat.uniforms.squall.value = s.wind
@@ -165,16 +174,29 @@ function rainGear(actors, s) {
 }
 export function createCoastalWeather({ scene, sky, dusk, sun, ambient, night, display }) {
   const dome = skyDome(scene, sky, dusk, night.stars()),
-    precipitation = showers(scene)
+    precipitation = showers(scene), snowflakes = flurries(scene), field=climate(scene)
+  field.handheld.value=display.mobile?1:0
+  const right = new T.Vector3(), up = new T.Vector3(), offset = new T.Vector3()
   const dir = new T.Vector3(),
     v = new T.Color(),
     w = new T.Color(),
     col = new T.Color()
   let exposure = 1.05
   return function update(s, dt, { indoor, quality, actors, aerial, camera }) {
-    // Follow a shallow arc towards the south. Move the shadow light, never its target.
-    const a = s.angle
-    dir.set(Math.cos(a), Math.max(0.17, Math.sin(a) * 0.94), 0.416).normalize()
+    const a=s.angle, season=field.seasonTurn.value
+    dir.set(Math.cos(a), Math.max(.17, Math.sin(a)*[.96,1.11,.89,.69][season]), [.47,.33,.54,.73][season]).normalize()
+    field.sunPath.value.copy(dir)
+    // Snap to the shadow texel grid in light space. Keep both light and
+    // target aligned to avoid crawling highlights on moving foliage.
+    if(s.phase!=='night'){
+      right.crossVectors(sun.up,dir).normalize()
+      up.crossVectors(dir,right)
+      const map=sun.shadow
+      const step=(map.camera.right-map.camera.left)/map.mapSize.x
+      const x=right.dot(sun.target.position),y=up.dot(sun.target.position)
+      offset.copy(right).multiplyScalar(Math.round(x/step)*step-x).addScaledVector(up,Math.round(y/step)*step-y)
+      sun.target.position.add(offset)
+    }
     dome(s, dir, dt)
     if (s.phase !== 'night') sun.position.copy(sun.target.position).addScaledVector(dir, aerial ? 870 : 241)
     sun.color.set(0xfff2df).lerp(v.set(0xffaf68), s.warm).lerp(w.set(0xafcaff), s.night)
@@ -188,10 +210,16 @@ export function createCoastalWeather({ scene, sky, dusk, sun, ambient, night, di
     scene.fog.density =
       (0.00145 + 0.00062 * s.night + s.cloud * 0.00165 + s.mist * s.mist * 0.0165) *
       (aerial ? T.MathUtils.clamp(224 / camera.position.y, 0.18, 1) : 1)
+    const snow=field.snow.value
+    sun.color.lerp(col.set([0xfff5e9,0xfff9ed,0xffd7a2,0xe4edff][season]),.44*(1-s.warm)*(1-s.night))
+    ambient.groundColor.lerp(col.set([0xaab896,0x98ad87,0xbc9570,0xb1bfca][season]),.32*(1-s.night))
+    scene.fog.color.lerp(col.set(0xd4dfec),snow*(1-s.night)*.76)
+    scene.fog.density *= [1,.94,.88,1.05][season] + snow*.84
     night.blend(s.night)
     exposure = T.MathUtils.damp(exposure, indoor ? 1.19 + 0.18 * s.night : 1.045 + 0.035 * s.cloud, 2.44, dt)
     display.expose(exposure)
     precipitation(s, dt, indoor || aerial, quality)
+    snowflakes(!indoor&&!aerial,quality)
     rainGear(actors, s)
   }
 }

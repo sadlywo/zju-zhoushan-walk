@@ -1,5 +1,6 @@
 import { cleanName, makeId } from './crewLink.js'
 import { visitorPlan } from './dormPlan.js'
+import { createResidence } from './sharedResidence.js'
 
 export const lastNickname = 'zhoushan.peerName.1'
 export const emotes = Object.freeze({ wave: '挥手', clap: '鼓掌', cheer: '加油', bow: '谢谢' })
@@ -71,9 +72,11 @@ export function createRoomBook({
   const save = () => (persist = me.save())
   const known = (p) => !!p && !!p.key && me.list.get(p.key) === p.name
   const connected = (id) => roster.get(id)
+  const residence = createResidence({ net, send, known, connected, myDorm, now, onAlert, onChange })
   function expire() {
     let changed = false
     for (const p of roster.values()) {
+      if (residence.expire(p)) changed = true
       if (p.sent && p.sentUntil <= now()) {
         p.sent = null
         changed = true
@@ -91,6 +94,7 @@ export function createRoomBook({
     if (changed) onChange()
   }
   const clear = (p) => {
+    residence.drop(p)
     p.incoming = p.sent = p.invite = p.offered = null
     if (visiting === p.id) {
       visiting = ''
@@ -219,6 +223,7 @@ export function createRoomBook({
   }
   function visit(id, yes) {
     const p = connected(id)
+    if (yes && residence.active) return '请先离开合住房间。'
     if (!known(p) || p.muted || !p.invite || p.invite.until <= now()) {
       if (p) p.invite = null
       onChange()
@@ -261,6 +266,7 @@ export function createRoomBook({
     }
     const { token, yes } = data
     if (p.muted || !valid(token)) return
+    if (op.startsWith('room') || op === 'leaveRoom') return residence.receive(p, data)
     if (op === 'request') {
       expire()
       if (t - p.askAt < 3000 || p.incoming) return
@@ -290,6 +296,7 @@ export function createRoomBook({
     onChange()
   }
   return {
+    residence,
     sync,
     receive,
     expire,

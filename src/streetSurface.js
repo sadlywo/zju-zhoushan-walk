@@ -68,7 +68,7 @@ const declarations = `
 varying vec3 streetPosition;
 uniform sampler2D wearMap;
 uniform sampler2D rainSky;
-uniform float streetWet;
+uniform float streetWet, streetSnow;
 uniform float skyStrength;
 uniform vec2 showersAndTime;
 uniform mat3 skySpin;
@@ -94,6 +94,10 @@ const weather = `
     outgoingLight *= 1. + nearby * ((block-.5)*.117 - joint*.49 + (wear.r-.5)*.21);
   } else {
     outgoingLight *= 1. + nearby * ((wear.g-.5)*1.28+(wear.r-.5)*.23);
+  }
+  if(streetSnow>.004){
+    float frosting=smoothstep(.455,.665,wear.r*.62+wear.g*.38+joint*.11);
+    outgoingLight=mix(outgoingLight,outgoingLight*.75+vec3(.37,.4,.42)*skyStrength,frosting*streetSnow*.87);
   }
   if (streetWet>.001) {
     float wet = streetWet*(.65+.35*nearby);
@@ -129,6 +133,7 @@ export function streetMaterials(paving, sidewalk, asphalt) {
     wearMap: { value: wearAtlas() },
     rainSky: { value: null },
     streetWet: { value: 0 },
+    streetSnow: { value: 0 },
     skyStrength: { value: 1 },
     showersAndTime: { value: new T.Vector2() },
     skySpin: { value: new T.Matrix3() },
@@ -155,11 +160,12 @@ export function streetMaterials(paving, sidewalk, asphalt) {
   }
   return (scene, wetness = 0) => {
     const sky = scene.background
-    const { showers, elapsed } = climate(scene)
+    const { showers, elapsed, snow } = climate(scene)
+    common.streetSnow.value=snow.value
     common.showersAndTime.value.set(showers.value, elapsed.value)
     // A solid fallback colour has no environment sampler.
     const useSky = sky?.isTexture && !sky.isCubeTexture
-    common.streetWet.value = T.MathUtils.clamp(wetness, 0, 1)
+    common.streetWet.value = T.MathUtils.clamp(wetness, 0, 1)*(1-.8*snow.value)
     common.rainSky.value = useSky ? sky : null
     common.skyStrength.value = useSky ? scene.backgroundIntensity : 0
     common.skySpin.value.setFromMatrix4(spin.makeRotationY(scene.backgroundRotation.y))

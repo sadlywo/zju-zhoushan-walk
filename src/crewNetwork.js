@@ -1,5 +1,6 @@
 import Peer from 'peerjs'
-import { createCrewLink, parseCode, crewLimit, makeId } from './crewLink.js'
+import { createCampusLink, endpoint } from './campusLink.js'
+import { parseCode, crewLimit, makeId } from './crewLink.js'
 import peerNotice from '../node_modules/peerjs/LICENSE?raw'
 import packNotice from '../node_modules/peerjs-js-binarypack/LICENSE?raw'
 import rtcNotice from '../node_modules/webrtc-adapter/LICENSE.md?raw'
@@ -29,7 +30,7 @@ export function createCrewNetwork({ onEvent, onChange, notify = () => {} }) {
       <div class="crewDivider">或加入同学的房间</div>
       <label for="crewCode">房间码或邀请链接</label>
       <div class="crewEntry"><input id="crewCode" placeholder="输入 12 位房间码" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="320"><button class="crewPrimary" id="crewJoin">加入</button></div>
-      <p class="crewNote">仅在建房或加入后联网。跨设备使用 PeerJS 公共信令和 WebRTC，队友可能看到你的网络地址。只和可信的同学分享房间码。</p>
+      <p id="crewPrivacy" class="crewNote">仅在建房或加入后联网。跨设备使用 PeerJS 公共信令和 WebRTC，队友可能看到你的网络地址。只和可信的同学分享房间码。</p>
     </form>
     <div id="crewActive" hidden>
       <div class="crewKey"><div>房间码</div><strong id="crewRoom"></strong></div>
@@ -41,7 +42,7 @@ export function createCrewNetwork({ onEvent, onChange, notify = () => {} }) {
       <p id="crewCopied" role="status"></p>
       <div class="crewTop"><b>队伍成员</b><span id="crewCount"></span></div>
       <ul id="crewPeople"></ul>
-      <p class="crewNote">汽车停稳后，队友在车旁按 Y 申请搭乘，司机按 Y 同意或 U 拒绝，乘客按 E 下车。按 M 选体育馆或网球场，两人进入同一球类后点「匹配队友」。台球与游泳点「联机比赛」，进车按 Q 组队竞速。按回车聊天或邀请好友来寝室，手机可查看垂钓榜。去体育场可赛跑、散步和踢球。也能到 23 号码头按 E 登船，各自加入科考，或按 N 同接健身、撸猫主线。房主离开会解散队伍。</p>
+      <p class="crewNote">M4、轿车和 SUV 可坐四人。汽车停稳后，队友在车旁按 Y 申请搭乘，司机按 Y 同意或 U 拒绝，乘客按 E 下车。按 M 选体育馆或网球场，两人进入同一球类后点「匹配队友」。台球与游泳点「联机比赛」，进车按 Q 组队竞速。同一篮球场捡球后按 Y 约赛。按回车聊天或邀请好友合住，在手机「组队委托」一起接单。去体育场可赛跑、散步和踢球。也能到 23 号码头按 E 登船，各自加入科考，或按 N 同接健身、撸猫主线。直连房间随房主离开解散。常驻房间自动移交房主。</p>
       <button id="crewPlay" class="crewPrimary">回到游戏</button>
     </div>
     <button id="crewLeave" hidden>离开房间</button>
@@ -56,7 +57,7 @@ export function createCrewNetwork({ onEvent, onChange, notify = () => {} }) {
   name.value = '同学' + id.slice(-3)
   let memberNames = new Map(),
     previousHost = null
-  const network = createCrewLink({
+  const network = createCampusLink({
     id,
     onEvent,
     onChange,
@@ -69,22 +70,30 @@ export function createCrewNetwork({ onEvent, onChange, notify = () => {} }) {
   function render() {
     const { connected, pending, hostId, names, problem, transport } = network
     const leader = hostId === id
+    const relay = transport === 'relay'
+    const target = endpoint()
+    get('#crewPrivacy').textContent = target
+      ? '使用常驻服务 ' + target + '。仅与可信同学分享房间码。手机「云存档」可更换服务。'
+      : '跨设备使用 PeerJS 和 WebRTC，队友可能看到你的网络地址。手机「云存档」可配置常驻服务。'
     get('#crewSetup').hidden = connected || pending
     get('#crewActive').hidden = !connected
     get('#crewLeave').hidden = !connected && !pending
-    get('#crewLeave').textContent = pending ? '取消连接' : leader ? '解散房间' : '离开房间'
+    get('#crewLeave').textContent = pending ? '取消连接' : leader && !relay ? '解散房间' : '离开房间'
     toggle.classList.toggle('crewOn', connected)
     toggle.querySelector('span').textContent = connected ? '组队 ' + names.size : '组队'
     toggle.title = connected ? '查看队伍 · ' + names.size + ' 人（O）' : '联机组队（O）'
     status.dataset.alert = String(!!problem)
     if (!connected) {
       status.textContent = pending
-        ? '正在联系房主，请保持页面打开…'
+        ? relay
+          ? '正在连接校园服务，断线后会自动重试…'
+          : '正在联系房主，请保持页面打开…'
         : problem || '最多 ' + crewLimit + ' 人，共同探索舟山校区。'
       if (problem && !dialog.open) notify(problem)
     } else {
-      status.textContent =
-        transport === 'local'
+      status.textContent = relay
+        ? '常驻房间 · 房主离开后自动移交，空房间保留 24 小时。'
+        : transport === 'local'
           ? leader
             ? '当前只能从同一浏览器的其他标签页加入。'
             : '已通过同一浏览器连接。'
@@ -94,7 +103,7 @@ export function createCrewNetwork({ onEvent, onChange, notify = () => {} }) {
               ? '跨设备房间已开启，邀请同学加入。'
               : '已连接房主，正在同步校园。'
       get('#crewRoom').textContent = network.code
-      get('#crewInvite').disabled = transport !== 'rtc'
+      get('#crewInvite').disabled = !relay && transport !== 'rtc'
       get('#crewCount').textContent = names.size + ' / ' + crewLimit
       const list = get('#crewPeople')
       list.replaceChildren()
@@ -135,7 +144,13 @@ export function createCrewNetwork({ onEvent, onChange, notify = () => {} }) {
     network.join(code.value, name.value)
   }
   get('#crewLeave').onclick = () => {
-    if (network.hostId === id && network.peers.length && !confirm('解散后所有成员都会退出房间。确认解散吗？')) return
+    if (
+      network.transport !== 'relay' &&
+      network.hostId === id &&
+      network.peers.length &&
+      !confirm('解散后所有成员都会退出房间。确认解散吗？')
+    )
+      return
     if (network.hostId === id) code.value = ''
     network.leave()
     status.textContent = '已返回单人模式。'
@@ -165,7 +180,8 @@ export function createCrewNetwork({ onEvent, onChange, notify = () => {} }) {
     const field = document.querySelector('#fieldGames:not([hidden])')
     const current = field?.querySelector('.fgPlay:not([hidden])') && field.dataset.game
     link.search = '?start=' + (playingSport() || (field ? 'stadium' : 'harbor'))
-    link.hash = 'crew=' + network.code + (current ? '&event=' + current : '')
+    link.hash =
+      'crew=' + network.code + (network.transport === 'relay' ? '&relay=1' : '') + (current ? '&event=' + current : '')
     copy(link.href, '邀请链接')
   }
   window.addEventListener(
@@ -200,7 +216,10 @@ export function createCrewNetwork({ onEvent, onChange, notify = () => {} }) {
       if ((hud.inert && !playingSport()) || document.querySelector('dialog[open]')) return
       observer.disconnect()
       open()
-      status.textContent = '收到了组队邀请。确认房间码后，点击「加入」。'
+      status.textContent =
+        new URLSearchParams(location.hash.slice(1)).get('relay') && !endpoint()
+          ? '常驻房间邀请。请在手机「云存档」中配置同学使用的服务地址。'
+          : '收到了组队邀请。确认房间码后，点击「加入」。'
       get('#crewJoin').focus()
     }
     const observer = new MutationObserver(invitation)

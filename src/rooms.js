@@ -74,6 +74,7 @@ export function insideEntry(entry, x, z) {
   return Math.abs(x) < (entry.kind !== 'link' && z < -15.25 ? 2.22 : entry.half)
 }
 export function roomName(e, x, z, deck = false) {
+  if (e.zoneName) return e.zoneName(x, z)
   if (e.libraryLevel) return e.libraryLevel===4?'四楼自习室':'二楼共享大堂'
   if (e.kind==='makers')return Math.abs(z+e.d/2)<10?'海创空间':'空中连廊'
   if (e.kind==='maxwell')return z < -7?'咖啡吧台':'窗边座席'

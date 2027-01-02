@@ -52,12 +52,24 @@ function group(t) {
         visits.push([plan, name])
         return true
       },
+      share(plan, options) {
+        this.shared = options
+        this.plan = plan
+        this.events = []
+        return true
+      },
+      leaveShared() {
+        this.shared = null
+      },
+      updateShared(k, v) {
+        this.events.push([k, v])
+      },
     }
     book = createRoomBook({ net, myDorm, store, now: () => stamp, onAlert: (text) => alerts.push(text) })
     if (!host) net.host(name)
     else net.join(host.net.code, name)
     t.after(() => net.leave())
-    return { net, book, alerts, seen, visits, id: net.id }
+    return { net, book, alerts, seen, visits, dorm: myDorm, id: net.id }
   }
   return { client, store, advance: (n = 700) => (stamp += n) }
 }
@@ -99,6 +111,63 @@ test('Room messages use the roster nickname, limit text, respect mute and disapp
   assert.equal(b.book.history.length, 0)
   assert.equal(b.book.roster.size, 0)
 })
+test('Roommates explicitly join, keep private belongings private and share only activities and public furnishings', async (t) => {
+  const { client, advance } = group(t)
+  const host = client('路人'),
+    a = client('帆', host),
+    b = client('潮', host)
+  await flush()
+  assert.ok(a.book.residence.invite(b.id))
+  a.book.request(b.id)
+  await flush()
+  b.book.answer(a.id, true)
+  await flush()
+  assert.equal(a.book.residence.invite(b.id), '')
+  await flush()
+  const invite = b.book.roster.get(a.id).roomInvite
+  assert.ok(invite)
+  assert.deepEqual(invite.plan.placed, {})
+  assert.equal(invite.plan.cash, undefined)
+  assert.equal(b.book.residence.accept(a.id), '')
+  await flush()
+  assert.equal(b.dorm.shared.host, false)
+  assert.equal(a.dorm.shared, undefined)
+  assert.equal(a.book.residence.join(b.id), '')
+  await flush()
+  assert.equal(a.dorm.shared.host, true)
+  assert.equal(b.dorm.events[0][0], 'ready')
+  b.dorm.shared.change('read')
+  a.dorm.shared.change('wave')
+  await flush()
+  assert.deepEqual(a.dorm.events.at(-1), ['action', 'read'])
+  assert.deepEqual(b.dorm.events.at(-1), ['action', 'wave'])
+  b.dorm.shared.change('rug')
+  a.dorm.shared.change('lamp')
+  await flush()
+  for (const o of [a, b]) {
+    assert.ok(o.dorm.events.some(([id, on]) => id === 'rug' && on === true))
+    assert.ok(o.dorm.events.some(([id, on]) => id === 'lamp' && on === false))
+  }
+  assert.ok(!host.seen.some((e) => e.op?.startsWith('room')))
+  b.book.receive(a.id, { kind: 'friends', to: b.id, token: makeId(), op: 'roomAction', action: 'sleep' })
+  assert.ok(!b.dorm.events.some(([k, v]) => v === 'sleep'))
+  a.dorm.shared.onExit()
+  await flush()
+  assert.equal(b.dorm.shared, null)
+  assert.equal(a.book.residence.active, false)
+  advance(5000)
+  a.book.residence.invite(b.id)
+  await flush()
+  b.book.residence.accept(a.id)
+  await flush()
+  a.book.residence.join(b.id)
+  await flush()
+  b.net.leave()
+  await flush()
+  assert.equal(a.dorm.shared, null)
+  assert.equal(a.book.residence.active, false)
+})
+
 test('Guest-to-guest requests and dorm invitations require approval, expire and leave no furniture data on a third client', async (t) => {
   const { client, advance, store } = group(t)
   const host = client('船长'),

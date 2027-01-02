@@ -4,6 +4,24 @@ import { climate } from './nature.js'
 // phase, origin, strength and repeat interval. Keep rings inside their cell.
 export const waterWeather = /* glsl */ `
   uniform float showers, breeze, breezeTime, detailTier, twilight, mirrorWeight, overcast, horizonGlow;
+  uniform vec3 sunPath;
+  vec3 mirrorSurface(sampler2D img, vec2 uv, vec3 outside) {
+    vec2 border=min(uv,1.-uv);
+    float coverage=smoothstep(.0,.046,min(border.x,border.y));
+    vec3 reflection=texture2D(img,clamp(uv,.002,.998)).rgb;
+    if(detailTier>1.5){
+      vec2 blur=vec2(.00072,.00174)*(.7+2.*breeze+showers);
+      reflection=reflection*.5+.25*(texture2D(img,uv+blur).rgb+texture2D(img,uv-blur).rgb);
+    }
+    return mix(outside,reflection,coverage);
+  }
+  vec3 solarPath(vec2 slope,vec3 eye){
+    vec3 n=normalize(vec3(slope.x,1.,slope.y));
+    float c=max(0.,dot(reflect(-eye,n),sunPath));
+    vec3 tint=mix(vec3(1.,.92,.79),vec3(1.,.46,.165),horizonGlow);
+    return tint*(pow(c,38.)*.11+pow(c,310.)*1.12+pow(c,1420.)*2.21)
+      *(1.-overcast)*(1.-twilight);
+  }
   float rippleHash(vec2 p){
     vec3 a=fract(p.xyx*vec3(.1031,.11369,.13787));
     a+=dot(a,a.yzx+19.19);
@@ -44,21 +62,24 @@ export function weatherMirror(reflector, sea = false) {
   reflector.onBeforeRender = function (renderer, scene, camera) {
     const p = camera.position
     const q = uniforms.detailTier.value
+    const active = renderer.getRenderTarget()
+    const handheld = uniforms.handheld.value
     const enabled =
-      !renderer.getRenderTarget() && p.y > this.position.y && (sea ? q >= 2 && p.x + p.z > 760 && p.y < 124 : q >= 1)
+      (!active || active.isCoastalFrame) && p.y > this.position.y && (sea ? q >= 2 && p.x + p.z > 760 && p.y < 124 : q >= 1)
     uniforms.mirrorWeight.value = enabled ? 1 : 0
     if (!enabled) {
-      last = -Infinity
+      // A secondary mirror pass cannot invalidate the main camera's cache.
+      if (!active || active.isCoastalFrame) last = -Infinity
       return
     }
     const now = uniforms.t?.value ?? uniforms.elapsed.value
-    if (tier !== q) {
-      tier = q
-      const width = [0, 384, 736, 1040][q]
+    if (tier !== q + 4*handheld) {
+      tier = q + 4*handheld
+      const width = (handheld ? [0,288,464,672] : [0, 384, 736, 1040])[q]
       target.setSize(width, Math.round(width * 0.625))
       last = -Infinity
     }
-    if (now >= last && now - last < 1 / [1, 12, 24, 40][q]) return
+    if (now >= last && now - last < 1 / (handheld ? [1,7,12,18] : [1, 12, 24, 40])[q]) return
     last = now
     pass.call(this, renderer, scene, camera)
   }

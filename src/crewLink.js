@@ -2,7 +2,7 @@
 // and replaces, rather than trusts, sender IDs on game messages.
 export const crewLimit = 8
 const recipient = (data) => (data?.kind === 'friends' && typeof data.to === 'string' ? data.to : null)
-const version = 'zs-52-'
+const version = 'zs-60-'
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const valid = (id) => typeof id === 'string' && /^[A-HJ-NP-Z2-9]{12}$/.test(id)
 const member = (id) => version + 'player-' + id

@@ -63,7 +63,8 @@ export function createRoomFriends({
     confirmKey = ''
   const model = createRoomBook({ net, myDorm, onLine, onChange: change, onAlert })
   const attendees = () => [...model.roster.values()]
-  const hasRequests = () => attendees().filter((p) => p.incoming || p.invite).length
+  const hasRequests = () =>
+    attendees().filter((p) => p.incoming || p.invite || p.roomInvite || p.roomOffer?.accepted).length
   function attention() {
     const n = hasRequests()
     tabs[0].textContent = '小队频道' + (unread ? ' · ' + unread : '')
@@ -145,6 +146,14 @@ export function createRoomFriends({
             controls.push(button('enter', '参观寝室', 'rfGo', p.id), button('decline', '婉拒', '', p.id))
           } else if (p.offered) info += ' · 邀请已发送'
           else controls.push(button('invite', '邀请串门', 'rfGo', p.id))
+          if (p.roomInvite) {
+            info = '邀你合住 · 仅同步公共布置，离开即结束'
+            controls.push(button('moveIn', '接受合住', 'rfGo', p.id), button('noRoom', '不合住', '', p.id))
+          } else if (p.roomOffer) {
+            info = p.roomOffer.accepted ? '室友在等你 · 两分钟内会合' : '等待合住确认'
+            if (p.roomOffer.accepted) controls.push(button('joinRoom', '进寝室会合', 'rfGo', p.id))
+            controls.push(button('cancelRoom', '撤回合住', '', p.id))
+          } else if (!model.residence.active) controls.push(button('cohabit', '邀请合住', '', p.id))
           controls.push(forgetButton(p.key))
         } else if (!p.key) info += ' · 正在同步'
         else if (p.sent) info += ' · 已申请'
@@ -246,6 +255,15 @@ export function createRoomFriends({
     if (op === 'request') message = model.request(id)
     if (op === 'ok' || op === 'no') message = model.answer(id, op === 'ok')
     if (op === 'invite') message = model.invite(id)
+    if (op === 'cohabit') message = model.residence.invite(id)
+    if (op === 'cancelRoom') model.residence.cancel(id)
+    if (op === 'noRoom') message = model.residence.accept(id, false)
+    if (op === 'moveIn' || op === 'joinRoom') {
+      if (hud.inert || phone.framing) return (status.textContent = '请先退出当前活动。')
+      panel.close()
+      message = op === 'moveIn' ? model.residence.accept(id) : model.residence.join(id)
+      if (message) open('list')
+    }
     if (op === 'mute') model.mute(id)
     if (op === 'forget') {
       if (confirmKey === id) {

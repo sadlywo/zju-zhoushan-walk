@@ -15,6 +15,7 @@ export function createBodyMotion(root) {
     return bone
   }
   const chest = joint('chest'),
+    spine=joint('spine1'),
     neck = joint('neck'),
     head = joint('head')
   const palms = [1, -1].map((side) => {
@@ -22,7 +23,7 @@ export function createBodyMotion(root) {
     const digits = ['index', 'middle', 'ring', 'pinky', 'thumb'].map((name) =>
       [1, 2, 3].map((n) => joint(name + '_0' + n + suffix)),
     )
-    return { side, digits, wrist: joint('hand' + suffix), forearm: joint('forearm' + suffix) }
+    return { side, digits, wrist: joint('hand' + suffix), upper:joint('upperarm'+suffix),forearm: joint('forearm' + suffix) }
   })
   let active = false
   function reset() {
@@ -30,23 +31,36 @@ export function createBodyMotion(root) {
     for (const [bone, q] of original) bone.quaternion.copy(q)
     active = false
   }
-  function apply(phase, walk, run, grade = 0, turn = 0) {
+  function apply(phase, walk, run, grade = 0, turn = 0, time=0,attention) {
     reset()
     for (const [bone, q] of original) q.copy(bone.quaternion)
     active = true
     const swing = Math.sin(phase * Math.PI * 2)
     const uphill = Math.max(0, grade)
+    const inhale=.61*Math.sin(1.94*time)+.39*Math.sin(2.67*time+.44)
+    const chestLift=inhale*(.016-.008*walk)
+    const twist=walk*(.043+.057*run)*Math.sin(phase*Math.PI*2+.24)
+    const watch=attention?.yaw||0
+    const gaze=attention?.pitch||0
+    const landing=walk*Math.cos(phase*Math.PI*4-.65)
+    spine.rotateX(-chestLift+.034*run*walk+.015*landing*Math.abs(grade))
+    spine.rotateY(twist*.3+watch*.14)
     // Load shifts to the forward foot, while the head stays comparatively level.
-    const lean = walk * (0.041 * run + 0.13 * uphill)
-    chest.rotateX(lean)
+    const lean = walk * (0.053 * run + .136 * uphill-.045*Math.max(0,-grade))
+    chest.rotateX(lean-.37*chestLift+landing*.011)
+    chest.rotateY(twist*.7+watch*.18)
+    neck.rotateY(-twist*.47+watch*.25)
     chest.rotateZ(-0.026 * swing * walk)
     neck.rotateZ(0.018 * swing * walk)
-    neck.rotateX(-lean * 0.68)
-    head.rotateX(-lean * 0.2 + Math.abs(grade) * (0.086 + 0.044 * walk))
-    head.rotateY(-clamp(turn, -4, 4) * walk * 0.024)
-    for (const { side, digits, wrist, forearm } of palms) {
+    neck.rotateX(-lean * 0.68+chestLift*.77-gaze*.34)
+    head.rotateX(-lean * 0.2 + Math.abs(grade) * (0.11 + 0.065 * walk)-gaze*.66+chestLift*.57-.013*landing)
+    head.rotateY(-clamp(turn, -4, 4) * walk * 0.024-twist*.46+watch*.43)
+    head.rotateZ(.015*inhale-.022*watch)
+    for (const { side, digits, wrist, upper,forearm } of palms) {
       const step = side * swing
-      const curl = 0.082 + walk * (0.065 + 0.272 * run + 0.035 * step)
+      const curl = 0.118 + walk * (0.065 + 0.292 * run + 0.038 * step)
+      upper.rotateX(.072*walk*run*step+.041*step*Math.abs(grade))
+      upper.rotateZ(side*(.013*inhale+.021*walk*run))
       wrist.rotateZ(side * (0.055 + walk * (0.054 * step + 0.035 * run)))
       // A relaxed hand closes progressively toward the little finger.
       for (let i = 0; i < 4; i++) {

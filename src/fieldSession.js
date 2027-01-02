@@ -19,7 +19,8 @@ export function createFieldSession(net, notify = () => {}) {
   function change() {
     const host = net.connected ? net.hostId : null
     if (owner !== host) {
-      if (owner !== null || !authority()) {
+      const handoff = net.transport === 'relay' && owner && host
+      if (!handoff && (owner !== null || !authority())) {
         state = newField()
         intent = ''
         pending = 0

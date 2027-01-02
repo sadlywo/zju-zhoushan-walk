@@ -6,6 +6,7 @@ import { clearPath } from './encounters.js'
 import { moveWithCollisions } from './walker.js'
 import { classmates, directory, guides, socialBook, trio } from './socialCampusBook.js'
 import { registerStudent } from './socialCampusRoutes.js'
+import { socialFeed } from './socialFeed.js'
 import './socialCampus.css'
 
 const socialStudents = [...trio, ...classmates]
@@ -52,6 +53,7 @@ export function createSocialCampus(options) {
   let pinned,
     stampAt = -1
   const now = () => clock.s.hour
+  const circle = socialFeed(options, { dialog, book, activity, lookup, open, portrait, study: visitStudy })
   for (const daily of living.values()) daily.update(0, now(), pos, vehicles)
   function activity(c) {
     const daily = living.get(c.id)
@@ -61,7 +63,7 @@ export function createSocialCampus(options) {
   }
   function nearby(c, place = pos) {
     const actor = lookup.get(c.id)
-    if (!actor || actor.airborne || actor.action?.kind === 'fall') return false
+    if (!actor || actor.invited || actor.airborne || actor.action?.kind === 'fall') return false
     const point = actor.position
     return (
       Math.abs(point.y - place.y) < 0.8 &&
@@ -108,6 +110,7 @@ export function createSocialCampus(options) {
       '<div class="sfTabs">' +
       tabs.map((v, i) => button('tab' + i, v, i === tab ? 'selected' : '')).join('') +
       '</div>' +
+      circle.bar() +
       '<div class="sfList">' +
       groups[tab]
         .map((c) =>
@@ -128,6 +131,7 @@ export function createSocialCampus(options) {
         .join('') +
       '</div>' +
       '<footer>' +
+      button('feed', '校园动态 · 消息 ›', 'sfLight') +
       (book.canSave ? '每天首次回应增加好感，首次见面还有额外奖励。' : '浏览器禁止存储，退出后本次进度会丢失。') +
       '</footer>'
     )
@@ -213,6 +217,7 @@ export function createSocialCampus(options) {
       meet +
       '</div>' +
       schedule(c) +
+      circle.detail(c) +
       quest(c, near) +
       '<div class="sfChat">' +
       c.prompt +
@@ -292,6 +297,7 @@ export function createSocialCampus(options) {
   }
   function act(op) {
     if (op === 'close') return dialog.close()
+    if (op === 'feed') return circle.feed()
     if (op === 'back') return open()
     if (op.startsWith('tab')) {
       tab = +op.slice(3)
@@ -330,7 +336,8 @@ export function createSocialCampus(options) {
   function pet(id) {
     if (book.pet(id)) finish(trio[1])
   }
-  function update(dt, room, place, camera) {
+  function update(dt, room, place, camera, car) {
+    circle.update(dt, room, car)
     for (const daily of living.values()) daily.update(dt, now(), place, vehicles)
     const blue = friends[0]
     if (blue && book.state.bluebird.stage === 1) {
@@ -386,6 +393,7 @@ export function createSocialCampus(options) {
   }
   return {
     open,
+    feed: circle.feed,
     update,
     spot,
     interact: (spot) => open(spot.person),

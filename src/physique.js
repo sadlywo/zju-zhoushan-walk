@@ -40,7 +40,7 @@ function jacket(x, y, z, p) {
   // Shoulder seams carry the weight of the hood. Build the fabric up over
   // the deltoids without changing the attachment at the base of the neck.
   const shoulder = (p.shoulders - 282) * ease(a, 64, 185) * bell((y - 587) / 112)
-  const slope = 30 * ease(a, 98, 254) * ease(y, 468, 611)
+  const slope = 24 * ease(a, 98, 254) * ease(y, 468, 611)
   const hem = ease(y, -25, 46) * (1 - ease(y, 188, 327))
   const sling = ease(y,202,340) * (1-ease(y,404,552)) * ease(a,61,145)
   const folds = sling * (
@@ -50,10 +50,11 @@ function jacket(x, y, z, p) {
     4.1 * fold((y - 143 + .28 * a - 13 * sin(x * .03)) / 21) +
     2.4 * cos(.061 * x + .013 * y)
   )
-  const torsoX = x * (1 + (waist - 1) * fit) + s * (.62 * shoulder + folds * .64 * ease(a, 71, 148))
+  const taper=.042*bell((y-224)/122)
+  const torsoX = x * (1 + (waist - 1) * fit-taper) + s * (.69 * shoulder + folds * .64 * ease(a, 71, 148))
   // The original ribbing hung well below the hip. Raise the hem and its
   // pocket together, blending out before the embroidery and drawstrings.
-  const torsoY = y - slope + 53 * (1 - ease(y, 20, 345)) + 9 * hip * (1 - ease(a, 0, 182))
+  const torsoY = y - slope + 66 * (1 - ease(y, 20, 345)) + 8 * hip * (1 - ease(a, 0, 182))
   const torsoZ = z + (z + 34) * (depth - 1) * fit * lerp(.62, .28, front)
     + folds * (front * 2 - 1) + drape * chest * 5.4
   const t = (a - y + 811) * .5

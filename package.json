@@ -1,6 +1,6 @@
 {
   "name": "zju-zhoushan-walk",
-  "version": "5.2.0",
+  "version": "6.0.0",
   "description": "浙江大学舟山、西溪、华家池与之江校区 3D 漫游",
   "private": true,
   "type": "module",
@@ -10,11 +10,13 @@
     "preview": "vite preview",
     "offline": "npm run build && node tools/portable.mjs",
     "zhijiang": "npm run build && node tools/portable.mjs --zhijiang",
-    "test": "node --test"
+    "test": "node --test",
+    "server": "node server/node.mjs"
   },
   "dependencies": {
     "peerjs": "1.5.5",
-    "three": "0.180.0"
+    "three": "0.180.0",
+    "ws": "^8.23.4"
   },
   "devDependencies": {
     "vite": "7.3.8"

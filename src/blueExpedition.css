@@ -1,0 +1,184 @@
+#blueWorld .bwProjects,
+#blueWorld .bwAlbum {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 10px 0 18px;
+}
+#blueWorld .bwAlbum {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+#blueWorld .bwProjects button,
+#blueWorld .bwAlbum button,
+#blueWorld .bwAlbum > span {
+  display: block;
+  min-width: 0;
+  white-space: normal;
+  padding: 12px 8px;
+  border-radius: 12px;
+  font-size: 15px;
+  text-align: center;
+}
+#blueWorld .bwAlbum > span {
+  background: #67879026;
+  color: #b4c2c6;
+}
+#blueWorld .bwProjects small,
+#blueWorld .bwAlbum small {
+  display: block;
+  letter-spacing: normal;
+  font-size: 11px;
+  margin-top: 6px;
+  font-weight: 500;
+  opacity: 0.86;
+}
+#blueWorld .bwAlbum img {
+  display: block;
+  width: 100%;
+  margin: 0 auto 7px;
+  border-radius: 6px;
+}
+#blueWorld .bwFocus {
+  pointer-events: none;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(42vw, 54vh);
+  aspect-ratio: 1.4;
+  border: 1px solid #d9fffb55;
+}
+#blueWorld .bwFocus::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 28px;
+  aspect-ratio: 1;
+  border: 2px solid #d9fffbad;
+  border-radius: 6px;
+}
+#blueWorld .bwFocus i {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  border: solid #dcfffa;
+  border-width: 3px 0 0 3px;
+}
+#blueWorld .bwFocus i:nth-child(2) {
+  right: 0;
+  transform: rotate(90deg);
+}
+#blueWorld .bwFocus i:nth-child(3) {
+  right: 0;
+  bottom: 0;
+  transform: rotate(180deg);
+}
+#blueWorld .bwFocus i:nth-child(4) {
+  bottom: 0;
+  transform: rotate(-90deg);
+}
+#blueWorld:is(.bwOpen, .bwReport) .bwFocus,
+#blueWorld.bwBusy :is(.bwTop, .bwActions) {
+  display: none;
+}
+#blueWorld .bwChallenge {
+  position: absolute;
+  bottom: 8dvh;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(430px, 90vw);
+  padding: 18px 21px;
+  max-height: 86dvh;
+  overflow: auto;
+  touch-action: pan-y;
+}
+#blueWorld .bwChallenge p {
+  font-size: 15px;
+  margin: 9px 0 16px;
+}
+#blueWorld .bwChallenge strong {
+  font-size: 18px;
+}
+#blueWorld .bwChoices {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+#blueWorld .bwChoices button {
+  flex: 1 1 auto;
+  min-height: 42px;
+}
+#blueWorld .bwChoices output {
+  min-width: 86px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+#blueWorld .bwBand {
+  position: relative;
+  height: 18px;
+  border-radius: 8px;
+  background: #73879066;
+  margin: 18px 4px 21px;
+}
+#blueWorld .bwBand span {
+  position: absolute;
+  height: 100%;
+  background: #37c8a8;
+  border-radius: 3px;
+}
+#blueWorld .bwBand i {
+  position: absolute;
+  top: -6px;
+  width: 4px;
+  height: 30px;
+  background: #ffe19a;
+  border-radius: 4px;
+  box-shadow: 0 0 10px #0f383a99;
+  transform: translateX(-50%);
+}
+#blueWorld .bwVerdict {
+  color: var(--amber);
+  font-size: 13px;
+  min-height: 20px;
+  margin-top: 7px;
+  text-align: center;
+}
+#blueWorld .bwRecordRows {
+  margin: 14px 0;
+}
+#blueWorld .bwRecordRows > div {
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  align-items: center;
+  padding: 9px 4px;
+  border-top: 1px solid #b0e1da36;
+}
+#blueWorld .bwRecordRows span {
+  color: var(--pale);
+}
+@media (max-height: 718px) and (min-width: 601px) {
+  #blueWorld .bwMenu:has(.bwRecordRows) {
+    padding-block: 15px;
+    max-height: 94dvh;
+  }
+  #blueWorld .bwRecordRows > div {
+    padding-block: 5px;
+  }
+}
+@media (max-width: 600px) {
+  #blueWorld .bwProjects,
+  #blueWorld .bwAlbum {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #blueWorld .bwChallenge {
+    padding: 13px 14px;
+  }
+  #blueWorld .bwRecordRows {
+    font-size: 12px;
+  }
+}

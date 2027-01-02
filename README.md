@@ -1,6 +1,24 @@
 # 浙江大学校园漫游 · 之江、舟山、西溪与华家池
 
-**[在线玩舟山 v5.2](https://sadlywo.github.io/zju-zhoushan-walk/?start=south&v=52)　·　[大学生涯](https://sadlywo.github.io/zju-zhoushan-walk/?start=semester&v=52)　·　[海岸调查](https://sadlywo.github.io/zju-zhoushan-walk/?start=tide&v=52)**
+**[在线玩舟山 v6.0](https://sadlywo.github.io/zju-zhoushan-walk/?start=south&v=60)　·　[从大一报到](https://sadlywo.github.io/zju-zhoushan-walk/?start=career&v=60)　·　[楼宇导览](https://sadlywo.github.io/zju-zhoushan-walk/?start=explore&v=60)　·　[海洋科研](https://sadlywo.github.io/zju-zhoushan-walk/?start=research&v=60)　·　[联机](https://sadlywo.github.io/zju-zhoushan-walk/?start=crew&v=60)**
+
+## 舟山 6.0　从南门报到到图书馆授位
+
+按 **Tab** 或点右上角手机，打开「四年生涯」。每学年可以选 7 天或 15 天。大一入住、认识室友、选课、加入社团。以后每学年多开放一门专业课。去教学楼上课、图书馆交作业，回寝室过夜才会推进日期。每年至少到课一次并答完五道期末题才能结业，错过可以重修。手机里的「大学生涯」也保留了单独的短学期。
+
+| 南门社团招新 | 航次报告 |
+|---|---|
+| ![南门招新实机画面](docs/activities/booths60.jpg) | ![声呐与 CTD 记录](docs/activities/report60.jpg) |
+
+- [今日校园](https://sadlywo.github.io/zju-zhoushan-walk/?start=events&v=60)可参加招新、运动会和毕业照活动。四季影响景观和天气，遇到停课可在寝室上网课。去[通讯录](https://sadlywo.github.io/zju-zhoushan-walk/?start=contacts&v=60)约饭、自习、打网球或兜风。NPC 朋友圈和论坛是本地模拟。
+- [楼宇导览](https://sadlywo.github.io/zju-zhoushan-walk/?start=explore&v=60)可找楼梯、电梯、智海楼、实验工作站、寝室卫浴、商业街和西码头。知味馆排队取餐后，到门口归还餐盘。[新增 Blender 工程](models/ZhoushanSecond.blend)可用[构建脚本](tools/build_zhoushan_second.py)重建。
+- 选导师课题、航线和仪器，搭紫金港号完成实验。记录在船上生成，回东海实验室分析、提交并导出。还可直接玩[沉船](https://sadlywo.github.io/zju-zhoushan-walk/?start=wreck&v=60)、[牧场](https://sadlywo.github.io/zju-zhoushan-walk/?start=farm&v=60)、[潜水器](https://sadlywo.github.io/zju-zhoushan-walk/?start=sub&v=60)、[水下摄影](https://sadlywo.github.io/zju-zhoushan-walk/?start=photo&v=60)、[污染调查](https://sadlywo.github.io/zju-zhoushan-walk/?start=pollution&v=60)和[救援](https://sadlywo.github.io/zju-zhoushan-walk/?start=rescue&v=60)。
+- 大二起可以实习，大三结业后可答辩和登记去向。游戏内推免要求学业均分和科研报告各达到 75 分并通过实习。四学年、实习、科研、答辩和去向登记完成后，在「四年生涯」中参加典礼。
+- 按 **O** 创建直连房间。队友可在[组队委托](https://sadlywo.github.io/zju-zhoushan-walk/?start=contracts&v=60)一起接单，完成后各自领取报酬。回车打开好友列表邀请合住。汽车停稳后按 **Y** 逐一搭乘，M4、普通轿车和 SUV 可坐四人，双座跑车可带一人。乘客按 **E** 下车。
+- 同一篮球场按 **E** 捡球，按 **Y** 邀请参赛。开赛后 **Y** 传球、空格投篮或抢断。操场支持八人竞跑、散步和 4 对 4 足球。驾驶汽车按 **Q** 选择三站锦标赛，第三站双倍积分。
+- 「云存档」可直接导出、导入进度文件。公开网页默认使用本机存档和直连联机，没有启用公网常驻服务。[自托管与验证说明](docs/zhoushan-60.md)列出了可选的 Node 和 Cloudflare 运行方式。
+
+楼宇内部、商铺、学业规则和海洋读数均属游戏模拟。部分室内按楼层独立加载。项目与学校官方系统无关。
 
 **[舟山校区地标与 Blender 工程](docs/zhoushan.md)　·　[之江校区游玩指南与建模依据](docs/zhijiang.md)　·　[西溪与华家池游玩指南](docs/campuses.md)**
 
@@ -352,7 +370,7 @@
 
 ## 直接运行
 
-1. 直接打开[在线版](https://sadlywo.github.io/zju-zhoushan-walk/)，无需登录。需要 v5.2 离线版时，在本分支运行 `npm ci`、`npm run offline`，打开 `dist/ZJU-Zhoushan.html`。旧版发行附件仍保留原版内容。
+1. 直接打开[在线版](https://sadlywo.github.io/zju-zhoushan-walk/)，无需登录。需要 v6.0 离线版时，在本分支运行 `npm ci`、`npm run offline`，打开 `dist/ZJU-Zhoushan.html`。旧版发行附件仍保留原版内容。
 2. 使用支持 WebGL 2 的 Edge 或 Chrome。离线版双击文件即可打开。模型、天空和材质都已打包，可以离线运行。
 3. 先点「清朗」「砚川」「知夏」「沐晴」或「清月」选脸型，再选体型和「晴海」「松风」或「落樱」造型。点「预览走路」可以依次切换走路、跑步和站立。背包图标可取下或背上书包。拖动模型查看侧面，点头像回到近景。选择地图上的锚点，再点出发按钮。
 
@@ -515,7 +533,7 @@ npm run dev
 | `npm run offline` | 重新构建，并生成可直接双击的 `dist/ZJU-Zhoushan.html` |
 | `npm run zhijiang` | 生成常规离线版和根目录的 `浙江大学四校区漫游.html` 之江直达版 |
 
-在线版由 GitHub Pages 发布，使用 `gh-pages` 分支根目录。v5.2 源码在 [codex/zhoushan-52](https://github.com/sadlywo/zju-zhoushan-walk/tree/codex/zhoushan-52)。更新在线版时运行 `npm run build`，用 `dist` 中的静态文件更新发布分支，保留 `.nojekyll` 和 Three.js 许可。离线单文件 `ZJU-Zhoushan.html` 无需复制到发布分支。
+在线版由 GitHub Pages 发布，使用 `gh-pages` 分支根目录。v6.0 源码在 [codex/zhoushan-60](https://github.com/sadlywo/zju-zhoushan-walk/tree/codex/zhoushan-60)。更新在线版时运行 `npm run build`，用 `dist` 中的静态文件更新发布分支，保留 `.nojekyll` 和 Three.js 许可。离线单文件 `ZJU-Zhoushan.html` 无需复制到发布分支。
 
 ## 还原范围
 

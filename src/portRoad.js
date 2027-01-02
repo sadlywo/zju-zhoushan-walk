@@ -186,6 +186,7 @@ export function buildPortRoad({
           const [u, v] = at(s * (width / 2 + 2.86), m)
           if (u + v > 1042 || (u > -74 && u < 121 && v > 347 && v < 495)) continue
           if (road === avenue && Math.abs(u + 3) < 42) continue
+          if (road === avenue && u > 147 && u < 218 && v > 347) continue
           if (reserved.some(([a, b]) => Math.hypot(a - u, b - v) < 7.3)) continue
           if (Math.round(m / 14) % 3 === 0) lamp(u, v, angle - (s * PI) / 2)
           else {
@@ -204,7 +205,7 @@ export function buildPortRoad({
   // Set the gates behind the footway. Each driveway stops at the gate, so
   // the private industrial lots read separately from the two public routes.
   const yards = [
-    [avenue[0], -1, 329, 28],
+    [avenue[0], -1, 377, 28],
     [avenue[0], -1, 438, 36],
     [avenue[0], -1, 533, 53],
     [huifei[0], -1, 120, 38],

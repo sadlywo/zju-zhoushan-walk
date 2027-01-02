@@ -90,6 +90,52 @@
 .rrlevel button {
   flex: 1;
 }
+#roadRaceMenu .rrformats button {
+  padding-block: 9px;
+}
+.rrseries {
+  display: grid;
+  gap: 5px;
+  background: #e1efea;
+  color: #104e4b;
+  border-inline-start: 3px solid #359e8a;
+  margin: 10px 0 13px;
+  padding: 10px 14px;
+  border-radius: 0 12px 12px 0;
+}
+#roadRaceMenu .rrseries small {
+  font-size: 13px;
+  letter-spacing: 0;
+  font-weight: 500;
+  line-height: 1.56;
+}
+.rrcup {
+  margin: 12px 0;
+  font-size: clamp(12px, 1.8vw, 14px);
+  font-variant-numeric: tabular-nums;
+}
+.rrcup > div {
+  display: grid;
+  grid-template-columns: minmax(0, 2.4fr) repeat(4, minmax(38px, 1fr));
+  align-items: center;
+  padding: 9px;
+  border-bottom: 1px solid #d9e4df;
+  text-align: center;
+}
+.rrcup > div:first-child {
+  color: #567a7c;
+}
+.rrcup > div > :first-child {
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rrcup .rrself {
+  background: #daefe9;
+  color: #15605b;
+  border-radius: 9px;
+}
 #roadRaceMenu .rrroutes .selected,
 #roadRaceMenu .rrlevel .selected {
   background: #143c48;

@@ -160,6 +160,31 @@ test('Real GLB crew interpolate across ±π, equip independent outfits, board, h
   assert(Math.abs(head.x + 0.37) < 0.06 && head.y > 0.88 && head.y < 1.26, head.toArray())
   assert(relative('foot_L').z > head.z + 0.45)
   assert(relative('hand_R').z > head.z)
+  // Use real student armatures at all three assigned seats. Removing the
+  // front occupant must leave both rear poses in the same local positions.
+  for (const slot of [1, 2]) {
+    tick()
+    const seats = [null, null, null]
+    seats[slot] = 'a'
+    actors.seats(1 / 30, camera, 'z', vehicle, seats)
+    const rear = relative('head')
+    assert(rear.z < head.z - 0.62)
+    assert(slot === 1 ? rear.x > 0.26 : rear.x < -0.26)
+  }
+  const coupe = new T.Group(),
+    wheel = new T.Group(),
+    dummy = new T.Group()
+  coupe.name = 'traffic/M4'
+  wheel.name = 'Steering'
+  wheel.position.set(0.37, 0.825, 0.22)
+  dummy.name = 'Driver'
+  coupe.add(wheel, dummy)
+  scene.add(coupe)
+  actors.push('a', { ...sample, mode: 'ride', ride: 'm4', steer: 0.27 })
+  tick()
+  assert.equal(player.getObjectByName('Driver').visible, false)
+  assert.equal(player.getObjectByName('Steering').rotation.z, 0.27 * 2.18)
+  assert(relative('head').x > 0.25 && relative('head').y < 1.29)
   actors.push('a', sample)
   tick()
   assert(relative('head').y > 1.3)

@@ -315,6 +315,8 @@ export function makeKit(scene, sky, shared = null) {
     shapes.clear()
   }
   return {
+    scene,
+    roofMat,
     box,
     obstacle,
     mesh,

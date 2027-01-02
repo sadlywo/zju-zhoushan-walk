@@ -1,5 +1,6 @@
 import { Color, Vector3 } from 'three'
 import { local } from './kit.js'
+import { fieldPoint } from './stadium.js'
 import { launch } from './knockback.js'
 import { moveWithCollisions } from './walker.js'
 
@@ -42,14 +43,8 @@ const lakeside = [
   [186, 103],
   [222, 122],
 ]
-const back = [
-  [222, 122],
-  [186, 102],
-  [176, 28],
-  [127, -23],
-  [90, -202],
-  [98, -284],
-]
+const steps = [[98, -159], fieldPoint(-40, 60), fieldPoint(-40, 49)]
+const evening = [[222, 122], [186, 102], [176, 28], [127, -23], ...steps, fieldPoint(-24, 49)]
 
 const agenda = [
   [0, 'dorm', '宿舍休息'],
@@ -59,10 +54,19 @@ const agenda = [
   [14, 'library', '查阅资料', study],
   [17.5, 'sport', '社团训练', sports],
   [19, 'lake', '湖边散步', lakeside],
-  [22.5, 'dorm', '回寝室', back],
+  [21.25, 'track', '操场夜走', evening],
+  [
+    22.75,
+    'dorm',
+    '回寝室',
+    [...steps].reverse().concat([
+      [90, -203],
+      [98, -284],
+    ]),
+  ],
 ]
 
-export function makeDayRoute(entries, slot) {
+export function makeDayRoute(entries, slot, storm = false) {
   const stops = [],
     path = []
   let distance = 0,
@@ -75,28 +79,46 @@ export function makeDayRoute(entries, slot) {
   }
   const offset = (slot - 2) * 0.133
   for (const [hour, kind, activity, points] of agenda) {
-    const entry = entries.find((e) => e.kind === kind)
-    const where = entry?.name ?? '启真湖北岸'
-    const localPoint = (u, v) => (entry ? local(entry.x, entry.z, entry.rot, u, v) : [222 + u, 122 - v])
+    const studyIn = storm && hour >= 7 && hour < 12
+    const entry = entries.find((e) => e.kind === (studyIn ? 'dorm' : kind))
+    const where = entry?.name ?? (kind === 'track' ? '体育场' : '启真湖北岸')
+    const localPoint = (u, v) =>
+      kind === 'track' ? fieldPoint(20 + u, 49) : entry ? local(entry.x, entry.z, entry.rot, u, v) : [222 + u, 122 - v]
     const hall = localPoint(0, -2.5)
     if (previous) {
       append(previous)
-      points.forEach(append)
+      if (!studyIn) (storm && hour === 12 ? breakfast : points).forEach(append)
       append(hall)
     }
-    append(localPoint((slot - 2) * 2.12, -2.5))
+    append(localPoint((slot - 2) * (kind === 'canteen' ? 1.01 : 2.12), -2.5))
     const arrival = hour ? hour + offset : 0
     const depart = hour
       ? arrival - (hour === 8.5 ? 0.38 : Math.min(0.92, 0.38 + (distance - stops.at(-1).distance) / 700))
       : 0
-    stops.push({ where, activity, entry, distance, hour: arrival, depart, yaw: entry?.rot ?? 0 })
+    stops.push({
+      where,
+      activity: studyIn ? '停课 · 宿舍自习' : activity,
+      entry,
+      distance,
+      hour: arrival,
+      depart,
+      yaw: entry?.rot ?? 0,
+    })
     previous = hall
   }
   function timetable(now) {
     const hour = ((now % 24) + 24) % 24
     const i = stops.findLastIndex((s) => s.depart <= hour)
     const stop = stops[i]
-    if (hour >= stop.hour) return { ...stop, moving: false }
+    if (hour >= stop.hour) {
+      const queue = stop.activity === '吃午饭' && hour - stop.hour < 0.62
+      return {
+        ...stop,
+        activity: queue ? '午餐排队' : stop.activity,
+        yaw: queue ? stop.yaw - Math.PI / 2 : stop.yaw,
+        moving: false,
+      }
+    }
     const before = stops[i - 1].distance
     return {
       ...stop,
@@ -119,8 +141,9 @@ export function makeDayRoute(entries, slot) {
 
 // Join the existing pedestrian pool to share the student skeleton, rendering
 // budget, umbrella attachment, greeting, knockdown and recovery behaviour.
-export function registerStudent({ people, entries, colliders, surfaceHeight }, profile, slot) {
-  const route = makeDayRoute(entries, slot)
+export function registerStudent({ people, entries, colliders, surfaceHeight, today }, profile, slot) {
+  let storm = false,
+    route = makeDayRoute(entries, slot)
   const p = {
     name: profile.name,
     index: people.length,
@@ -155,6 +178,12 @@ export function registerStudent({ people, entries, colliders, surfaceHeight }, p
   }
   function update(dt, now, player, vehicles) {
     if (p.action || p.rejoin.length) return
+    const cancelled = today?.()?.kind === 'storm'
+    if (cancelled !== storm) {
+      storm = cancelled
+      route = makeDayRoute(entries, slot, storm)
+      previousHour = undefined
+    }
     const choice = route.timetable(now)
     const manual = previousHour === undefined || Math.abs(now - previousHour) > 0.1
     previousHour = now
@@ -202,7 +231,9 @@ export function registerStudent({ people, entries, colliders, surfaceHeight }, p
   }
   return {
     p,
-    route,
+    get route() {
+      return route
+    },
     update,
     wait,
     get activity() {

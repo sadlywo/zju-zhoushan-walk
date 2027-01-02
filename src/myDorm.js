@@ -14,6 +14,7 @@ import {
   tideGame,
 } from './dormPlan.js'
 import { dormScene } from './dormScene.js'
+import { actions as meetingActions, commonPlan } from './sharedResidence.js'
 import './myDorm.css'
 
 const button = (op, label, kind = '') =>
@@ -29,6 +30,7 @@ export function createMyDorm({
   scene,
   student,
   walker,
+  getOutfit,
   entries,
   life,
   notify,
@@ -55,6 +57,7 @@ export function createMyDorm({
     site,
     entry,
     guest,
+    shared,
     guestName,
     game,
     preview,
@@ -97,7 +100,7 @@ export function createMyDorm({
       entry = target
       key = uid
       stage ??= dormScene(scene, walker)
-      stage.bind(entry, site)
+      stage.bind(entry, site, getOutfit?.())
       layout()
     }
     return true
@@ -148,6 +151,9 @@ export function createMyDorm({
   }
   function stop() {
     active = false
+    const leave = shared?.onExit
+    delete walker.root.userData.roomPeer
+    shared = null
     game = preview = null
     layer.hidden = true
     panel.innerHTML = ''
@@ -161,6 +167,7 @@ export function createMyDorm({
       clearWalls()
     } else if (site) stage.arrange(current())
     student.flush()
+    leave?.()
   }
   function snapshot() {
     save.sync()
@@ -168,6 +175,7 @@ export function createMyDorm({
     return mine ? visitorPlan({ home: mine.address, placed: save.layout(mine) }) : null
   }
   function guestVisit(data, name = '队友') {
+    if (shared) return false
     if (active && guest) onExit()
     if (!data) return true
     if (active) return false
@@ -176,6 +184,81 @@ export function createMyDorm({
     guestName = String(name).slice(0, 20)
     open()
     return true
+  }
+  function share(data, options) {
+    if (active) return false
+    const plan = commonPlan(data)
+    if (!plan) return false
+    const site = findRoom(plan.home)
+    const hostBed = site.bed.number,
+      guestBed = site.room.beds.find((b) => b !== site.bed)?.number
+    if (!guestBed) return false
+    guest = plan
+    guestName = options.name
+    shared = {
+      ...options,
+      mine: 'idle',
+      peer: 'idle',
+      style: getOutfit?.(),
+      lamp: true,
+      rug: !!plan.placed.rug,
+      own: options.host ? hostBed : guestBed,
+      other: options.host ? guestBed : hostBed,
+      joined: Date.now(),
+      selfTime: 0,
+      otherTime: 0,
+      together: 0,
+    }
+    open()
+    if (!active) {
+      guest = shared = null
+      return false
+    }
+    walker.root.userData.roomPeer = options.id
+    return true
+  }
+  function updateShared(name, value) {
+    if (!active || !shared) return
+    if (name === 'ready') {
+      shared.ready = true
+      shared.peerStyle = value
+    }
+    if (name === 'action') {
+      shared.peer = value
+      shared.otherTime = 0
+    }
+    if (name === 'lamp') shared.lamp = value
+    if (name === 'rug') {
+      shared.rug = value
+      if (value) guest.placed.rug = propose(site, 'rug', guest.placed)
+      else delete guest.placed.rug
+      stage.arrange(current())
+    }
+    draw()
+  }
+  function sharedHome() {
+    const { mine, own, peer, other, name, ready, lamp, rug } = shared
+    const line = (person, bed, act) =>
+      '<span><b>' + person + '</b>　' + bed + ' 号床 · ' + meetingActions[act] + '</span>'
+    return (
+      '<h2>合住 · ' +
+      site.room.number +
+      ' 室</h2><div class="dormMates">' +
+      line('我', own, mine) +
+      (ready ? line(html(name), other, peer) : '<span>等 ' + html(name) + ' 从好友页进入寝室…</span>') +
+      '</div>' +
+      (ready
+        ? '<p class="dormCaption" id="sharedStudy"></p><div class="dormGrid">' +
+          button('wave', '向室友挥手') +
+          button(mine === 'read' ? 'idle' : 'read', mine === 'read' ? '放下书本' : '书桌自习', 'primary') +
+          button('lamp', lamp ? '关闭台灯' : '打开台灯') +
+          button('rug', rug ? '收起地毯' : '铺上地毯') +
+          button(mine === 'sleep' ? 'idle' : 'sleep', mine === 'sleep' ? '回到书桌' : '回自己床位') +
+          button('view:' + (mode === 'floor' ? 'life' : 'floor'), mode === 'floor' ? '房间全景' : '俯视房间') +
+          '</div>'
+        : '') +
+      '<small>仅本次合住 · 个人衣柜和床品不共享。任一方离开，恢复原寝室与布置。</small>'
+    )
   }
   function mates() {
     return site.room.beds
@@ -187,6 +270,7 @@ export function createMyDorm({
       .join('')
   }
   function home() {
+    if (shared) return sharedHome()
     const who = guest ? html(guestName) + '的寝室' : '我的寝室'
     const info =
       '<p class="dormCaption">' + entry.name + '　·　' + site.room.name + '　/　' + site.bed.number + ' 号床</p>'
@@ -333,6 +417,17 @@ export function createMyDorm({
   }
   function op(action) {
     if (action === 'exit') return onExit()
+    if (shared) {
+      if (!shared.ready) return
+      if (action === 'view:floor' || action === 'view:life') mode = action.slice(5)
+      else if (action === 'lamp' || action === 'rug') shared.change(action)
+      else if (Object.hasOwn(meetingActions, action)) {
+        shared.mine = action
+        shared.selfTime = 0
+        shared.change(action)
+      }
+      return draw()
+    }
     if (action.startsWith('view:')) {
       mode = action.slice(5)
       return draw()
@@ -415,7 +510,29 @@ export function createMyDorm({
   function update(dt, camera) {
     t += dt
     let action
-    if (section === 'life') {
+    if (shared) {
+      const s = shared
+      if (!s.ready && Date.now() - s.joined > 120000) return onExit()
+      s.selfTime += dt
+      s.otherTime += dt
+      if (s.mine === 'wave' && s.selfTime >= 1.75) {
+        s.mine = 'idle'
+        draw()
+      }
+      if (s.peer === 'wave' && s.otherTime >= 1.75) {
+        s.peer = 'idle'
+        draw()
+      }
+      if (s.mine === 'read') {
+        student.study(dt, false)
+        if (s.peer === 'read') s.together += dt
+      }
+      if (s.ready) {
+        const value = '今日学习 ' + Math.floor(student.s.study) + ' 秒 · 同桌专注 ' + Math.floor(s.together) + ' 秒'
+        const line = panel.querySelector('#sharedStudy')
+        if (line.textContent !== value) line.textContent = value
+      }
+    } else if (section === 'life') {
       const stamp = Math.floor(now() * 60)
       if (stamp !== prevHour) {
         panel.querySelector('.dormMates').innerHTML = mates()
@@ -452,10 +569,16 @@ export function createMyDorm({
       action = 'play'
     }
     if (section === 'result') action = 'play'
-    stage.animate(dt, now(), action, game, t)
-    stage.draw(camera, panel, section, mode)
+    stage.animate(dt, now(), action, game, t, shared)
+    stage.draw(camera, panel, section, mode, shared)
   }
   return {
+    share,
+    leaveShared: () => {
+      if (shared && active) onExit()
+    },
+    updateShared,
+    outfit: getOutfit,
     open,
     start,
     stop,

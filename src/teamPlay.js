@@ -97,6 +97,7 @@ export function teamPlay({ scene, walker, spawn, map, missions, notify }) {
       tuck: leap.tuck,
       compression: leap.compression,
       guest: carpool.guest,
+      passengers: carpool.passengers,
       ride: vehicle?.scooter ? 'scooter' : vehicle?.bike ? 'bike' : vehicle?.kayak ? 'kayak' : vehicle?.type,
       phase: vehicle?.phase ?? elapsed,
       steer: vehicle?.steer,

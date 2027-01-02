@@ -112,7 +112,7 @@
   margin-top: 8px;
 }
 body:has(#fleetGuide:not([hidden])) #badgeNotice {
-  top: max(162px, 21vh);
+  top: max(213px, 28vh);
 }
 #carpool .seatTag {
   color: #87ecd8;
@@ -147,6 +147,10 @@ body:has(#fleetGuide:not([hidden])) #badgeNotice {
   }
   #carpool .seatTag {
     display: none;
+  }
+  body.activity #carpool .seatTag {
+    display: inline;
+    padding: 3px;
   }
 }
 @media (max-height: 530px) and (orientation: landscape) {

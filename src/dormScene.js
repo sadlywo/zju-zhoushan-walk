@@ -4,6 +4,7 @@ import { local } from './kit.js'
 import { dress } from './appearance.js'
 import { createCampusPose } from './campusPose.js'
 import { createRiderRig } from './cycling.js'
+import { createGesture } from './gestures.js'
 import { findRoom, goods, roommate, slotOf } from './dormPlan.js'
 import { furnishing, dormMonitor, shower } from './dormFurniture.js'
 
@@ -32,6 +33,7 @@ function resident(parent, walker) {
   mixer.update(0)
   const rig = createCampusPose(body)
   const arms = createRiderRig(body)
+  let wave
   const hand = new T.Vector3(),
     pole = new T.Vector3(),
     side = new T.Vector3(-1, 0, 0),
@@ -42,7 +44,8 @@ function resident(parent, walker) {
     if (!action) return
     if (style !== undefined && style !== look) {
       look = style
-      dress(body, look % 3, { npc: true, face: look % 5, build: look % 3 })
+      if (typeof look === 'object') dress(body, look.look, { ...look, pack: false })
+      else dress(body, look % 3, { npc: true, face: look % 5, build: look % 3 })
     }
     const { bed, desk, twin } = site
     const sleeping = action === 'sleep',
@@ -55,9 +58,14 @@ function resident(parent, walker) {
       body.rotateX(-pi / 2)
     } else if (bath) position(body, { x: 0, z: -8.21 }, 0, 0.093, 0)
     else position(body, desk, -0.164, 0.016, twin ? 0.346 : 0.65, pi)
+    wave?.reset()
     arms.reset()
     rig.apply({ time: t, seated: !sleeping && !bath, seatHeight: 0.505, hold: action === 'read' ? 'book' : null })
     if (arms.bag) arms.bag.visible = false
+    if (action === 'wave') {
+      wave ??= createGesture(body)
+      wave.apply('wave', t)
+    }
     if (action === 'play' || bath) {
       for (const s of [-1, 1]) {
         const bone = (n) => arms.bones.get(n + (s === 1 ? '_L' : '_R'))
@@ -89,6 +97,7 @@ export function dormScene(scene, walker) {
   const light = new T.PointLight(0xffe9cb, 1.57, 3.78, 1.45)
   anchor.add(light)
   let site,
+    playerStyle,
     occupied,
     view,
     camera,
@@ -102,8 +111,9 @@ export function dormScene(scene, walker) {
     if (!art.has(id)) art.set(id, furnishing(id))
     return art.get(id)
   }
-  function bind(entry, current) {
+  function bind(entry, current, style) {
     site = current
+    playerStyle = style
     anchor.position.set(entry.x, entry.base, entry.z)
     anchor.rotation.y = entry.rot
     occupied = site.room.beds
@@ -152,16 +162,26 @@ export function dormScene(scene, walker) {
       }
     }
   }
-  function animate(dt, hour, action, game, t = 0) {
+  function animate(dt, hour, action, game, t = 0, shared) {
     elapsed += dt
     wash.root.visible = action === 'shower'
-    light.visible = !!action
+    light.visible = shared ? shared.lamp : !!action
     if (wash.root.visible) {
       wash.run(t)
       position(light, { x: 0, z: -8.21 }, 0, 2.18, 1.22)
     } else position(light, site.desk, 0, site.twin ? 1.93 : 1.57, 0.91)
-    player.show(site, action, t)
+    function display(loc, actor, self) {
+      if (self) actor.show(loc, shared.mine, shared.selfTime, shared.style)
+      else actor.show(loc, shared.ready && shared.peer, shared.otherTime, shared.peerStyle)
+    }
+    if (shared) display(site, player, shared.host)
+    else player.show(site, action, t, playerStyle)
     for (const { site: o, actor } of occupied) {
+      if (shared) {
+        if (shared.other === o.bed.number || shared.own === o.bed.number) display(o, actor, !shared.host)
+        else actor.group.visible = false
+        continue
+      }
       const mate = roommate(o, o.bed, hour)
       actor.show(o, mate.pose, elapsed + mate.i, mate.i)
     }
@@ -170,7 +190,7 @@ export function dormScene(scene, walker) {
   }
   const eye = new T.Vector3(),
     focus = new T.Vector3()
-  function draw(c, panel, section, mode) {
+  function draw(c, panel, section, mode, shared) {
     camera = c
     tab = section
     if (!oldLens) oldLens = c.fov
@@ -208,9 +228,16 @@ export function dormScene(scene, walker) {
     } else if (view === 'shower') {
       frame({ x: 0, z: -8.21 }, [0, 1.588, 2.31], [0, 1.327, -0.3], 71, 30)
     } else if (twin) {
-      frame({ x: room.side * 2.69, z: room.z }, [0, 2.132, 0], [room.side * 4.06, 1.041, 0], 61, 42)
+      frame(
+        { x: room.side * 2.69, z: room.z },
+        [0, 2.132, 0],
+        [room.side * 4.06, 1.041, 0],
+        shared ? 73 : 61,
+        shared ? 53 : 42,
+      )
     } else {
-      frame(origin, [0, 2.523, 3.332], [0, 1.116, -0.39], 74, 35)
+      const cx = shared ? 0.45 : 0
+      frame(origin, [cx, 2.523, 3.332], [cx, 1.116, -0.39], shared ? 97 : 74, shared ? 44 : 35)
     }
   }
   const cursor = new T.Vector2(),

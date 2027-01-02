@@ -7,6 +7,7 @@ import { privateSeat } from './quietRoom.js'
 import { chairs, machines } from './serviceRooms.js'
 import { drinks } from './serviceSession.js'
 import { updatePortrait } from './faces.js'
+import { dress } from './appearance.js'
 
 function part(parent, geometry, color, x, y, z) {
   const mesh = new T.Mesh(geometry, new T.MeshPhongMaterial({ color, shininess: 22 }))
@@ -176,7 +177,7 @@ export function serviceScene(scene, walker) {
   root.add(cup.root, box, load)
   root.visible = false
   scene.add(root)
-  let actor, entry, previous
+  let actor, entry, previous, partner
   const aim = new T.Vector3()
   function open(e) {
     entry = e
@@ -186,7 +187,7 @@ export function serviceScene(scene, walker) {
     if (actor) root.remove(actor.body)
     actor = null
   }
-  function view(camera, x, y, z, u, h, v) {
+  function view(camera, x, y, z, u, h, v, paired = false) {
     const portrait = camera.aspect < 0.94
     const zoom = portrait ? 1.36 : 1
     camera.position.set(u + (x - u) * zoom, h + (y - h) * zoom, v + (z - v) * zoom)
@@ -195,7 +196,7 @@ export function serviceScene(scene, walker) {
     const dist = camera.position.distanceTo(root.localToWorld(aim))
     camera.lookAt(aim)
     // Keep the subject beside the panel on desktop, above it on a phone.
-    const shift = (portrait ? 0.19 : 0.232) * 2 * dist * Math.tan((camera.fov * Math.PI) / 360)
+    const shift = (portrait ? 0.19 : paired ? 0.168 : 0.232) * 2 * dist * Math.tan((camera.fov * Math.PI) / 360)
     if (portrait) camera.translateY(-shift)
     else camera.translateX(Math.min(shift * camera.aspect, 0.46 * dist))
   }
@@ -205,8 +206,10 @@ export function serviceScene(scene, walker) {
     if(screen.visible)screen.position.set(-8.633+1.34*(1-T.MathUtils.smoothstep(time,0,.65)),0,-18.242)
     box.visible = ray.visible = load.visible = cup.root.visible = stream.visible = false
     if (actor) actor.body.visible = false
+    if (partner) partner.body.visible = false
     if (!previous) previous = { camera, fov: camera.fov }
-    const fov = camera.aspect < 0.94 ? 61 : 50
+    const paired = id==='study' && entry.libraryLevel===4 && walker.root.userData.studyBuddy && index!==4
+    const fov = paired ? (camera.aspect<.94?78:60) : camera.aspect < 0.94 ? 61 : 50
     if (camera.fov !== fov) {
       camera.fov = fov
       camera.updateProjectionMatrix()
@@ -228,7 +231,24 @@ export function serviceScene(scene, walker) {
         actor.body.add(cup.root)
       }
       actor.pose(time, study, lift, cup.root)
-      if (study && index===5) {
+      const buddy = walker.root.userData.studyBuddy
+      if (study && buddy && entry.libraryLevel === 4) {
+        if (!partner) {
+          partner = student(walker)
+          root.add(partner.body)
+          dress(partner.body,buddy.look,buddy)
+        }
+        const [u,v,angle]=librarySeats[[1,0,3,2,3][index]]
+        partner.body.visible=true
+        partner.body.position.set(u,.027,v)
+        partner.body.rotation.y=angle
+        partner.pose(time+.56,true,0,cup.root)
+        if(index===4) view(camera,x-1.23,1.86,z-1.37,x,1.03,z-.29)
+        else {
+          const cx=(u+x)*.5
+          view(camera,cx,2.89,z-Math.max(3.68,Math.min(4.95,4.8/camera.aspect)),cx,1.11,z-.17,true)
+        }
+      } else if (study && index===5) {
         const tall=camera.aspect<.94
         view(camera,x+(tall?.85:1.12),1.84,z+(tall?.92:1.02),x-.08,1.13,z-.41)
       } else if (study) {
@@ -282,6 +302,8 @@ export function serviceScene(scene, walker) {
     }
   }
   function close() {
+    if(partner)root.remove(partner.body)
+    partner=null
     root.visible = false
     if (actor) {
       root.add(cup.root)

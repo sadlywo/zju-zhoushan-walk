@@ -13,7 +13,7 @@ const bearing = (u, v, angle) => {
   return ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖'][(Math.round((a * 4) / Math.PI) + 8) % 8]
 }
 
-export function createFieldGames({ scene, net, pos, setPosition, notify, hud, walker }) {
+export function createFieldGames({ scene, net, pos, setPosition, notify, hud, walker,onFinish }) {
   const session = createFieldSession(net, notify)
   const pitch = createPitch(scene)
   const ui = document.createElement('section')
@@ -63,6 +63,7 @@ export function createFieldGames({ scene, net, pos, setPosition, notify, hud, wa
   const bar = (value) => {
     fill.style.transform = 'scaleX(' + MathUtils.clamp(value, 0, 1) + ')'
   }
+  let recorded=false
   let active = '',
     near = false,
     coords,
@@ -411,6 +412,8 @@ export function createFieldGames({ scene, net, pos, setPosition, notify, hud, wa
       }
     }
     const current = session.me
+    if(!current?.result)recorded=false
+    else if(active==='race'&&!recorded){recorded=true;onFinish?.(current.result)}
     pitch.draw(dt, session.state.ball, active === 'football' && current, near, session.state.members)
     drawHUD(current)
     if (!current || !active) return

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { Reflector } from 'three/addons/objects/Reflector.js'
 import { texture, random, PI, local, canvasMap } from './kit.js'
+import { seasonalGround } from './seasonNature.js'
 import { createForest } from './forest.js'
 import { createLandscape } from './landscape.js'
 import { placeLake, shadeLake } from './qizhenLake.js'
@@ -142,7 +143,7 @@ export function grounds(scene, kit, data, model = null) {
   }
   const flat = (color, map = null) => new T.MeshLambertMaterial({ color, map, side: T.DoubleSide })
   const lawn = texture('leafy_grass', 5.8)
-  const grass = flat(new T.Color(0.49, 0.95, 0.38), lawn)
+  const grass = seasonalGround(scene, flat(new T.Color(0.49, 0.95, 0.38), lawn))
   const paving = flat(new T.Color(1.68, 1.83, 2), texture('pavement_01', 3.1))
   const sidewalk = flat(0xd98877, texture('pavement_01', 2.7))
   const asphalt = flat(0x85858a, texture('asphalt_04', 6))
@@ -621,7 +622,7 @@ function mountains(scene, kit, map, boundary) {
   geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
   geo.computeVertexNormals()
   createForest(scene, heightAt)
-  kit.mesh(geo, new T.MeshLambertMaterial({ map, vertexColors: true }), false)
+  kit.mesh(geo, seasonalGround(scene, new T.MeshLambertMaterial({ map, vertexColors: true }), true), false)
   // Low-contrast urban edge beyond the perimeter roads.
   for (let i = 0; i < 68; i++) {
     let x = 502 + Math.floor(i / 17) * 45,

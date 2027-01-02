@@ -1,0 +1,223 @@
+#university {
+  width: min(618px, 95vw);
+  max-width: 96vw;
+  max-height: 89dvh;
+  overflow: auto;
+  border: 0;
+  border-radius: 22px;
+  color: #18384a;
+  background: #ecf2f4;
+  box-shadow: 0 25px 80px #021e355e;
+  font:
+    500 14px/1.68 'Microsoft Yahei',
+    system-ui,
+    sans-serif;
+  margin: auto;
+  padding: 0;
+  overscroll-behavior: contain;
+}
+#university::backdrop {
+  background: #081f3663;
+  backdrop-filter: blur(4px);
+}
+#university header {
+  display: flex;
+  align-items: center;
+  position: sticky;
+  inset: 0 auto auto;
+  z-index: 3;
+  gap: 8px;
+  color: white;
+  padding: 17px 22px;
+  background: linear-gradient(115deg, #14344c 12%, #056469 98%);
+}
+#university header > div {
+  flex: 1;
+}
+#university header small {
+  color: #c1e8e2;
+}
+#university h2,
+#university h3 {
+  line-height: 1.4;
+  margin: 0;
+  font-size: 23px;
+}
+#university h3 {
+  font-size: 17px;
+}
+#university main {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  max-width: 100%;
+}
+#university section,
+#university details,
+.uniYears {
+  padding: 17px;
+  background: #fff;
+  border: 1px solid #d8e6e9;
+  border-radius: 15px;
+}
+#university button {
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  line-height: 1.35;
+  min-height: 41px;
+  padding: 10px 13px;
+  color: #075d61;
+  background: #e0f0ee;
+  border-radius: 10px;
+  border: 0;
+}
+#university button.selected {
+  outline: 2px solid #137c76;
+  outline-offset: -2px;
+}
+#university header button {
+  color: white;
+  background: #ffffff20;
+}
+#university button.uniGo,
+#university button:hover {
+  background: #007671;
+  color: #fff;
+}
+#university p {
+  font-size: 14px;
+  margin: 7px 0;
+  color: #496777;
+}
+#university main > aside {
+  color: #793c10;
+  background: #fff0d3;
+  border-radius: 10px;
+  padding: 10px 13px;
+}
+#university textarea {
+  width: 100%;
+  padding: 14px;
+  border-radius: 10px;
+  border: 1px solid #c2d6da;
+  height: 102px;
+  font: inherit;
+}
+.uniCheck {
+  display: block;
+  margin: 4px 0;
+}
+.uniCheck.ok {
+  color: #00756c;
+  font-weight: 600;
+}
+.uniRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin-top: 13px;
+}
+.uniYears > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #556e76;
+  padding: 9px 0;
+}
+.uniYears > div + div {
+  border-top: 1px solid #e7f0f0;
+}
+.uniYears b {
+  min-width: 26px;
+  border-radius: 50%;
+  text-align: center;
+  font: 600 13px/26px system-ui;
+  background: #edf1f4;
+}
+.uniYears .current b,
+.uniSteps .current {
+  color: #fff;
+  background: #136377;
+}
+.uniYears span {
+  font-weight: 600;
+}
+.uniYears small {
+  margin-left: auto;
+}
+.uniYears .done,
+.uniSteps .done {
+  color: #058479;
+}
+.uniSteps {
+  display: flex;
+  gap: 3px;
+}
+.uniSteps span {
+  color: #657b82;
+  flex: 1;
+  background: #fff;
+  border-radius: 7px;
+  padding: 6px 2px;
+  text-align: center;
+}
+.uniChart {
+  align-self: center;
+  width: min(425px, 100%);
+  background: #113e4e;
+  border-radius: 14px;
+  fill: #e1f6f7;
+  font-size: 16px;
+}
+.uniProfiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.uniProfile {
+  background: white;
+  fill: #124056;
+  width: 100%;
+  font-size: 14px;
+  border-radius: 14px;
+}
+#university summary {
+  cursor: pointer;
+  font-weight: bold;
+}
+#university table {
+  width: 100%;
+  text-align: center;
+  margin-top: 8px;
+  font-variant-numeric: tabular-nums;
+}
+#university tr:nth-child(even) {
+  background: #f2f7f8;
+}
+@media (max-width: 540px) {
+  #university header {
+    padding: 14px 12px;
+  }
+  #university main {
+    padding: 9px;
+  }
+  #university section,
+  .uniYears {
+    padding: 12px;
+  }
+  .uniYears > div {
+    gap: 7px;
+    flex-wrap: wrap;
+  }
+  .uniProfiles {
+    grid-template-columns: 1fr;
+  }
+  #university button {
+    padding: 8px 11px;
+  }
+  #university h2 {
+    font-size: 19px;
+  }
+}

@@ -1,3 +1,4 @@
+import { crewLimit } from './crewLink.js'
 import { fieldPoint, runningLane, STRAIGHT } from './stadium.js'
 
 // Keep all three events in the same metres and axes as the painted oval and goals.
@@ -41,7 +42,7 @@ export function formation(state, player) {
   const same = state.members.filter((m) => m.game === 'football' && m.team === player.team)
   const row = same.indexOf(player)
   return {
-    u: -player.team * (row ? 5 : 1),
+    u: -player.team * (row ? (row >= 3 ? 10 : 5) : 1),
     v: [player.team > 0 ? 0 : 1.45, -3, 3][row] ?? 0,
     angle: player.team > 0 ? 0 : Math.PI,
   }
@@ -66,9 +67,10 @@ function remove(state, m) {
   }
 }
 function join(state, id, game) {
-  if (state.members.length >= 6 || !events.includes(game) || (game === 'race' && state.stage !== 'lobby')) return false
+  if (state.members.length >= crewLimit || !events.includes(game) || (game === 'race' && state.stage !== 'lobby'))
+    return false
   const group = state.members.filter((m) => m.game === game)
-  const slot = [0, 1, 2, 3, 4, 5].find((i) => group.every((m) => m.slot !== i))
+  const slot = lanes.findIndex((_, i) => group.every((m) => m.slot !== i))
   const m = { id, game, slot, age: 0 }
   state.members.push(m)
   if (game === 'football') {
@@ -318,7 +320,7 @@ export function validField(state) {
   if (!Array.isArray(b.score) || b.score.length !== 2 || !b.score.every((n) => Number.isSafeInteger(n) && n >= 0))
     return false
   if (![-1, 0, 1].includes(b.goal) || typeof b.owner !== 'string') return false
-  if (!Array.isArray(state.members) || state.members.length > 6) return false
+  if (!Array.isArray(state.members) || state.members.length > crewLimit) return false
   const ids = new Set(),
     slots = new Set()
   for (const m of state.members) {
@@ -330,7 +332,7 @@ export function validField(state) {
       ids.has(m.id) ||
       !Number.isInteger(m.slot) ||
       m.slot < 0 ||
-      m.slot > 5 ||
+      m.slot >= crewLimit ||
       slots.has(m.game + m.slot) ||
       !bounded(m.age, 30)
     )

@@ -87,7 +87,7 @@ export function shadeLake(lake) {
     vec3 reflection = mix(lowSky*(.91-.23*slope.y),vec3(.016,.043,.083),night);
     if(mirrorWeight>.5){
       vec2 ref = vUv.xy / vUv.w + slope*vec2(.009,.0235)*(.48+.52*fade);
-      reflection = texture2D(tDiffuse, clamp(ref,.001,.999)).rgb;
+      reflection = mirrorSurface(tDiffuse,ref,reflection);
     }
     float rays = pow(1. - abs(sin(a.x*8.+chop*2.7+t) * cos(a.y*6.-chop*1.7-t*.5)), 9.);
     vec3 bed = mix(vec3(.012,.108,.125), vec3(.076,.26,.194), shallow);
@@ -97,6 +97,7 @@ export function shadeLake(lake) {
     waterColor += drops.z*mix(vec3(.38,.45,.44),vec3(.042,.065,.091),night);
     float glint = smoothstep(.87,1.21,ripple+chop*.36)*fade;
     waterColor += glint * (.15 + .18*grazing) * (1.-night*.96)*(1.-showers*.79);
-    waterColor += reflection * vec3(.46,.61,.68) * (.36+.68*grazing);
+    waterColor += reflection * vec3(.52,.65,.72) * (.36+.74*grazing);
+    waterColor += solarPath(slope*.17,eye)*(.61+.39*fade);
     `).replace('blendOverlay( base.rgb, color )', 'waterColor')
 }

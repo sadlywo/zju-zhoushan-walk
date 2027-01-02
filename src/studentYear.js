@@ -1,7 +1,7 @@
 import {
   readTerm,
   schedule,
-  subjects,
+  currentCourses,
   question,
   answer,
   termEvent,
@@ -60,7 +60,7 @@ function chart(t) {
     '</div>'
   )
 }
-export function createStudentYear({ student, life, clock, changeWorld, travel, friendship, notify }) {
+export function createStudentYear({ student, life, clock, changeWorld, travel, friendship, notify, degree }) {
   const { s } = student
   const dlg = document.createElement('dialog')
   dlg.id = 'studentYear'
@@ -81,6 +81,13 @@ export function createStudentYear({ student, life, clock, changeWorld, travel, f
     const t = s.semester
     if (!t) {
       return (
+        (degree
+          ? panel(
+              '四年生涯',
+              '经历四季、实习、科研与毕业典礼。也可单独体验下方的短学期。',
+              button('career', s.program.started ? '继续四年生涯' : '进入四年生涯', 'primary'),
+            )
+          : '') +
         (s.diplomas.length ? transcriptView(s.diplomas[0]) : '') +
         panel(
           '新生报到',
@@ -149,7 +156,7 @@ export function createStudentYear({ student, life, clock, changeWorld, travel, f
       return panel(
         '04　选两门课，隔日轮换',
         '第一门在上午 09:00，第二门在下午 14:00。到教室可以直接快进到上课时间。',
-        subjects
+        currentCourses(s)
           .map((c, i) =>
             t.courses.includes(i) ? '<strong>已选 · ' + c.name + '</strong>' : button('course' + i, c.name),
           )
@@ -173,10 +180,10 @@ export function createStudentYear({ student, life, clock, changeWorld, travel, f
     return (
       panel(
         String(hour).padStart(2, '0') + ':00　' + name,
-        '教学楼 · 海洋物理教室　' +
+        (degree?.().closed ? '停课 · 寝室线上课堂　' : '教学楼 · 海洋物理教室　') +
           (lesson ? '待上课' : work ? '已到课，去图书馆完成作业。' : '作业已提交，今天的课程结束。'),
         lesson
-          ? button('lesson', '前往上课', 'primary')
+          ? button('lesson', degree?.().closed ? '进入线上课堂' : '前往上课', 'primary')
           : work
             ? button('work', '四楼写作业', 'primary')
             : button('plan', '查看明日课表'),
@@ -191,7 +198,8 @@ export function createStudentYear({ student, life, clock, changeWorld, travel, f
         t.club
           ? t.club + ' · ' + (t.visits.includes(i) ? '今天已打卡' : clubGoals[clubs.indexOf(t.club)])
           : '选一个社团，参加活动能提升人际分。',
-        button('club', t.club || '加入社团') +
+        (degree ? button('career', '四年生涯') + button('research', '导师课题') : '') +
+          button('club', t.club || '加入社团') +
           button('lab', '东海实验室') +
           button('ship', '紫金港号') +
           button('coast', '赶海调查'),
@@ -311,6 +319,7 @@ export function createStudentYear({ student, life, clock, changeWorld, travel, f
     if (e.kind === 'dhData' && x < -2.4 && z < -5 && z > -14) id = 'lab'
     else if (classroom) id = queued === 'mid' || queued === 'final' ? queued : 'lesson'
     else if (e.kind !== 'library' || id !== 'work' || e.libraryLevel !== 4) return
+    if (id === 'lesson' && degree?.().closed) return
     if (id !== 'lab' && !question(s, id)) return
     return { id: 'semester', action: id, name: examName[id] || '采集水柱剖面' }
   }
@@ -323,6 +332,14 @@ export function createStudentYear({ student, life, clock, changeWorld, travel, f
     const op = e.target.closest('button')?.dataset.year
     if (!op) return
     if (op === 'close') return dlg.close()
+    if (op === 'career' || op === 'research') {
+      dlg.close()
+      return degree().open(op)
+    }
+    if (op === 'lesson' && degree?.().closed && life.home) {
+      travel('meet')
+      return enter('lesson')
+    }
     if (student.sync()) return open()
     const t = s.semester,
       n = Number(op.slice(-1))
@@ -333,6 +350,7 @@ export function createStudentYear({ student, life, clock, changeWorld, travel, f
     } else if (!t) return open()
     else if (op === 'leave') {
       s.semester = null
+      s.program.active = false
       page = 'home'
       queued = null
     } else if (page === 'answer' && after === op) page = after
@@ -343,7 +361,8 @@ export function createStudentYear({ student, life, clock, changeWorld, travel, f
       t.met = n
       page = 'home'
     } else if (op === 'issue') t.card = true
-    else if (op.startsWith('course') && !t.courses.includes(n) && t.courses.length < 2) t.courses.push(n)
+    else if (op.startsWith('course') && currentCourses(s)[n] && !t.courses.includes(n) && t.courses.length < 2)
+      t.courses.push(n)
     else if (op.startsWith('clubpick') && !t.club) {
       t.club = clubs[n]
       termEvent(s, 'club')
@@ -352,6 +371,7 @@ export function createStudentYear({ student, life, clock, changeWorld, travel, f
       const q = question(s, page)
       const good = answer(s, page, token, n)
       if (good === undefined) return open()
+      if (page === 'lesson') degree?.().event('lesson')
       if (page === 'lesson' && t.met === 1 && t.attendance.length === 1) student.adjust(0, 4, 0)
       if (page === 'lesson' || page === 'work') student.study(page === 'lesson' ? 12 : 8, false)
       else student.adjust(-1, good ? 2 : 0, 1)

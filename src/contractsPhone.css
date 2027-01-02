@@ -1,0 +1,62 @@
+#jointWork {
+  color: #173447;
+  background: #f5f8f7;
+  border: 0;
+  border-radius: 22px;
+  padding: 20px;
+  width: min(91vw, 446px);
+  max-height: 90dvh;
+  font:
+    14px/1.6 system-ui,
+    sans-serif;
+  box-sizing: border-box;
+}
+#jointWork::backdrop {
+  background: #102c4694;
+}
+#jointWork h2 {
+  margin: 1px 0;
+  font-size: 22px;
+}
+#jointWork small {
+  color: #006960;
+}
+#jointWork header {
+  position: static;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+#jointWork article {
+  background: white;
+  border: 1px solid #dce7e6;
+  border-radius: 15px;
+  padding: 13px;
+  margin: 9px 0;
+}
+#jointWork p {
+  color: #426070;
+  margin: 7px 0;
+}
+#jointWork strong {
+  color: #0b755f;
+}
+#jointWork button {
+  background: #126965;
+  color: white;
+  padding: 9px 15px;
+  border: 0;
+  border-radius: 10px;
+  font-weight: bold;
+  margin: 4px 5px 1px 0;
+  cursor: pointer;
+}
+#jointWork button:hover {
+  background: #005049;
+}
+#jointWork [data-work='cancel'],
+#jointWork [data-work='close'],
+#jointWork [data-work='drop'] {
+  background: #e1ebf0;
+  color: #1d4053;
+}

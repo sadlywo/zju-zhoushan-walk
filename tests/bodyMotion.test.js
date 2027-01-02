@@ -9,6 +9,9 @@ import { dress } from '../src/appearance.js'
 import { libraryHeight } from '../src/librarySteps.js'
 import { createCampusPose } from '../src/campusPose.js'
 import { createBodyMotion } from '../src/bodyMotion.js'
+import { driverPose } from '../src/driverPose.js'
+import { driverSeat } from '../src/drivetrain.js'
+import { Group } from 'three'
 
 async function visitor(t) {
   // Preserve skinning, GLB, authored clips, joint frames and real tread heights.
@@ -32,6 +35,51 @@ async function visitor(t) {
   dress(walker.root, 0)
   return { scene, walker, root: walker.root, body: walker.root.getObjectByName('casual-walker') }
 }
+
+test('目光跟随镜头转向，回正后走跑恢复，换装不改变脚底和背包状态', async (t) => {
+  const { walker, root, body } = await visitor(t)
+  const eyes = root.getObjectByName('Eyes')
+  const inspect = (yaw) => walker.update(1 / 60, 0, 0, false, null, null, null, null, null, null, yaw, -0.23)
+  for (let i = 0; i < 27; i++) inspect(-0.8)
+  assert.ok(eyes.morphTargetInfluences[0] > 0.8)
+  for (let i = 0; i < 32; i++) inspect(0.8)
+  assert.ok(eyes.morphTargetInfluences[0] < -0.8)
+  const initial = body.geometry.attributes.position
+  const bag = root.getObjectByName('Daypack')
+  const first = bag.geometry
+  dress(root, 0, { wear: { bag: 'night', shoes: 'cider', hair: 'tail' } })
+  assert.equal(body.geometry.attributes.position, initial)
+  assert.notEqual(bag.geometry, first)
+  dress(root, 0)
+  assert.equal(bag.geometry, first)
+})
+
+test('M4 驾驶姿势根据转向盘角度及倾角调整双手位置，刹车换脚', async (t) => {
+  const { root } = await visitor(t)
+  const wheel = new Group(),
+    car = { type: 'm4', brake: false, speed: 0 }
+  wheel.position.set(0.37, 0.846, 0.223)
+  wheel.rotation.x = 0.235
+  const seat = driverSeat(car),
+    rig = driverPose(root)
+  const p = (name) => root.getObjectByName(name).getWorldPosition(new Vector3())
+  const hips = p('hips')
+  let first
+  for (const angle of [0, 0.72, -0.72]) {
+    wheel.rotation.z = angle
+    car.brake = angle < 0
+    rig.apply(seat, wheel, car, 0.25)
+    for (const side of [-1, 1]) {
+      const point = new Vector3(0.163 * side, 0.046, -0.007).applyQuaternion(wheel.quaternion).add(wheel.position)
+      const wrist = p(side < 0 ? 'hand_R' : 'hand_L')
+      assert.ok(wrist.distanceTo(point) < 0.133)
+    }
+    if (angle === 0) first = p('foot_R')
+    if (car.brake) assert.ok(first.distanceTo(p('foot_R')) > 0.058)
+    rig.reset()
+    assert.ok(hips.distanceTo(p('hips')) < 1e-6)
+  }
+})
 
 test('人物上下图书馆 28 级台阶时，鞋底不陷进踏步，骨盆连续越过级差', async (t) => {
   const { walker, root, body } = await visitor(t)

@@ -175,6 +175,7 @@ export function createStudentCard({ hud, notify, travel, sunrise, home, friendsh
       (s.food <= 20 || s.fatigue >= 80 ? note('体力偏低，奔跑会减速。先补充食物或回寝休息。') : '') +
       (s.bag.length ? btn('tab1', '餐袋有 ' + s.bag.length + ' 份可享用的食品　→', 'scWide') : '') +
       '<div class="scLinks">' +
+      go('wardrobe','校园衣橱','换装与购买')+
       go('books', '图书馆归架', '本轮 +¥' + nextPay(s)) +
       go('quiet', '单人静室', '东海实验室') +
       go('sport', '力量训练', '体育馆一楼') +

@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { loadModel } from './branches/landmarks.js'
+import { climate } from './nature.js'
 import { canvasMap, random } from './kit.js'
 
 export const districts = ['gates', 'library', 'courts', 'halls', 'living', 'innovation', 'heritage']
@@ -190,18 +191,22 @@ function revealRooms(glass) {
 
 // Use the existing full-resolution albedo as a shallow relief field. Derive
 // normals after instancing so rotated returns retain the true mortar scale.
-function relief(mat, strength) {
+function relief(mat, strength, weather) {
   const base = mat.onBeforeCompile
   mat.customProgramCacheKey = () => 'masonry-' + strength
   mat.onBeforeCompile = (shader,renderer) => {
     base.call(mat,shader,renderer)
-    const shared = 'varying vec2 vCourse;\n'
+    Object.assign(shader.uniforms,weather)
+    const shared = 'varying vec2 vCourse; varying vec3 vWeathering; uniform float snow,showers;\n'
     shader.vertexShader = shared + shader.vertexShader.replace('#include <begin_vertex>', `
       #include <begin_vertex>
       vCourse = vec2(5.);
+      vWeathering = vec3(0.);
       #ifdef USE_INSTANCING
         if (abs(normal.y)<.1 && dims.y>2.8) {
-          float worldY = (modelMatrix * instanceMatrix * vec4(position, 1.)).y;
+          vec3 stonePoint = (modelMatrix * instanceMatrix * vec4(position, 1.)).xyz;
+          float worldY = stonePoint.y;
+          vWeathering=vec3(stonePoint.x+stonePoint.z,worldY,1.);
           vCourse = vec2(worldY, (.5 - position.y) * dims.y);
         }
       #endif
@@ -210,7 +215,11 @@ function relief(mat, strength) {
       #include <map_fragment>
       float plinth = smoothstep(.08, 1.45, vCourse.x);
       float soffit = smoothstep(0., .72, vCourse.y);
-      diffuseColor.rgb *= mix(vec3(.61,.62,.58),vec3(1.),plinth) * (.74+.26*soffit);
+      float stain=texture2D(map,vWeathering.xy*vec2(.16,.034)).g;
+      float patina=mix(.948,1.066,smoothstep(.04,.54,stain));
+      float film=showers*vWeathering.z*soffit*(.08+.21*(1.-plinth)+.11*stain);
+      diffuseColor.rgb *= mix(vec3(.58,.61,.56),vec3(1.),plinth) * (.69+.31*soffit);
+      diffuseColor.rgb *= (1.-film)*mix(1.,patina,vWeathering.z);
     `).replace('#include <normal_fragment_maps>', `
       #include <normal_fragment_maps>
       float relief = dot(diffuseColor.rgb,vec3(.25,.6,.15)) * ${strength};
@@ -225,8 +234,17 @@ function relief(mat, strength) {
 
 export function coastalMaterials(kit) {
   revealRooms(kit.glass)
-  relief(kit.brick, .014)
-  relief(kit.stone, .007)
+  const weather=climate(kit.scene || kit)
+  relief(kit.brick, .014, weather)
+  relief(kit.stone, .007, weather)
+  if(kit.roofMat) kit.roofMat.onBeforeCompile=shader=>{
+    Object.assign(shader.uniforms,weather)
+    shader.fragmentShader='uniform float showers,snow;\n'+shader.fragmentShader.replace('#include <map_fragment>', `
+      #include <map_fragment>
+      diffuseColor.rgb*=1.-.28*showers;
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.67,.72,.79),snow*(.46+.48*smoothstep(.03,.16,diffuseColor.g)));
+    `)
+  }
 }
 
 // Soft occlusion under the stone plinths remains visible in the shade of a

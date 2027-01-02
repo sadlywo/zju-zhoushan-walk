@@ -187,7 +187,7 @@ function footPlant(model, side) {
 
 // First-person gestures use the same skinned arms as the full character.
 // Keep the head and backpack out of the camera, including when looking down.
-function firstPersonLimbs(root, scene, pattern) {
+export function firstPersonLimbs(root, scene, pattern) {
   const body = root.getObjectByName('casual-walker')
   const source = body.geometry
   const geo = new THREE.BufferGeometry()
@@ -266,7 +266,9 @@ export function createWalker(scene) {
     mixer.update(0)
   })
 
-  function update(dt, speed, heading, firstPerson, action, bike, ball, kayak, leap, surfaceHeight) {
+  let breath=0
+  const gaze={yaw:0,pitch:0,effort:0}
+  function update(dt, speed, heading, firstPerson, action, bike, ball, kayak, leap, surfaceHeight,yaw=heading,pitch=-.23) {
     root.visible = !firstPerson
     root.rotation.y = Math.PI - heading
     if (!mixer) return
@@ -319,8 +321,14 @@ export function createWalker(scene) {
     bank = damp(bank, clamp(turn, -5, 5) * motion * (0.008 + 0.019 * running), 10, dt)
     spine.rotateZ(bank)
     jumper.apply(leap?.lift ?? 0, tuck, compression)
+    breath+=dt*(1+running*.88)
+    const view=heading-yaw, side=Math.atan2(Math.sin(view),Math.cos(view))
+    const aim=onFoot?(1-running*.64)*(1-smoothstep(Math.abs(side),1.68,2.67)):0
+    gaze.yaw=damp(gaze.yaw,aim*clamp(side,-.92,.92),7.2,dt)
+    gaze.pitch=damp(gaze.pitch,aim*clamp(pitch+.23,-.37,.4),6.7,dt)
+    gaze.effort=damp(gaze.effort,action&&action.kind!=='wave'?1:running*.67,9,dt)
     if (onFoot) {
-      bodyMotion.apply(phase, motion, running, steps.grade, turn)
+      bodyMotion.apply(phase, motion, running, steps.grade, turn,breath,gaze)
       steps.apply(MODEL_SCALE)
     }
     if (
@@ -331,7 +339,7 @@ export function createWalker(scene) {
       left.solve(steps, phase, motion)
       right.solve(steps, phase + 0.5, motion)
     }
-    updatePortrait(root, dt, action?.kind === 'wave', 0.093 * (1 - motion))
+    updatePortrait(root, dt, action?.kind === 'wave', 0.117 * (1 - motion)-.15*gaze.effort,gaze)
     if (action) gesture.apply(action.kind, action.time, firstPerson)
     if (bike) cyclist.apply(bike.phase, bike.steer, bike.scooter)
     if (ball) shooter.apply(ball)

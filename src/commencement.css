@@ -1,0 +1,60 @@
+#graduating {
+  position: fixed;
+  inset: auto 0 3.2vh;
+  z-index: 30;
+  text-align: center;
+  color: #f2eacd;
+  pointer-events: none;
+}
+#graduating > div {
+  pointer-events: auto;
+  margin: auto;
+  width: min(90vw, 480px);
+  padding: 14px 12px;
+  background: linear-gradient(110deg, #0a2e40ee, #134452eb);
+  border: 1px solid #deb677;
+  border-radius: 14px;
+  box-shadow: 0 8px 40px #05132450;
+}
+#graduating :is(small, b, span) {
+  display: block;
+  margin-bottom: 4px;
+}
+#graduating b {
+  font-size: 23px;
+}
+#graduating small {
+  letter-spacing: 3px;
+}
+#graduating span {
+  font-size: 13px;
+  color: #dae8ee;
+}
+#graduating button {
+  font-size: 14px;
+  cursor: pointer;
+  background: #bceae520;
+  color: white;
+  padding: 11px 17px;
+  border-radius: 32px;
+  margin: 6px 4px 0;
+  border: 0;
+}
+#graduating [data-grad='progress'] {
+  background: #f6ce8d;
+  color: #0e2d40;
+  font-weight: 700;
+}
+#graduating button:disabled {
+  opacity: 0.55;
+}
+@media (max-height: 520px) {
+  #graduating > div {
+    margin-right: 2vw;
+    width: 235px;
+  }
+  #graduating small,
+  #graduating span {
+    display: none;
+  }
+}

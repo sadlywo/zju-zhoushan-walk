@@ -8,7 +8,9 @@
 }
 #islandPhone {
   width: min(389px, 95vw);
-  height: min(688px, 92dvh);
+  height: min(774px, 93dvh);
+  max-width: calc(100vw - 16px);
+  max-height: calc(100dvh - 16px);
   margin: auto;
   padding: 0;
   border: 5px solid #142a32;
@@ -30,7 +32,12 @@
   flex-direction: column;
 }
 #islandPhone main {
-  overflow: auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  touch-action: pan-y;
+  scrollbar-width: thin;
+  scrollbar-color: #8da9a3 transparent;
   flex: 1;
   padding: 5px 18px 24px;
   overscroll-behavior: contain;
@@ -81,7 +88,8 @@
   border-radius: 19px;
   background:
     radial-gradient(ellipse at 80% 148%, #417974 0 36%, transparent 36.5%),
-    radial-gradient(ellipse at 46% 133%, #235f61 0 37%, transparent 37.5%), linear-gradient(123deg, #103e49, #1a6267);
+    radial-gradient(ellipse at 46% 133%, #235f61 0 37%, transparent 37.5%),
+    linear-gradient(123deg, #103e49, #1a6267);
   color: white;
   margin-bottom: 20px;
 }
@@ -114,7 +122,7 @@
 }
 #islandPhone .phApps {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 9px 2px;
 }
 #islandPhone .phApps button {
@@ -125,6 +133,107 @@
   font-size: 13px;
   font-weight: 600;
   padding: 0;
+  touch-action: pan-y;
+}
+#islandPhone .phBrowse {
+  flex: none;
+  display: grid;
+  padding: 4px 16px 8px;
+  gap: 6px;
+  border-bottom: 1px solid #123d4414;
+}
+#islandPhone .phBrowse input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 38px;
+  border: 1px solid #d8ddd5;
+  border-radius: 13px;
+  padding: 0 12px;
+  background: #fffdf6;
+  color: #143e46;
+  font-size: 16px;
+  touch-action: manipulation;
+}
+#islandPhone .phBrowse input::placeholder {
+  font-size: 13px;
+  color: #627779;
+}
+#islandPhone .phCategories {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 2px;
+}
+#islandPhone .phBrowse button {
+  padding: 0;
+  height: 36px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #48605e;
+}
+#islandPhone .phBrowse button[aria-pressed='true'] {
+  background: #185f5b;
+  color: white;
+}
+#islandPhone .phBrowse + main {
+  padding: 10px 12px 24px;
+}
+#islandPhone .phBrowse + main .phBanner {
+  padding: 11px 16px;
+  margin: 0 3px 10px;
+}
+#islandPhone .phBanner[hidden] {
+  display: none;
+}
+#islandPhone .phBrowse + main .phBanner b {
+  font-size: 28px;
+}
+#islandPhone .phBrowse + main .phBanner button {
+  padding: 8px 12px;
+  gap: 0;
+}
+#islandPhone .phDirectory h3 {
+  display: flex;
+  align-items: center;
+  margin: 16px 6px 10px;
+  gap: 10px;
+  font-size: 13px;
+  color: #365853;
+  letter-spacing: 1px;
+}
+#islandPhone .phDirectory h3:first-child {
+  margin-top: 3px;
+}
+#islandPhone .phDirectory h3:after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: #1647451c;
+}
+#islandPhone .phDirectory .phApps button {
+  font-size: clamp(11px, 3.4vw, 13px);
+}
+#islandPhone .phApps button:focus-visible,
+#islandPhone .phBrowse button:focus-visible {
+  outline: 2px solid #237569;
+  outline-offset: 1px;
+}
+@media (max-height: 480px) {
+  #islandPhone header {
+    padding-block: 5px;
+  }
+  #islandPhone .phBrowse {
+    padding-block: 0 4px;
+    gap: 3px;
+  }
+  #islandPhone .phBrowse input {
+    height: 32px;
+  }
+  #islandPhone .phBrowse button {
+    height: 30px;
+  }
+  #islandPhone .phBrowse + main .phBanner {
+    padding: 5px 12px;
+  }
 }
 #islandPhone .phApps i {
   width: 46px;

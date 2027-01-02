@@ -1,0 +1,7 @@
+{
+  "name": "zhoushan-campus",
+  "main": "server/worker.mjs",
+  "compatibility_date": "2025-10-01",
+  "durable_objects": {"bindings": [{"name":"CAMPUS","class_name":"Campus"}]},
+  "migrations": [{"tag":"v1","new_sqlite_classes":["Campus"]}]
+}

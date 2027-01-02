@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { coastalRenderer } from './coastalRender.js'
 
 // Match Yuquan's automatic pixel budgets. The CSS size of controls and the
 // projection stay independent of the resolution of the WebGL drawing buffer.
@@ -23,10 +24,11 @@ export function createDisplay(canvas, pace) {
   const scene = new T.Scene()
   const camera = new T.PerspectiveCamera(56, 1, 0.19, 2700)
   const mobile = matchMedia('(pointer:coarse)').matches
+  const coastal = coastalRenderer(renderer, mobile)
   let preferred, scale, settle, seconds, frames, tier = 2
   function resize() {
     const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight)
-    preferred = pixelRatio(w, h, devicePixelRatio, mobile)*[.7,.86,1,1.25][tier]
+    preferred = pixelRatio(w, h, devicePixelRatio*(tier===3 ? 1.25 : 1), mobile)*[.7,.86,1,1][tier]
     scale = 1
     settle = 2
     frames = seconds = 0
@@ -58,10 +60,12 @@ export function createDisplay(canvas, pace) {
     frames = seconds = 0
   }
   function render(world=scene, view=camera) {
-    renderer.render(world, view)
+    if (world===scene && view===camera) coastal.render(world,view)
+    else renderer.render(world,view)
   }
   function quality(n,sun){
     tier=n
+    coastal.configure(n,sun)
     const size=(mobile?[768,1024,1536,2048]:[1024,1536,3072,4096])[n]
     if(sun.shadow.mapSize.x!==size){
       sun.shadow.map?.dispose()

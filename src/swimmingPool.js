@@ -1,4 +1,6 @@
 import * as T from 'three'
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import { swimStroke } from './swimmerMotion.js'
 import { canvasMap } from './kit.js'
 import { gymStage } from './gymStage.js'
 import { lanePose, raceLength, leagueLane } from './swimming.js'
@@ -223,7 +225,11 @@ function swimmer({ add, root }, team, cap) {
   oval(head, skin, 0, -0.132, -0.021, 0.015, 0.027, 0.023)
   const chain = []
   function segment(a, b, start, end, c) {
-    const g = new T.CylinderGeometry(start, end, 1, 16)
+    const g = new T.LatheGeometry([
+      new T.Vector2(end*.89,-.5),new T.Vector2(end,-.43),
+      new T.Vector2((start+end)*.527,-.08),new T.Vector2(start*1.06,.16),
+      new T.Vector2(start,.39),new T.Vector2(start*.92,.5),
+    ],16)
     const obj = add(g, mat(c), 0, 0, 0, rig)
     const d = V(),
       up = V(0, 1, 0)
@@ -246,7 +252,12 @@ function swimmer({ add, root }, team, cap) {
     oval(rig, team, shoulder.x, 0, shoulder.z, 0.073, 0.078, 0.082)
     const e = oval(rig, cap, 0, 0, 0, 0.05, 0.051, 0.05)
     const k = oval(rig, navy, 0, 0, 0, 0.056, 0.057, 0.057)
-    const hand = oval(rig, skin, 0, 0, 0, 0.043, 0.023, 0.087)
+    const finger=new T.SphereGeometry(1,8,6)
+    const digits=[finger.clone().scale(.041,.019,.066).translate(0,0,.045)]
+    // One continuous palm, staggered fingertips and an opposed thumb.
+    for(let i=0;i<4;i++)digits.push(finger.clone().scale([.009,.01,.009,.008][i],.01,[.042,.048,.045,.036][i]).translate((i-1.5)*.017,0,.116))
+    digits.push(finger.scale(.014,.015,.041).rotateY(.25*s).translate(s*.035,.005,.066))
+    const hand=add(mergeGeometries(digits),mat(skin),0,0,0,rig)
     const foot = oval(rig, skin, 0, 0, 0, 0.038, 0.036, 0.115)
     chain.push(
       segment(shoulder, elbow, 0.068, 0.047, team),
@@ -254,25 +265,14 @@ function swimmer({ add, root }, team, cap) {
       segment(hip, knee, 0.076, 0.054, navy),
       segment(knee, ankle, 0.052, 0.035, team),
     )
-    const bend = V(),
-      toward = V()
+    const toward = V(), axis=V(0,0,1)
     return (phase) => {
       const a = phase + (s > 0 ? PI : 0)
-      wrist.set(s * (0.198 + 0.11 * sin(a) ** 2), -0.35 * sin(a) - 0.054, -0.217 - 0.586 * cos(a))
-      toward.subVectors(wrist, shoulder)
-      const offset = Math.sqrt(Math.max(0.001, 0.302 ** 2 - toward.lengthSq() / 4))
-      toward.normalize()
-      bend.set(0.91 * s, 1.068, -0.084)
-      bend.addScaledVector(toward, -bend.dot(toward)).normalize()
-      elbow.lerpVectors(shoulder, wrist, 0.5).addScaledVector(bend, offset)
+      swimStroke(s,phase,shoulder,elbow,wrist,knee,ankle,toward)
       e.position.copy(elbow)
       hand.position.copy(wrist)
-      hand.position.z -= 0.052 * cos(a)
-      hand.position.y -= 0.039 * sin(a)
-      hand.rotation.x = -a
+      hand.quaternion.setFromUnitVectors(axis,toward)
       const kick = sin(3 * a)
-      knee.set(0.079 * s, 0.093 * kick - 0.04, 0.614)
-      ankle.set(0.096 * s, 0.16 * sin(3 * a - 0.67), 0.947)
       k.position.copy(knee)
       foot.position.copy(ankle)
       foot.position.z += 0.078
@@ -282,8 +282,11 @@ function swimmer({ add, root }, team, cap) {
   return (x, z, yaw, t, phase) => {
     body.position.set(x, waterY - 0.037 + 0.027 * sin(phase * 2), z)
     body.rotation.y = yaw
-    rig.rotation.z = 0.356 * cos(phase)
-    head.rotation.z = 0.67 * Math.max(0, -cos(phase)) + 0.06 * sin(t * 4)
+    rig.rotation.z = .412 * cos(phase-.24)
+    const breath=Math.max(0,cos(phase-.39))**2
+    head.rotation.z = 1.06*breath+.043*sin(t*4)
+    head.rotation.x= .049*breath-.108
+    head.position.y=.014+.049*breath
     for (const place of parts) place(phase)
     for (const update of chain) update()
   }

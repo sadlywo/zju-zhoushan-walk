@@ -2,6 +2,7 @@ import { roadCourses, raceClock, createHeat, bestRun } from './roadRaceCourse.js
 import { roadRaceScene } from './roadRaceScene.js'
 import { driving } from './traffic.js'
 import { createRaceRoom, gridPoint, gridSize, ranking, score } from './roadRaceRoom.js'
+import { heats, cupRoute, standings, cupBoard, cupBest, soloChampionship } from './roadRaceCup.js'
 import './roadRace.css'
 
 const eligible = (car) => car && !car.kayak && !car.bike && car.type !== 'bus'
@@ -88,6 +89,9 @@ export function createRoadRace({
     storage,
     chosen = 0,
     assist = true,
+    championship = false,
+    solo,
+    activeLeg = -1,
     driver
   try {
     storage = window.localStorage
@@ -106,16 +110,17 @@ export function createRoadRace({
       action = 'crew'
       message = '两至八人组队，同步起跑，按修正用时排名。'
       button = '联机组队'
-    } else if (online.room?.phase === 'race') {
+    } else if (online.room?.phase === 'race' || online.room?.phase === 'interval') {
       action = 'watch'
       message = '本房间竞速进行中，下一局可以加入。'
       button = '查看排名'
     } else if (online.isHost()) {
       message = '你是房主。队友可驾驶各自的车按 Q 报名。'
-      button = '创建联机赛'
+      button = championship ? '创建锦标赛' : '创建联机赛'
     } else if (online.room?.phase === 'lobby') {
       const state = online.room
       message =
+        (state.cup ? '三站锦标赛 · ' : '') +
         roadCourses[state.route].title +
         '　·　' +
         (state.assist ? '辅助' : '手动') +
@@ -124,7 +129,7 @@ export function createRoadRace({
         '/' +
         gridSize +
         ' 人'
-      button = '加入联机赛'
+      button = state.cup ? '加入锦标赛' : '加入联机赛'
     } else {
       message = '请房主先在码头竞速中选定路线并创建联机赛。'
       button = '等待房主'
@@ -169,7 +174,7 @@ export function createRoadRace({
     const road = roadCourses[room.route]
     const ready = room.rows.length >= 2
     menu(
-      '<h2>发车区　' +
+      (room.cup ? '<h2>锦标赛发车区　' : '<h2>发车区　') +
         room.rows.length +
         ' / ' +
         gridSize +
@@ -180,6 +185,7 @@ export function createRoadRace({
         '　·　' +
         road.gates.length +
         ' 个检查点</p>' +
+        (room.cup ? cupDescription(room.cup.first) : '') +
         '<div class="rrroster">' +
         roster(room, true) +
         '</div>' +
@@ -194,10 +200,52 @@ export function createRoadRace({
         '</div>',
     )
   }
+  function cupDescription(first) {
+    const course = roadCourses[first].title.slice(0, 2)
+    const next = roadCourses[1 - first].title.slice(0, 2)
+    return (
+      '<div class="rrseries"><b>' +
+      course +
+      '　→　' +
+      next +
+      '　→　' +
+      course +
+      '决赛</b><small>前三名获 12 / 9 / 7 分，决赛双倍。同分先比夺冠次数，再比累计用时。退赛不参与总冠军评选。</small></div>'
+    )
+  }
+  function cupResult(state, me) {
+    const cup = state.cup,
+      complete = state.phase === 'complete'
+    const sorted = standings(state.rows)
+    const winner = sorted.find((p) => !p.retired)
+    const next = cup.leg + 1
+    const label = complete ? (next < heats ? '提前结算' : '锦标赛总成绩') : '锦标赛 · 第 ' + next + ' 站'
+    const hint = complete
+      ? winner
+        ? '总冠军　' + winner.name + '　·　' + winner.points + ' 分'
+        : '本届无人完赛'
+      : '下一站　' + roadCourses[cupRoute(cup, next)].title + ' · ' + Math.ceil(online.interval()) + ' 秒后重新列队'
+    const own = me?.history?.[cup.leg]
+    menu(
+      '<h2>' +
+        label +
+        '</h2><div class="rrsummary"><strong>' +
+        hint +
+        '</strong></div>' +
+        cupBoard(state.rows, net.id) +
+        (own ? '<p>本站第 ' + own[0] + ' 名 · 修正用时 ' + raceClock(own[1]) + '</p>' : '') +
+        (complete && next < heats ? '<p>在赛人数不足两人，本届按已完成的分站结算。</p>' : '') +
+        '<div class="rrfoot">' +
+        entry('back', !complete && me && !me.retired ? '退出锦标赛' : '返回漫游') +
+        (complete ? entry('choose', '竞速菜单', 'rrprimary') : '<span>下站统一倒计时发车</span>') +
+        '</div>',
+    )
+  }
   function resultBoard() {
     const state = online.room
     const finished = state.phase === 'complete'
     const me = online.mine()
+    if (state.cup && (finished || state.phase === 'interval')) return cupResult(state, me)
     const winner = ranking(state.rows).find((p) => p.state === 'finished')
     const title = finished ? '联机竞速成绩' : me?.state === 'finished' ? '冲线成功' : '实时排名'
     const hint = finished
@@ -224,8 +272,10 @@ export function createRoadRace({
           ? '<p>用时 ' + raceClock(me.t) + '　·　完美穿门 ' + me.perfect + ' 次　·　复位 ' + me.resets + ' 次</p>'
           : '') +
         '<div class="rrfoot">' +
-        entry('back', '返回漫游') +
-        entry('choose', finished ? '再来一局' : '竞速菜单', 'rrprimary') +
+        entry('back', state.cup && me ? '退出锦标赛' : '返回漫游') +
+        (state.cup && me
+          ? '<span>等待其他车手完成分站</span>'
+          : entry('choose', finished ? '再来一局' : '竞速菜单', 'rrprimary')) +
         '</div>',
     )
   }
@@ -238,7 +288,9 @@ export function createRoadRace({
             page,
             state?.id,
             state?.phase,
-            state?.rows.map((r) => [r.id, r.state, r.passed].join('-')).join(' '),
+            state?.cup?.leg,
+            Math.ceil(online.interval()),
+            state?.rows.map((r) => [r.id, r.state, r.passed, r.retired].join('-')).join(' '),
             page === 'score' && state?.phase === 'race'
               ? ranking(state.rows)
                   .map((r) => r.id)
@@ -254,13 +306,15 @@ export function createRoadRace({
     panel.scrollTop = scroll
   }
   function closeMenu() {
-    if (page === 'lobby') online.leave()
+    if (page === 'lobby' || (page === 'score' && online.room?.cup && online.room.phase !== 'complete')) online.leave()
+    solo = null
+    activeLeg = -1
     page = ''
     panel.close()
   }
   function joinTeam() {
     if (car !== rides.vehicle || hasPassenger()) return closeMenu()
-    const ok = online.isHost() ? online.host(chosen, assist, car.name) : online.join(car.name)
+    const ok = online.isHost() ? online.host(chosen, assist, car.name, championship) : online.join(car.name)
     if (!ok) return choose()
     page = 'lobby'
     redraw()
@@ -272,7 +326,11 @@ export function createRoadRace({
     const me = online.mine()
     if (page === 'lobby' && !panel.open) return closeMenu()
     if (page === 'lobby' && online.enrolled && state?.phase === 'lobby') return redraw()
-    if (page === 'lobby' && me?.state === 'racing') {
+    if (page === 'score' && state?.cup && online.enrolled && !panel.open) return closeMenu()
+    if (
+      (page === 'lobby' || (page === 'score' && state?.id === scoreId && state?.cup && activeLeg !== state.cup.leg)) &&
+      me?.state === 'racing'
+    ) {
       chosen = state.route
       assist = state.assist
       return start(state.rows.findIndex((p) => p.id === net.id))
@@ -315,8 +373,10 @@ export function createRoadRace({
   }
   function choose() {
     page = 'pick'
+    solo = null
     const road = roadCourses[chosen]
     const record = bestRun(storage, road, car.sport ? car.type + '-sport' : car.type, assist).best
+    const championshipRecord = championship ? cupBest(storage, chosen, assist, car.type) : null
     const cards = roadCourses
       .map((r, i) =>
         entry(
@@ -329,7 +389,12 @@ export function createRoadRace({
     menu(
       '<h2>南门 → 惠民桥码头</h2><p>' +
         car.name +
-        '　·　单人挑战或联机竞速</p><div class="rrroutes">' +
+        '　·　单人挑战或联机竞速</p><div class="rrlevel rrformats">' +
+        entry('sprint', '单站竞速', championship ? '' : 'selected') +
+        entry('cup', '三站锦标赛', championship ? 'selected' : '') +
+        '</div>' +
+        (championship ? cupDescription(chosen) : '') +
+        '<div class="rrroutes">' +
         cards +
         '</div><div class="rrlevel">' +
         entry('guided', '辅助驾驶', assist ? 'selected' : '') +
@@ -341,10 +406,18 @@ export function createRoadRace({
           : 'W / S 前进与倒车，A / D 转向，空格刹车。手机用摇杆，黄色箭头提示弯前减速。') +
         '</p>' +
         '<p>每道门前，穿门键亮绿时按 Q 或点按一次，穿过后减 0.8 秒。复位加 3 秒。按 Esc 退赛。</p>' +
-        '<div class="rrfoot"><span>最佳用时<b>' +
-        (record ? raceClock(record) : '暂无记录') +
+        '<div class="rrfoot"><span>' +
+        (championship ? '锦标赛最高积分' : '最佳用时') +
+        '<b>' +
+        (championship
+          ? championshipRecord
+            ? championshipRecord.points + ' 分'
+            : '暂无记录'
+          : record
+            ? raceClock(record)
+            : '暂无记录') +
         '</b></span>' +
-        entry('start', '单人发车', 'rrprimary') +
+        entry('start', championship ? '单人锦标赛' : '单人发车', 'rrprimary') +
         '</div>' +
         teamEntry(),
     )
@@ -365,6 +438,10 @@ export function createRoadRace({
   }
   function end(message, finished = false) {
     if (page === 'race' && !finished) online.leave()
+    if (!finished) {
+      solo = null
+      activeLeg = -1
+    }
     page = ''
     heat = driver = null
     strip.hidden = true
@@ -395,6 +472,8 @@ export function createRoadRace({
   }
   function start(slot = -1) {
     page = slot < 0 ? 'single' : 'race'
+    const cup = slot < 0 ? solo?.cup : online.room?.cup
+    activeLeg = cup?.leg ?? -1
     panel.close()
     if (car !== rides.vehicle || !canOpen() || hasPassenger()) return end('每辆赛车限一位驾驶员')
     // A direct launch also boards the M4. Its normal parking tip would cover
@@ -406,7 +485,7 @@ export function createRoadRace({
     if (!restoreAt(0, slot)) return
     get('.rrstandings').hidden = slot < 0
     get('.rrstandings').open = slot >= 0 && innerWidth > 840 && innerHeight > 640
-    text(get('.rrtop span'), slot < 0 ? '码头竞速' : '联机竞速')
+    text(get('.rrtop span'), cup ? '锦标赛 ' + (cup.leg + 1) + ' / ' + heats : slot < 0 ? '码头竞速' : '联机竞速')
     if (slot >= 0) heat.state.count = Math.max(0, -online.elapsed())
     graphics ??= roadRaceScene(scene)
     graphics.show(heat.state.road)
@@ -418,6 +497,38 @@ export function createRoadRace({
   function recover() {
     const s = heat?.recover()
     if (s != null) restoreAt(s)
+  }
+  function soloResults(s) {
+    if (!solo.finish(s, driver)) return end('本轮成绩未能记录')
+    const cup = solo.cup,
+      complete = cup.leg === heats - 1
+    const ranked = standings(solo.rows),
+      me = ranked.find((p) => p.id === '0')
+    const best = complete ? cupBest(storage, cup.first, assist, car.type, me) : null
+    end('', true)
+    menu(
+      '<h2>单人锦标赛　' +
+        (complete ? '总成绩' : '第 ' + (cup.leg + 1) + ' 站') +
+        '</h2>' +
+        '<div class="rrsummary"><strong>总排名第 ' +
+        (ranked.indexOf(me) + 1) +
+        '　·　' +
+        me.points +
+        ' 分</strong><span>' +
+        raceClock(me.total) +
+        '</span></div>' +
+        cupBoard(solo.rows, '0') +
+        '<p>本站 ' +
+        raceClock(s.result) +
+        '　·　对手为本车级别的模拟成绩。</p>' +
+        (best ? '<p>个人最佳 ' + best.points + ' 分　·　' + raceClock(best.total) + '</p>' : '') +
+        '<div class="rrfoot">' +
+        entry('back', complete ? '留在码头' : '退出锦标赛') +
+        (complete
+          ? entry('choose', '竞速菜单', 'rrprimary')
+          : entry('advance', '下一站 · ' + roadCourses[cupRoute(cup, cup.leg + 1)].title, 'rrprimary')) +
+        '</div>',
+    )
   }
   function finish() {
     const s = heat.state
@@ -434,6 +545,7 @@ export function createRoadRace({
       s.assist,
       s.result,
     )
+    if (solo) return soloResults(s)
     const diff = s.result - s.rival.total
     end()
     menu(
@@ -586,7 +698,16 @@ export function createRoadRace({
       closeMenu()
       return net?.open?.()
     }
-    if (op === 'start') return start()
+    if (op === 'advance') {
+      if (!solo?.advance()) return
+      chosen = cupRoute(solo.cup)
+      return start()
+    }
+    if (op === 'start') {
+      solo = championship ? soloChampionship(chosen) : null
+      return start()
+    }
+    if (op === 'cup' || op === 'sprint') championship = op === 'cup'
     if (op === 'quit') return end('已退出码头竞速')
     if (op === 'pulse') return heat?.pulse()
     if (op === 'recover') return recover()
