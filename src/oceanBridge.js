@@ -25,7 +25,7 @@ export const bridgePoints = {
 }
 export const booth = { x: 29.35, z: -38.91 }
 export function bridgeRoom(e, p) {
-  if (!e || Math.abs(p.y - e.base) > 0.26 || Math.abs(p.x - e.x) > e.half || p.z > e.z || p.z < e.z - e.d) return
+  if (!e || !Number.isFinite(p.x+p.y+p.z) || Math.abs(p.y - e.base) > 0.26 || Math.abs(p.x - e.x) > e.half || p.z > e.z || p.z < e.z - e.d) return
   return { e, x: p.x - e.x, z: p.z - e.z }
 }
 export function bridgeSpot(room, pos) {

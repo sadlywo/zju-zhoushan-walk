@@ -583,6 +583,7 @@ async function start() {
   }
   function nearbyActivity() {
     if (campus || mode === 2 || rides.vehicle || deck || basketball.playing || leap.airborne) return
+    if (life?.collecting) return
     if (!room && nearInstructor(pos)) return {id:'instructor',name:'请教林老师'}
     if (!room && canBoard(pos.x,pos.z)) return {id:'zijin',name:team?.session.count?'登船加入队友':'驾驶紫金港号'}
     if (!room && Math.hypot(pos.x-CHOIR.x,pos.z-CHOIR.z) < 3.6)

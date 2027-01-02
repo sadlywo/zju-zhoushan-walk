@@ -33,7 +33,7 @@ export function serviceSpot(room) {
   const { e, x, z } = room
   const offer = (id, name, index = 0) => ({ id, service: true, name, index, e })
   const go = (id, name) => ({ id, name, point: serviceStarts[id].slice(1) })
-  if (e.kind === 'library' && Math.abs(x) < 2.1 && z < -1.46 && z > -13.5) return offer('books', '勤工助学 · 图书归架')
+  if (e.kind === 'library' && !e.libraryLevel && Math.abs(x) < 2.1 && z < -1.46 && z > -13.5) return offer('books', '勤工助学 · 图书归架')
   if (e.kind === 'market') {
     if (z > -3.96 && z < -0.65 && (x > 2 || x < -5.18)) return offer('shop', '购买食品')
     if (x > 0 && z < -13.45 && z >= -16.21) return offer('coffee', '库迪小站 · 点咖啡')

@@ -261,6 +261,9 @@ export function createCampusLife({
     update,
     draw,
     interact,
+    get collecting() {
+      return action?.type === 'item'
+    },
     get label() {
       return action?.label
     },

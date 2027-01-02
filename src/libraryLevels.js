@@ -32,7 +32,7 @@ export function libraryFloor(e, level) {
 }
 
 export function libraryAt(entry, pos) {
-  if (!entry || !Number.isFinite(pos.y)) return
+  if (!entry || !Number.isFinite(pos.x+pos.y+pos.z)) return
   const [x, z] = local(0, 0, -entry.rot, pos.x - entry.x, pos.z - entry.z)
   if (Math.abs(x) >= entry.half || z < -18.9 || z > -0.6) return
   for (const n of [2, 4]) {
