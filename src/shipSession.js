@@ -1,3 +1,5 @@
+import { responsible, swapDuty, validRecommendations } from './shipWatch.js'
+import { crewLimit } from './crewLink.js'
 import { newCruise, tickCruise, applyOrder, stations } from './expedition.js'
 import { topSpeed } from './voyageMotion.js'
 
@@ -49,6 +51,9 @@ export function createShipSession(net) {
     aboard = false,
     owner = null,
     members = []
+  const recommendations = new Map()
+  const permitted = (id, type) =>
+    members.includes(id) && (type === 'begin' || type === 'vote' || responsible(members, type, state) === id)
   let inputs = neutral,
     timer = 0,
     timeout = 0,
@@ -57,11 +62,12 @@ export function createShipSession(net) {
   const pilots = () => members.includes(net.id) && captain === net.id
   function broadcast() {
     if (!net.connected || !authority()) return
-    net.send({ kind: 'ship', state, captain, members })
+    net.send({ kind: 'ship', state, captain, members, votes: members.map((id) => recommendations.get(id) ?? -1) })
   }
   function roster(id, active) {
     if (active === members.includes(id)) return
     members = active ? [...members, id] : members.filter((who) => who !== id)
+    recommendations.clear()
     if (!members.includes(captain)) {
       captain = members[0] ?? null
       inputs = neutral
@@ -73,6 +79,7 @@ export function createShipSession(net) {
     const next = net.connected ? net.hostId : null
     if (next !== owner) {
       owner = next
+      recommendations.clear()
       inputs = neutral
       members = aboard ? [net.id] : []
       captain = aboard ? net.id : null
@@ -98,12 +105,43 @@ export function createShipSession(net) {
   }
   function accept(id, order) {
     if (!members.includes(id) || !order || order.revision !== state.revision) return
-    if (order.type === 'handover') {
+    const { type, value } = order
+    if (typeof type !== 'string' || !permitted(id, type)) return
+    if (type === 'vote') {
+      if (
+        state.phase !== 3 ||
+        state.progress !== 1 ||
+        permitted(id, 'answer') ||
+        !Number.isInteger(value) ||
+        !stations[state.index]?.choices[value] ||
+        recommendations.get(id) === value
+      )
+        return
+      // A vote cannot change the active revision or
+      // invalidate a recorder's answer already travelling over the network.
+      recommendations.set(id, value)
+      broadcast()
+      return
+    }
+    if (type === 'handover' || type === 'assign') {
       if (id !== captain || members.length < 2) return
-      captain = members[(members.indexOf(id) + 1) % members.length]
+      if (type === 'handover') members.push(members.shift())
+      else if (!swapDuty(members, value)) return
+      captain = members[0]
+      timeout = 0
       inputs = neutral
       state.revision++
-    } else if (!applyOrder(state, order, id === captain)) return
+    } else {
+      if (!applyOrder(state, order, id === captain)) return
+      // Larger crews rotate the working stations after each report, without
+      // forcing a change of course or helmsman.
+      if (type === 'resume' && members.length > 4 && stations[state.index]) {
+        // Give all eight members a working role within four stations.
+        const shift = members.length === 8 ? 2 : 1
+        members.push(...members.splice(1, shift))
+      }
+    }
+    recommendations.clear()
     broadcast()
   }
   function command(type, value) {
@@ -117,13 +155,19 @@ export function createShipSession(net) {
       if (id !== net.hostId || msg.kind !== 'ship' || !validState(msg.state) || !Array.isArray(msg.members)) return
       const ids = msg.members
       if (
-        ids.length > 6 ||
-        ids.some((who) => typeof who !== 'string' || who.length > 30) ||
-        (ids.length ? !ids.includes(msg.captain) : msg.captain !== null)
+        ids.length > crewLimit ||
+        new Set(ids).size !== ids.length ||
+        ids.some((who) => typeof who !== 'string' || who.length > 30 || (who !== net.id && !net.peers.includes(who))) ||
+        (ids.length ? ids[0] !== msg.captain : msg.captain !== null) ||
+        (msg.votes !== undefined && !validRecommendations(msg.votes, ids, msg.state, stations[msg.state.index]))
       )
         return
       state = msg.state
-      members = ids
+      members = ids.slice()
+      recommendations.clear()
+      msg.votes?.forEach((v, i) => {
+        if (v >= 0) recommendations.set(ids[i], v)
+      })
       captain = msg.captain
       awaiting = aboard && !members.includes(net.id)
       return
@@ -159,6 +203,15 @@ export function createShipSession(net) {
     receive,
     change,
     update,
+    can(type) {
+      return !awaiting && permitted(net.id, type)
+    },
+    get members() {
+      return members.slice()
+    },
+    get votes() {
+      return members.map((id) => recommendations.get(id) ?? -1)
+    },
     get state() {
       return state
     },

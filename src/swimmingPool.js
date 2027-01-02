@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { canvasMap } from './kit.js'
 import { gymStage } from './gymStage.js'
-import { lanePose, raceLength } from './swimming.js'
+import { lanePose, raceLength, leagueLane } from './swimming.js'
 
 const { sin, cos, PI } = Math,
   waterY = 0.561,
@@ -15,8 +15,11 @@ const white = 0xe4f1ef,
 const sides = [-1, 1],
   V = (...p) => new T.Vector3(...p)
 
-function hall(stage) {
+function hall(stage, league) {
   const { box, tube, lit, sign, stamp } = stage
+  const count = league ? 8 : 4
+  const halfLane = (lane * 4) / count
+  const centres = Array.from({ length: count }, (_, i) => (i * 2 + 1 - count) * halfLane)
   const tile = 0xc6dcdf
   box(tile, 0, 0.021, 0, 12.4, 0.03, 37)
   box(0xe2eaeb, 0, 3.67, 0, 12.54, 0.16, 37)
@@ -60,8 +63,7 @@ function hall(stage) {
     box(navy, s * 5.026, 0.653, 0, 0.181, 0.014, 25.12)
     for (let i = 0; i < 311; i++) box(tile, 5.026 * s, 0.665, -12.41 + i * 0.08, 0.175, 0.012, 0.045)
     box(0xe3d69f, 4.857 * s, 0.655, 0, 0.132, 0.022, 25.08)
-    for (const n of [-3, -1, 1, 3]) {
-      const x = n * lane
+    for (const [index, x] of centres.entries()) {
       box(navy, x, 0.053, 10.62 * s, 1.05, 0.037, 0.138)
       box(navy, x, 0.316, 12.496 * s, 0.16, 0.593, 0.05)
       box(steel, x, 0.922, 13.218 * s, 0.197, 0.542, 0.41)
@@ -69,7 +71,7 @@ function hall(stage) {
       box(white, x, 1.188, 13.148 * s, 0.608, 0.154, 0.809)
       box(0x2c6893, x, 1.273, 13.148 * s, 0.61, 0.033, 0.811)
       for (let j = 0; j < 6; j++) box(0x6ba8c8, x, 1.294, 13.259 * s + 0.032 * j * s, 0.548, 0.011, 0.016)
-      const number = String((n + 5) / 2)
+      const number = String(index + 1)
       sign(number, 'LANE', x, 0.943, 12.974 * s, 0.295, 0.315, s > 0 ? PI : 0, '#145379')
     }
     for (let j = -2; j <= 2; j++) box(0x90b8bd, 0, 0.652, s * (15.56 + j), 9.66, 0.009, 0.014)
@@ -97,10 +99,10 @@ function hall(stage) {
   box(0x60c8d8, 0, 0.047, 0, 9.642, 0.02, 24.94)
   for (let i = 0; i < 25; i++) box(0x91d3d8, 0, 0.06, i - 12, 9.614, 0.004, 0.022)
   for (let j = -24; j <= 24; j++) box(0x99d8de, 0.2 * j, 0.061, 0, 0.01, 0.003, 24.94)
-  for (const j of [-3, -1, 1, 3]) box(0x105179, j * lane, 0.067, 0, 0.162, 0.013, 21.345)
+  for (const x of centres) box(0x105179, x, 0.067, 0, 0.162, 0.013, 21.345)
   const float = new T.CylinderGeometry(0.067, 0.063, 0.146, 11)
-  for (let n = -2; n <= 2; n++) {
-    const x = n * 2 * lane
+  for (let n = -count / 2; n <= count / 2; n++) {
+    const x = n * 2 * halfLane
     tube(navy, x, waterY, 0, 0.016, 25, PI / 2)
     for (let j = 0; j < 150; j++) {
       const z = (j - 74.5) / 6
@@ -143,12 +145,17 @@ function poolSurface({ add }) {
   const water = add(geo, material, 0, waterY, 0)
   water.renderOrder = 1
   const p = geo.attributes.position
-  return (t, z, b) => {
+  return (t, tracks) => {
     map.offset.set(0.04 * sin(t * 0.9), t * 0.054)
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i),
         v = p.getZ(i)
-      const d = Math.min((v - z) ** 2 + (x + lane) ** 2, (v - b) ** 2 + (x - lane) ** 2)
+      let d = Infinity
+      for (let j = 0; j < tracks.length; j++) {
+        const p = tracks[j]
+        d = Math.min(d, (v - p.z) ** 2 + (x - p.x) ** 2)
+      }
+      if (!tracks.length) d = 100
       const y =
         0.009 * sin(v * 6 + x * 3 + t * 3) +
         0.007 * cos(7 * x - 3 * v + t * 4) +
@@ -310,15 +317,21 @@ function wake(root, x) {
     mist.instanceMatrix.needsUpdate = true
   }
 }
-export function swimmingPool(scene, entry) {
+export function swimmingPool(scene, entry, league = false) {
   const stage = gymStage(scene, entry, true),
     { root, view } = stage
-  hall(stage)
+  hall(stage, league)
   const water = poolSurface(stage)
-  const player = swimmer(stage, 0x15558a, yellow),
-    opponent = swimmer(stage, 0x9f394b, white)
-  const splashes = wake(root, -lane),
-    foam = wake(root, lane)
+  const caps = [yellow, white, 0xee7552, 0x67e6d5, 0xe59bee, 0x69aff1, 0xe7ff78, 0xdd465d]
+  const tracks = [],
+    pool = []
+  function createTrack(i) {
+    const group = new T.Group()
+    root.add(group)
+    const x = league ? (leagueLane[i] - 4.5) * lane : i ? lane : -lane
+    const actor = swimmer({ ...stage, root: group }, i % 2 ? 0x9f394b : 0x15558a, caps[i])
+    return { group, x, z: 11.328, yaw: 0, phase: 0, actor, wake: wake(group, x) }
+  }
   const light = new T.PointLight(0xecfcff, 7, 7.3)
   root.add(light)
   const eye = V(),
@@ -328,9 +341,8 @@ export function swimmingPool(scene, entry) {
     yaw = 0,
     camYaw = 0,
     firstRight = false
-  function render(s, camera, dt, mode) {
-    const a = lanePose(s.travel),
-      b = lanePose(s.rival)
+  function render(s, camera, dt, mode, lanes) {
+    const a = lanePose(s.travel)
     const ready = s.phase === 'ready'
     if (ready) {
       yaw = camYaw = 0
@@ -346,15 +358,50 @@ export function swimmingPool(scene, entry) {
     const target = PI * (s.strokes + Number(firstRight))
     if (s.strokes === 1 && firstRight && phase < PI) phase = PI
     phase = Math.min(target, phase + dt * (5.2 + Math.max(0, target - phase - PI) * 6))
-    const rivalPhase = 0.76 + 5.28 * s.elapsed
-    player(-lane, a.z, yaw, time, phase + 0.28 + 0.072 * sin(3 * time))
-    opponent(lane, b.z, b.dir > 0 ? 0 : PI, time, rivalPhase)
-    splashes(a.z, a.dir, time, s.speed, phase)
-    foam(b.z, b.dir, time, ready || s.rival >= raceLength ? 0 : 1.6, rivalPhase)
-    light.position.set(-lane, 2.981, a.z)
-    water(time, a.z, b.z)
+    const count = lanes?.length || 2
+    tracks.length = 0
+    for (let i = 0; i < Math.max(pool.length, count); i++) {
+      const track = (pool[i] ??= createTrack(i))
+      const person = lanes?.[i]
+      track.group.visible = i < count && person?.phase !== 'lost'
+      if (!track.group.visible) continue
+      const self = i === (s.index ?? 0)
+      const distance = self ? s.travel : (person?.travel ?? s.rival)
+      const b = lanePose(distance)
+      const speed = self ? s.speed : (person?.speed ?? (ready || distance >= raceLength ? 0 : 1.6))
+      const targetYaw = self
+        ? yaw
+        : person?.phase === 'turn'
+          ? Math.min(PI, (PI * person.age) / 0.55)
+          : b.dir === 1
+            ? 0
+            : PI
+      const hasMoved = distance > 0
+      track.yaw = self || !hasMoved ? targetYaw : T.MathUtils.damp(track.yaw, targetYaw, 12, dt)
+      track.z =
+        league && hasMoved && Math.abs(track.z - b.z) < 1.7 && distance < raceLength
+          ? T.MathUtils.damp(track.z, b.z, 18, dt)
+          : b.z
+      if (!hasMoved) track.phase = 0
+      if (self) track.phase = phase + 0.28 + 0.072 * sin(3 * time)
+      else if (person) track.phase = Math.min(PI * person.strokes, track.phase + dt * 6.5)
+      else track.phase = 0.76 + 5.28 * s.elapsed
+      track.actor(track.x, track.z, track.yaw, time, track.phase)
+      track.wake(track.z, b.dir, time, speed, track.phase)
+      tracks.push(track)
+    }
+    const own = pool[s.index ?? 0],
+      x = own.x
+    a.z = own.z
+    light.position.set(x, 2.981, a.z)
+    water(time, tracks)
     const tall = camera.aspect < 0.89
-    if (mode === 1) {
+    if (mode === 1 && league) {
+      const dir = camYaw < PI / 2 ? 1 : -1
+      eye.set(tall ? x * 0.45 : 0, 3.052, a.z + dir * 5.63)
+      aim.set(tall ? x * 0.9 : 0, 0.53, a.z - 0.73 * dir)
+      view(camera, tall ? 85 : 62, eye, aim)
+    } else if (mode === 1) {
       eye.set(-4.5, 1.621, a.z + 1.22)
       aim.set(-lane, 0.541, a.z)
       view(camera, tall ? 76 : 49, eye, aim)
@@ -362,11 +409,11 @@ export function swimmingPool(scene, entry) {
       const nearBlock = T.MathUtils.smoothstep(Math.abs(a.z), 9.45, 11.36)
       const stretch = (tall ? 3.723 : 3.159) - 0.372 * nearBlock
       eye.set(
-        -lane + stretch * sin(camYaw) + (0.35 + 1.13 * nearBlock) * cos(camYaw),
+        T.MathUtils.clamp(x + stretch * sin(camYaw) + (0.35 + 1.13 * nearBlock) * cos(camYaw), -5.68, 5.68),
         (tall ? 2.744 : 2.533) + 0.593 * nearBlock,
         a.z + stretch * cos(camYaw),
       )
-      aim.set(-lane + (tall ? 0.13 : 0.557), 0.596, a.z - (0.502 - 0.134 * nearBlock) * cos(camYaw))
+      aim.set(x + (tall ? 0.13 : 0.557), 0.596, a.z - (0.502 - 0.134 * nearBlock) * cos(camYaw))
       view(camera, tall ? 65 : 51, eye, aim)
     }
   }

@@ -101,6 +101,7 @@ export function billiardsMatch(sound = () => {}) {
     remaining: 5,
     text: '先打进 5 颗彩球，最后打黑 8',
     combo: 0,
+    last: null,
   }
   let time = 0,
     touched = false,
@@ -154,6 +155,7 @@ export function billiardsMatch(sound = () => {}) {
         s.balls,
       )
     const foul = scratched || early || !touched
+    s.last = { made, foul, black: black && !scratched }
     if (foul) s.score = Math.max(0, s.score - 30)
     if (made && !foul) s.score += 25 * s.combo++
     else s.combo = 0

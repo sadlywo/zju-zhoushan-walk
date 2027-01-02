@@ -62,7 +62,7 @@ function reportTable(days) {
     '</div>'
   )
 }
-export function createStudentCard({ hud, notify, travel, sunrise, home }) {
+export function createStudentCard({ hud, notify, travel, sunrise, home, friendship }) {
   const toggle = document.createElement('button')
   toggle.id = 'studentToggle'
   toggle.title = '校园卡 · 饱腹、精神、疲劳与成就（Z）'
@@ -278,6 +278,7 @@ export function createStudentCard({ hud, notify, travel, sunrise, home }) {
       panel(
         '今天预计 ' + score(s) + ' / 100',
         details(s) +
+          btn('go-semester',s.semester?'继续大学生涯':'大学生涯 · 选课与学期成绩','scMain')+
           note(
             '每天学习 30 秒得 40 分，有效运动 45 秒得 15 分，收入 20 元得 10 分。睡前饱腹 ≥65 得 15 分，精神 ≥80 得 10 分，疲劳 ≤55 得 10 分。未达标按比例折算，取整数。',
           ) +
@@ -338,6 +339,11 @@ export function createStudentCard({ hud, notify, travel, sunrise, home }) {
     )
   }
   function draw() {
+    const term=s.semester
+    const lessonWarning=term?.courses.length===2 && (
+      s.days.length===s.duration-1&&term.final.length<5?'今天是最后一天，期末试卷尚未答完。':
+      s.days.length>=Math.floor(s.duration/2)&&term.mid.length<3?'期中试卷尚未答完。':
+      !term.attendance.includes(s.days.length)?'今天还没上课。':!term.homework.includes(s.days.length)?'今天的作业还没交。':'')
     const content =
       page === 0
         ? daily()
@@ -354,6 +360,7 @@ export function createStudentCard({ hud, notify, travel, sunrise, home }) {
                   : page === 'report'
                     ? panel(
                         s.records[0].days.length + ' 天考核完成　·　总评 ' + s.records[0].score + ' 分',
+                        (s.diplomas[0]?.day===s.day-1?btn('go-semester','查看学期结局','scMain'):'') +
                         reportTable(s.records[0].days) + btn('tab3', '查看历次成绩', 'scMain'),
                       )
                     : panel(
@@ -374,6 +381,7 @@ export function createStudentCard({ hud, notify, travel, sunrise, home }) {
                               (s.duration ? '今天的分数将计入考核。' : ''),
                           ) +
                           '<div class="scRow">' +
+                          (lessonWarning?note(lessonWarning)+btn('go-semester','先去大学生涯'):'')+
                           btn('close', '稍后再睡') +
                           btn(
                             'sleep',
@@ -437,7 +445,7 @@ export function createStudentCard({ hud, notify, travel, sunrise, home }) {
       return open(3)
     }
     if (op === 'sleep' && page === 'sleep') {
-      const result = model.sleep()
+      const result = model.sleep(friendship?.())
       if (!result) return open()
       const { report, entry } = result
       sunrise()

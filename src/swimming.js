@@ -3,6 +3,10 @@ export const lap = 25,
 export const rhythm = { low: 0.39, high: 0.76 }
 export const turnWindow = 0.85
 export const rivalTime = 35.4
+export const raceLimit = 90
+// The first pair takes the centre lanes. Keep each swimmer in the same
+// lane, even if someone else retires before the turn.
+export const leagueLane = [4, 5, 3, 6, 2, 7, 1, 8]
 export function lanePose(distance) {
   const second = distance > lap
   return { dir: second ? -1 : 1, z: 11.328 - ((second ? raceLength - distance : distance) * 22.656) / lap }
@@ -24,7 +28,14 @@ export function swimmingMatch(sound = () => {}) {
     speed: 0,
     text: '从任意一侧开始划水',
   }
-  let turn = 0
+  let turn = 0,
+    racing = false
+  function startRace() {
+    if (s.phase !== 'ready') return
+    racing = true
+    s.phase = 'swimming'
+    s.text = '出发！从任意一侧开始划水'
+  }
   function push() {
     if (s.phase !== 'turn') return
     s.boost = turn <= turnWindow
@@ -39,7 +50,7 @@ export function swimmingMatch(sound = () => {}) {
   function paddle(side) {
     if (s.phase === 'won' || s.phase === 'lost') return
     if (s.phase === 'turn') return
-    if (s.phase === 'ready') {
+    if (s.phase === 'ready' || !s.strokes) {
       s.phase = 'swimming'
       s.speed = 1
     }
@@ -72,7 +83,7 @@ export function swimmingMatch(sound = () => {}) {
     if (s.phase === 'ready' || s.phase === 'won' || s.phase === 'lost') return
     s.elapsed += dt
     s.age += dt
-    s.rival = Math.min(raceLength, (s.elapsed * raceLength) / rivalTime)
+    if (!racing) s.rival = Math.min(raceLength, (s.elapsed * raceLength) / rivalTime)
     if (s.phase === 'turn') {
       turn += dt
       if (turn >= 1.62) push()
@@ -82,6 +93,8 @@ export function swimmingMatch(sound = () => {}) {
       s.text = '交替划水，跟上节拍'
       s.chain = 0
     }
+    const before = s.travel,
+      speed = s.speed
     s.travel += s.speed * (1 - Math.exp(-dt))
     s.speed *= Math.exp(-dt)
     if (!s.split && s.travel >= lap) {
@@ -95,11 +108,12 @@ export function swimmingMatch(sound = () => {}) {
       return
     }
     if (s.travel >= raceLength) {
+      if (racing && speed > 0) s.elapsed -= dt + Math.log(1 - (raceLength - before) / speed)
       s.travel = raceLength
-      s.phase = s.elapsed <= rivalTime ? 'won' : 'lost'
-      s.text = s.phase === 'won' ? '率先触壁' : '完成 50 米'
+      s.phase = racing || s.elapsed <= rivalTime ? 'won' : 'lost'
+      s.text = !racing && s.phase === 'won' ? '率先触壁' : '完成 50 米'
       s.speed = 0
     }
   }
-  return { s, paddle, push, update }
+  return { s, paddle, push, update, startRace }
 }

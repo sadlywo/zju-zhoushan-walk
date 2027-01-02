@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { replicaWorkshop } from './motorClub.js'
 import { vesselKit } from './zijinVesselKit.js'
 import { scooterModel, moveScooter } from './scooterModel.js'
 
@@ -99,6 +100,7 @@ export function crewTag(teacher) {
 // Borrow the existing campus models without adding a second collision body or
 // moving a local player's parked car. A regular traffic car is instanced, so
 // its shell, trim and wheels must be extracted separately.
+const remoteControls = new WeakMap()
 const carSize = { sedan: [0.91, 1.36, 0.325], suv: [0.955, 1.39, 0.363], bus: [1.07, 1.98, 0.402] }
 function car(scene, type) {
   const shell = scene.getObjectByName('traffic/' + type)
@@ -136,17 +138,33 @@ export function copyVehicle(scene, type) {
   copy.position.set(0, 0, 0)
   copy.rotation.set(0, 0, 0)
   if (type === 'm4') {
+    const controls = replicaWorkshop(original, copy)
+    if (controls) remoteControls.set(copy, controls)
     const driver = copy.getObjectByName('Driver')
     if (driver) driver.visible = true
   } else if (type !== 'bike' && type !== 'kayak') {
     copy.children[0].visible = true
     copy.children[1].visible = false
+    const hubs = copy.children[0].children.slice(0, 4)
+    copy.traverse((part) => {
+      if (part.material?.isMeshPhongMaterial && part.material.transparent) {
+        part.material = part.material.clone()
+        part.material.opacity = 0.632
+      }
+    })
+    remoteControls.set(copy, ({ steer, spin }) => {
+      for (const hub of hubs) {
+        if (hub.position.z > 0) hub.rotation.y = steer
+        hub.children.at(-1).rotation.x = spin
+      }
+    })
   }
   return copy
 }
 
 export function moveVehicle(model, state) {
   const { ride, spin, phase, steer, paint } = state
+  if (remoteControls.has(model)) return remoteControls.get(model)(state)
   if (ride === 'scooter') {
     moveScooter(model, state)
     if (model.userData.paint !== paint) {

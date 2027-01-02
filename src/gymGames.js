@@ -2,6 +2,7 @@ import { billiardsMatch, shotLimit } from './billiards.js'
 import { billiardsRoom } from './billiardsRoom.js'
 import { swimmingMatch, rivalTime, raceLength, turnWindow } from './swimming.js'
 import { swimmingPool } from './swimmingPool.js'
+import { gymMatchPanel } from './gymMatchPanel.js'
 import './gymGames.css'
 
 function soundEffects() {
@@ -35,7 +36,7 @@ function soundEffects() {
   return { enable, hit }
 }
 const codeFor = { KeyA: -1, ArrowLeft: -1, KeyD: 1, ArrowRight: 1, Space: 0 }
-export function createGymGames({ scene, entry, onExit }) {
+export function createGymGames({ scene, entry, onExit, net, notify, join }) {
   const ui = document.createElement('section')
   ui.id = 'gymGames'
   ui.hidden = true
@@ -47,6 +48,7 @@ export function createGymGames({ scene, entry, onExit }) {
       <div class="ggRace"><i></i><i></i></div>
     </aside>
     <div class="ggButtons">
+      <button data-gg="league" hidden>联机比赛</button>
       <button data-gg="view"></button><button data-gg="retry">重来</button><button data-gg="exit">退出 <kbd>E</kbd></button>
     </div>
     <div class="ggPrompt"><b role="status"></b><span></span><div class="ggMeter"><i></i></div></div>
@@ -55,6 +57,8 @@ export function createGymGames({ scene, entry, onExit }) {
       <button data-axis="0"><span></span><kbd>空格</kbd></button>
       <button data-axis="1"><span></span><kbd>D</kbd></button>
     </div>
+    <div class="ggLanes" hidden></div>
+    <div class="ggLobby" hidden></div>
     <div class="ggFinish" hidden><b></b><strong></strong><p></p><small></small>
      <div><button data-gg="retry">再来一次</button><button data-gg="exit">回到门厅</button></div>
     </div>`
@@ -76,6 +80,26 @@ export function createGymGames({ scene, entry, onExit }) {
     angleAge = 0,
     mode = 0,
     chargeOwner
+  const online = gymMatchPanel(ui, net, {
+    notify,
+    join,
+    clear,
+    reset,
+    sound: sound.hit,
+    activate(newGame, race) {
+      held.clear()
+      if (race) {
+        room.root.visible = false
+        rooms.league ??= swimmingPool(scene, entry, true)
+        room = rooms.league
+        room.root.visible = true
+      }
+      game = newGame
+      mode = 0
+      draw()
+    },
+  })
+  const channel = online.channel
   function show(selector, t) {
     const el = view(selector)
     if (el.textContent !== t) el.textContent = t
@@ -88,6 +112,13 @@ export function createGymGames({ scene, entry, onExit }) {
   }
   function reset() {
     clear()
+    if (swim && room !== rooms.swim) {
+      room.root.visible = false
+      room = rooms.swim
+      room.root.visible = true
+    }
+    race.hidden = !swim
+    show('.ggBoard span', swim ? '自由泳　/　50 米折返' : '台球室　/　清台挑战')
     game = swim ? swimmingMatch(sound.hit) : billiardsMatch(sound.hit)
     mode = 0
     end.hidden = true
@@ -100,9 +131,7 @@ export function createGymGames({ scene, entry, onExit }) {
     room.root.visible = true
     ui.hidden = false
     ui.dataset.sport = id
-    race.hidden = !swim
     aim.hidden = swim
-    show('.ggBoard span', swim ? '自由泳　/　50 米折返' : '台球室　/　清台挑战')
     for (const i of [-1, 1])
       input(i).firstElementChild.textContent = swim ? (i < 0 ? '左划' : '右划') : i < 0 ? '↶ 左转' : '右转 ↷'
     reset()
@@ -115,12 +144,14 @@ export function createGymGames({ scene, entry, onExit }) {
     }
     if (room) room.root.visible = false
     ui.hidden = true
+    online.stop()
     room = camera = game = null
   }
   function press(id, n) {
-    if (!game || !end.hidden) return
+    if (!game || !end.hidden || online.blocked()) return
     sound.enable()
-    if (swim) n === 0 ? game.push() : game.paddle(n)
+    if (swim && channel.session) channel.session.match.stroke(n)
+    else if (swim) n === 0 ? game.push() : game.paddle(n)
     else if (!n) {
       if (game.s.phase !== 'ready') return
       chargeOwner = id
@@ -137,7 +168,8 @@ export function createGymGames({ scene, entry, onExit }) {
     if (!held.size) angleAge = 0
     if (chargeOwner === id) {
       chargeOwner = null
-      if (cancel) game.cancel()
+      if (cancel || online.blocked()) game.cancel()
+      else if (channel.session) channel.session.match.strike()
       else game.strike()
     }
     draw()
@@ -151,7 +183,7 @@ export function createGymGames({ scene, entry, onExit }) {
       if (k === 'KeyV') {
         mode = 1 - mode
         draw()
-      } else if (k === 'KeyR' || (k === 'Space' && !end.hidden)) reset()
+      } else if (k === 'KeyR' || (k === 'Space' && !end.hidden)) retry()
       else press(k, codeFor[k])
     }
     return true
@@ -164,7 +196,7 @@ export function createGymGames({ scene, entry, onExit }) {
     if (document.hidden) clear()
   })
   function point(e) {
-    if (!game || swim || mode === 1) return
+    if (!game || swim || mode === 1 || online.blocked()) return
     room.aimAt(game.s, camera, e.clientX / innerWidth, e.clientY / innerHeight)
   }
   aim.onpointerdown = (e) => {
@@ -185,10 +217,14 @@ export function createGymGames({ scene, entry, onExit }) {
     b.onpointerup = (e) => release(e.pointerId)
     b.onlostpointercapture = (e) => release(e.pointerId, true)
   }
+  function retry() {
+    if (channel.session?.phase === 'ended') channel.leave()
+    else if (!channel.session && !online.suspended()) reset()
+  }
   ui.onclick = (e) => {
     const op = e.target.closest('button')?.dataset.gg
     if (op === 'exit') onExit()
-    if (op === 'retry') reset()
+    if (op === 'retry') retry()
     if (op === 'view') {
       mode = 1 - mode
       draw()
@@ -219,8 +255,12 @@ export function createGymGames({ scene, entry, onExit }) {
   function draw() {
     const s = game.s
     if (ui.dataset.phase !== s.phase) ui.dataset.phase = s.phase
-    if (s.phase === 'won' || s.phase === 'lost') return finish(s)
-    show('[data-gg="view"]', swim ? (mode ? '跟随' : '侧视') : mode ? '俯视' : '杆视角')
+    if (!channel.session && (s.phase === 'won' || s.phase === 'lost')) return finish(s)
+    if (channel.session?.phase === 'ended') return online.draw()
+    show(
+      '[data-gg="view"]',
+      swim ? (mode ? '跟随' : channel.session?.match ? '全景' : '侧视') : mode ? '俯视' : '杆视角',
+    )
     show('.ggPrompt b', s.text)
     if (swim) {
       const turn = s.phase === 'turn'
@@ -254,20 +294,23 @@ export function createGymGames({ scene, entry, onExit }) {
       for (const i of [-1, 0, 1]) input(i).disabled = rolling
       meter.style.width = s.power * 100 + '%'
     }
+    online.draw()
   }
   function update(dt, lens) {
     if (!camera) {
       camera = lens
       fov = lens.fov
     }
+    channel.update()
+    if (online.blocked()) clear()
     if (!swim && held.size && game.s.phase === 'ready') {
       angleAge += dt
       let dx = 0
       for (const v of held.values()) dx += v
       game.s.angle += dt * Math.sign(dx) * Math.min(1.68, 0.115 + angleAge ** 2 * 2.12)
     }
-    game.update(dt)
-    room.render(game.s, lens, dt, mode)
+    if (!channel.session && !online.suspended()) game.update(dt)
+    room.render(game.s, lens, dt, mode, channel.session?.match?.lanes)
     draw()
   }
   return {
@@ -275,8 +318,9 @@ export function createGymGames({ scene, entry, onExit }) {
     stop,
     update,
     key,
+    receive: channel.receive,
     get effort() {
-      if (!game || !end.hidden) return 0
+      if (!game || !end.hidden || online.blocked()) return 0
       return swim ? (game.s.speed > 0.18 ? 1.54 : 0) : game.s.phase !== 'ready' || held.size ? 0.28 : 0
     },
   }

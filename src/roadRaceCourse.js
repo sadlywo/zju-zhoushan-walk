@@ -174,10 +174,18 @@ export function pacePlan(road, type, pace = 1) {
   }
 }
 
-export function raceInputs(road, plan, car, here, throttle, steer, assist) {
+export function raceInputs(road, plan, car, here, throttle, steer, assist, lane = 0) {
   const b = car.body,
     v = Math.abs(car.speed)
   const goal = road.at(here.s + clamp(4 + 0.34 * v, 5, 22))
+  if (lane) {
+    // Leave room for the adjacent starter, then merge into two lines before
+    // the first bend. Both lines use the same centreline timing gates.
+    const fraction = clamp((goal.s - 22) / 58, 0, 1)
+    const lateral = lane + (Math.sign(lane) * 1.23 - lane) * fraction
+    goal.x += lateral * Math.cos(goal.rot)
+    goal.z -= lateral * Math.sin(goal.rot)
+  }
   const targetSpeed = Math.min(plan.speed(here.s + v * 0.16), plan.speed(here.s - 3.5))
   if (!assist || throttle < 0 || Math.abs(wrap(here.rot - b.rot)) > 1.3) return { throttle, steer }
   // Pure pursuit on the existing wheelbase. Manual input always wins.
@@ -201,7 +209,7 @@ export function raceClock(s) {
 
 // All distances, clocks and pose changes are local to the driver. The normal
 // car controller supplies position and collisions, including during a retry.
-export function createHeat(road, car, assist = true) {
+export function createHeat(road, car, assist = true, lane = 0) {
   const plan = pacePlan(road, car.type)
   const rival = pacePlan(road, car.type, 0.95)
   const state = {
@@ -221,6 +229,8 @@ export function createHeat(road, car, assist = true) {
     topSpeed: 0,
     attempted: -1,
     splits: [],
+    crossings: [],
+    lane,
     get result() {
       return Math.max(0, this.t + 3 * this.resets - 0.8 * this.perfect)
     },
@@ -286,7 +296,7 @@ export function createHeat(road, car, assist = true) {
     }
     if (state.stage !== 'live') return
     const old = state.here
-    const input = raceInputs(road, plan, car, old, throttle, steer, assist)
+    const input = raceInputs(road, plan, car, old, throttle, steer, assist, lane)
     drive(dt, input.throttle, input.steer, brake)
     state.t += dt
     const { x, z } = car.body
@@ -316,6 +326,7 @@ export function createHeat(road, car, assist = true) {
     }
     state.passed++
     state.splits.push(state.result)
+    state.crossings.push(state.t)
     if (state.passed === road.gates.length) {
       state.stage = 'finish'
       car.speed = car.steer = 0

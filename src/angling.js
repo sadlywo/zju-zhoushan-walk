@@ -21,6 +21,14 @@ function loadRecords(read) {
   return records
 }
 
+// The room leaderboard uses the same length/mass curve as the rod.
+export function fishWeight(species,length) {
+  const [l0, l1] = species.length
+  const [w0, w1] = species.weight
+  const ratio = (length ** 3 - l0 ** 3) / (l1 ** 3 - l0 ** 3)
+  return Math.round((w0 + (w1 - w0) * ratio) * 1000) / 1000
+}
+
 function chooseFish({ zone, bait, power }, records, random) {
   // For a first lesson even a deep-water spot can attract small shore fish.
   const beginner = !Object.keys(records).length
@@ -38,8 +46,7 @@ function chooseFish({ zone, bait, power }, records, random) {
   // Sample length, then interpolate mass by volume. Never roll these
   // independently: long fish cannot weigh as little as a juvenile.
   const length = Math.round((l0 + (l1 - l0) * random() ** (1.48 - power * 0.42)) * 10) / 10
-  const ratio = (length ** 3 - l0 ** 3) / (l1 ** 3 - l0 ** 3)
-  const weight = Math.round((w0 + (w1 - w0) * ratio) * 1000) / 1000
+  const weight = fishWeight(species,length)
   return { species, length, weight, percent: Math.round(100 * (weight - w0) / (w1 - w0)) }
 }
 

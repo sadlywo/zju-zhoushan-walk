@@ -1,7 +1,8 @@
 // One transport per participant. The host is the only source of the roster
 // and replaces, rather than trusts, sender IDs on game messages.
-export const crewLimit = 6
-const version = 'zs-44-'
+export const crewLimit = 8
+const recipient = (data) => (data?.kind === 'friends' && typeof data.to === 'string' ? data.to : null)
+const version = 'zs-52-'
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const valid = (id) => typeof id === 'string' && /^[A-HJ-NP-Z2-9]{12}$/.test(id)
 const member = (id) => version + 'player-' + id
@@ -82,7 +83,10 @@ export function createCrewLink({
       if (!room?.host || !dataObject(data) || !room.links.size) return false
       const json = encode({ kind: 'event', from: id, data })
       if (!json) return false
-      for (const link of room.links.values()) link.send(json)
+      const target = recipient(data)
+      if (target !== null && !room.names.has(target)) return false
+      for (const [other, link] of room.links)
+        if (room.host !== id || target === null || other === target) link.send(json)
       return true
     },
   }
@@ -163,7 +167,7 @@ export function createCrewLink({
         channelChanged()
         return
       }
-      if (!host && kind === 'full' && !r.host) return leave('房间已满，最多 6 人。')
+      if (!host && kind === 'full' && !r.host) return leave('房间已满，最多 ' + crewLimit + ' 人。')
       if (!host && kind === 'roster') {
         if (r.host && r.links.get(r.host) !== link) return
         if (
@@ -196,12 +200,14 @@ export function createCrewLink({
       if (kind !== 'event' || !dataObject(packet.data)) return
       const from = host ? remote : packet.from
       if (from === id || !r.names.has(from)) return
+      const target = recipient(packet.data)
       if (host) {
         const json = encode({ kind: 'event', from, data: packet.data })
         if (!json) return
-        for (const [other, conn] of r.links) if (other !== from) conn.send(json)
+        for (const [other, conn] of r.links)
+          if (other !== from && (target === null || other === target)) conn.send(json)
       }
-      onEvent(from, packet.data)
+      if (target === null || target === id) onEvent(from, packet.data)
     }
     function local(remote) {
       return {

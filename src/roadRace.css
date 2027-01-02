@@ -103,6 +103,105 @@
   color: #142d40;
   padding-inline: 23px;
 }
+.rronline {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 14px;
+  padding: 12px;
+  border: 1px solid #cae1db;
+  color: #32605a;
+  background: #edf6f1;
+  border-radius: 14px;
+  font-size: 13px;
+}
+#roadRaceMenu .rronline button {
+  flex-shrink: 0;
+  background: #11635f;
+  color: white;
+}
+#roadRaceMenu .rronline [data-race='wait'] {
+  background: transparent;
+  color: #477a79;
+  cursor: default;
+}
+.rrroster {
+  display: grid;
+  border-radius: 11px;
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+}
+#roadRaceMenu .rrroster {
+  margin: 15px 0;
+  background: #fff;
+  border: 1px solid #e5eeed;
+}
+.rrdriver {
+  display: grid;
+  grid-template-columns: 24px 1fr minmax(70px, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  padding: 11px 13px;
+  border-top: 1px solid #95c5c636;
+}
+.rrdriver:first-child {
+  border: 0;
+}
+.rrdriver.rrself {
+  background: #36cfaa30;
+}
+.rrdriver small,
+.rrdriver strong {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rrdriver em {
+  text-align: right;
+  font-weight: 700;
+  font-style: normal;
+}
+.rrdriver b {
+  opacity: 0.67;
+}
+.rrstandings {
+  margin-top: 7px;
+  pointer-events: auto;
+  font-size: 12px;
+}
+.rrstandings summary {
+  cursor: pointer;
+  color: #9fd9cd;
+  padding: 4px 0;
+}
+.rrstandings .rrdriver {
+  grid-template-columns: 18px 1fr auto;
+  gap: 4px;
+  padding: 5px 7px;
+}
+.rrstandings .rrroster {
+  max-height: min(266px, 32vh);
+  overflow: auto;
+  touch-action: pan-y;
+}
+.rrstandings small {
+  display: none;
+}
+@media (max-width: 600px) {
+  #roadRaceMenu .rrdriver {
+    font-size: 12px;
+    gap: 5px;
+    padding: 10px 7px;
+    grid-template-columns: 19px 1.1fr minmax(48px, 1fr) auto;
+  }
+  #roadRaceMenu .rronline button {
+    padding: 10px;
+  }
+  .rronline {
+    font-size: 12px;
+  }
+}
 .rrfoot {
   margin-top: 14px;
   padding-top: 16px;

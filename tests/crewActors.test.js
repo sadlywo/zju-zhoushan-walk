@@ -5,6 +5,7 @@ import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { loadPortraits } from '../src/faces.js'
 import { dress } from '../src/appearance.js'
+import { crewLimit } from '../src/crewLink.js'
 import { createCrewActors, crewSnapshot, crewStations } from '../src/crewActors.js'
 import { worldPoint } from '../src/harbor.js'
 import { copyVehicle, moveVehicle } from '../src/crewActorGear.js'
@@ -38,9 +39,10 @@ test('Crew pose messages reject invalid transforms and bound outfit and movement
   assert.deepEqual(crewSnapshot(sample), sample)
 })
 
-test('Six students fit behind the wheelhouse with room for the instructor and sampling winch', () => {
-  assert.equal(crewStations.length, 6)
+test('Eight students fit behind the wheelhouse with room for the instructor and sampling winch', () => {
+  assert.equal(crewStations.length, crewLimit)
   crewStations.forEach(([x, y, z], i) => {
+    assert(Math.hypot(x + 0.83, z - 9.2) > 0.81)
     assert(Math.abs(x) < 1.21 && z > 8.5 && z < 12 && y > 0.96)
     for (const [a, , b] of crewStations.slice(0, i)) assert(Math.hypot(a - x, b - z) > 0.81)
   })

@@ -1,3 +1,4 @@
+import {readTerm,readDiplomas,closeTermDay,termEvent} from './semester.js'
 export const studentKey = 'zhoushan.student.1'
 export const studyGoal = 30
 export const motionGoal = 45
@@ -80,6 +81,8 @@ function restore(text) {
     quiet: num(r.quiet),
     distance: num(r.distance),
     duration,
+    semester:readTerm(r.semester,duration),
+    diplomas:readDiplomas(r.diplomas),
     days: duration ? readDays(r.days, duration - 1) : [],
     records: [],
     badged: {},
@@ -266,9 +269,11 @@ export function studentLife(storage, onUnlock = () => {}, onNotice = () => {}) {
   }
   function exercise(t) {
     if (!(t > 0 && Number.isFinite(t))) return
+    if(s.semester?.met===2&&s.motion<30&&s.motion+t>=30)adjust(0,4,0)
     s.motion += t
     const spent = s.food < 20 || s.fatigue >= 80
     adjust(-0.39 * t, (spent ? -0.18 : 0.25) * t, 0.53 * t)
+    if (s.motion>=30 && s.semester)termEvent(s,'motion')
     if (s.motion >= motionGoal) grant('fit')
   }
   function tick(dt, effort = 0, kmh = 0, sharing = false) {
@@ -286,6 +291,7 @@ export function studentLife(storage, onUnlock = () => {}, onNotice = () => {}) {
     }
   }
   function pet() {
+    termEvent(s,'pet')
     grant('cat')
     adjust(-1, 5, 1)
     save()
@@ -298,8 +304,9 @@ export function studentLife(storage, onUnlock = () => {}, onNotice = () => {}) {
     save()
     return true
   }
-  function sleep() {
+  function sleep(friendship) {
     if (sync()) return null
+    termEvent(s,'friends',friendship)
     const entry = {
       score: total(todayScore(s)),
       study: Math.floor(s.study),
@@ -322,6 +329,7 @@ export function studentLife(storage, onUnlock = () => {}, onNotice = () => {}) {
         s.duration = 0
       }
     }
+    closeTermDay(s,report)
     s.day++
     s.study = s.motion = s.income = s.rounds = 0
     adjust(-12, 14, -100)
@@ -331,6 +339,7 @@ export function studentLife(storage, onUnlock = () => {}, onNotice = () => {}) {
   return {
     s,
     sync,
+    save,
     pay:(name,price)=>transfer(name,price,-1),
     reward:(name,price)=>transfer(name,price,1),
     adjust,

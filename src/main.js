@@ -23,6 +23,7 @@ import { createTraffic } from './traffic.js'
 import { createBikes } from './bikes.js'
 import { createKayaking } from './kayakHud.js'
 import { loadLake } from './qizhenLake.js'
+import { createFishingClub } from './fishingClub.js'
 import { createFishing } from './fishing.js'
 import sites from './lakeSites.json' with { type: 'json' }
 import { transport } from './ride.js'
@@ -41,6 +42,9 @@ import { createCampusFinish } from './campusFinish.js'
 import { createCoastalWeather } from './coastalWeather.js'
 import { createSocialCampus } from './socialCampus.js'
 import { createErrands } from './campusErrands.js'
+import { createStudentYear } from './studentYear.js'
+import { createBlueWorld,blueStations } from './blueWorld.js'
+import { createRoomFriends } from './roomFriends.js'
 import { createMyDorm } from './myDorm.js'
 import { createIslandPhone } from './islandPhone.js'
 import { createCampusPose } from './campusPose.js'
@@ -602,7 +606,7 @@ async function start() {
     pitch = -.25
     distance = 4.7
     keys.clear()
-  })
+  }, (fish,site)=>{league?.catch(fish,site);term?.event("catch")})
   function fishingSpot() {
     if (!campus && !room && !deck && !rides.vehicle && mode !== 2)
       return sites.find(site => Math.hypot(pos.x-site.x,pos.z-site.z) < 2.55)
@@ -626,7 +630,7 @@ async function start() {
     rides.refresh(pos, 0, false)
     interact()
   }
-  let errands,myDorm,socialCampus,activity, pingPong, training, choir, snakes, voyage, team, field, dining, services, card, roadRace, gymGames, maxwell
+  let term,blue,league,friends,errands,myDorm,socialCampus,activity, pingPong, training, choir, snakes, voyage, team, field, dining, services, card, roadRace, gymGames, maxwell
   function goToAction(id) {
     if (oceanRoute.includes(id)) return travelTo(stops.indexOf(harbor))
     if (id === 'stroke') return life.go('cat', life.firstCat)
@@ -645,6 +649,8 @@ async function start() {
   function nearbyActivity() {
     if (campus || mode === 2 || rides.vehicle || deck || basketball.playing || leap.airborne) return
     if (life?.collecting) return
+    if(!room&&blue){const shore=blue.near(pos);if(shore)return shore}
+    if(room&&!life?.label){const lecture=term?.spot(room);if(lecture)return lecture}
     if(myDorm?.atHome(room)&&!life?.label)return {id:'myDorm',name:'布置寝室'}
     if (!room && nearInstructor(pos)) return {id:'instructor',name:'请教林老师'}
     if (!room && canBoard(pos.x,pos.z)) return {id:'zijin',name:team?.session.count?'登船加入队友':'驾驶紫金港号'}
@@ -656,6 +662,7 @@ async function start() {
   }
   function startActivity(spot) {
     if (activity || !spot) return
+    if(spot.id==='semester')return term.enter(spot.action)
     if(spot.id==='socialCampus')return socialCampus.interact(spot)
     if (spot.id==='instructor') return missions.welcome({contact:instructor})
     if (spot.id==='toBridge')return visit(bridge.e,{point:room?.e.kind==='canteen'?bridgePoints.north:bridgePoints.south})
@@ -672,7 +679,7 @@ async function start() {
     endPortrait()
     touches.clear()
     stick.onlostpointercapture()
-    activity = spot.id==='myDorm'?myDorm:spot.id==='maxwell'? maxwell : spot.id==='billiards'||spot.id==='swim' ? gymGames : spot.id === 'carpool' ? team.carpool : spot.id === 'zijin' ? voyage : spot.id === 'choir' ? choir : spot.id === 'pingpong' ? pingPong
+    activity = Object.hasOwn(blueStations,spot.id)?blue:spot.id==='myDorm'?myDorm:spot.id==='maxwell'? maxwell : spot.id==='billiards'||spot.id==='swim' ? gymGames : spot.id === 'carpool' ? team.carpool : spot.id === 'zijin' ? voyage : spot.id === 'choir' ? choir : spot.id === 'pingpong' ? pingPong
       : spot.id === 'canteen' ? dining : spot.service ? services : training
     hud.inert = true
     document.body.classList.add('activity')
@@ -870,7 +877,7 @@ async function start() {
     if (e.ctrlKey || e.metaKey || e.altKey) return
     if (activity) {
       if (document.querySelector('dialog[open]')) return
-      if ((activity===myDorm || activity===voyage || activity===dining || activity===services || activity===maxwell || activity===gymGames) && activity.key?.(e)) return
+      if ((activity===blue || activity===myDorm || activity===voyage || activity===dining || activity===services || activity===maxwell || activity===gymGames) && activity.key?.(e)) return
       if (!e.repeat && (e.code === 'Escape' || e.code === 'KeyE')) {
         e.preventDefault()
         endActivity()
@@ -1120,6 +1127,7 @@ async function start() {
       if (!activity) return
       missions.update(dt, {active:false})
       if (activity===voyage) {
+        term.atSea(team.session.state)
         sun.position.sub(sun.target.position)
         sun.target.position.copy(voyage.position)
         sun.position.add(sun.target.position)
@@ -1547,23 +1555,33 @@ async function start() {
     team = teamPlay({scene,walker,spawn,map,missions,notify})
     team.carpool.attach({
       pos, rides, traffic, walls:kit.colliders, setPosition, surfaceHeight,
+      canInvite:()=>!roadRace?.active&&mode!==2&&!activity,
       canBoard:()=>active()&&!vista&&!room&&!deck&&!leap.airborne&&!basketball.playing&&!rides.vehicle&&mode!==2&&!tennis.active&&!fishing.active&&!activity,
       onBoard:()=>startActivity({id:'carpool'}),onExit:endActivity,
     })
     voyage = createVoyage({...options, wash:terrain.wash,team,missions})
     pingPong = createPingPong(options)
-    gymGames = createGymGames(options)
+    gymGames = createGymGames({...options,net:team.net,join(id){
+      if(!active()||activity||rides.vehicle||basketball.playing||tennis.active||fishing.active||!['swim','billiards'].includes(id))return false
+      visit(gym,{id,x:id==='swim'?16.8:-16.8,stand:-2.45})
+      interiors.update(pos,.1,false)
+      startActivity({id})
+      return true
+    }})
+    team.attach('gymMatch',gymGames)
     tennis.setDuels(team.duels)
     pingPong.setDuels(team.duels)
     field=createFieldGames({scene,walker,net:team.net,pos,setPosition,notify,hud})
     team.attachField(field)
-    roadRace=createRoadRace({scene,hud,rides,notify,pos,setMode,colliders:kit.colliders,
+    roadRace=createRoadRace({net:team.net,onFinish:()=>term?.event('race'),scene,hud,rides,notify,pos,setMode,colliders:kit.colliders,
       canOpen:()=>active()&&!vista&&!room&&!deck&&mode!==2&&!activity,
       hasPassenger:()=>!!team.carpool.guest})
+    team.attach('portRace',roadRace)
     card=createStudentCard({
-      hud,notify,home:()=>life?.home,
-      sunrise(){ changeWorld({hour:7.5}) },
+      hud,notify,home:()=>life?.home,friendship:()=>socialCampus?.friendship,
+      sunrise(){ changeWorld({hour:7.5});term?.dawn() },
       travel(id){
+        if(id==='semester')return term.open()
         if(id==='jobs') return $('#missionHub').click()
         if(id==='study4')return startActivity({id:'libraryLift',level:4})
         if(id==='makers')return visit(bridge.e,'inside')
@@ -1637,10 +1655,62 @@ async function start() {
       }
     })
     errands=createErrands({student,rides,display,scene,notify,setPosition,roadRace,hud})
+    term=createStudentYear({student,life,clock,changeWorld,notify,friendship:()=>socialCampus.friendship,
+      travel(id){
+        if(id==='desk'){
+          life.go('desk',entries.find(e=>e.kind==='dorm'))
+          ;({room,near}=interiors.update(pos,0,false))
+          life.update(0,room,true,true)
+          return life.open('home')
+        }
+        if(id==='sleep'||id==='meet'){
+          life.go('home',life.home)
+          if(id==='sleep')card.open('sleep')
+          return
+        }
+        if(id==='lab')return visit(entries.find(e=>e.kind==='dhData'),'left')
+        if(id==='work')return startActivity({id:'libraryLift',level:4})
+        if(id==='ship'){
+          travelTo(stops.indexOf(harbor))
+          missions.startMain('ocean',true)
+          return startActivity({id:'zijin'})
+        }
+        if(id==='coast')return startBlue('tide')
+        if(id==='sport')return travelTo(stops.findIndex(pt=>pt[0]==='体育场'))
+        if(id==='cat')return life.go('cat',life.firstCat)
+        if(id==='race'){
+          if(rides.vehicle?.type==='m4')return roadRace.open()
+          const m4=rides.vehicles.find(v=>v.type==='m4')
+          const pick=m4&&rides.getPoint(false,m4)
+          if(!pick)return notify('M4 旁空间不足，试试地图上的其他汽车')
+          setPosition(pick)
+          return notify('在 M4 旁按 E 上车，按 Q 参加码头竞速')
+        }
+        if(id==='fish'){
+          travelTo(stops.findIndex(pt=>pt[0]===sites[0].name))
+          return fishing.start()
+        }
+        visit(entries.find(e=>e.kind==='teaching'),'left')
+      }
+    })
+    phone.register('semester','大学生涯','graduate',()=>term.open())
+    blue=createBlueWorld({scene,camera,student,notify,clock,onExit:endActivity,onSample:sample=>term.event('sample',sample.id)})
+    function startBlue(id){
+      setPosition(blueStations[id])
+      startActivity({id})
+    }
+    phone.register('tide','赶海','sun',()=>startBlue('tide'))
+    phone.register('dive','潜水','mask',()=>startBlue('dive'))
+    phone.register('rov','水下机器人','rover',()=>startBlue('rov'))
     phone.register('garage','改装车库','car',errands.garage)
     phone.register('delivery','校园外卖','bike',errands.orders)
     phone.register('contacts','通讯录','profile',()=>socialCampus.open())
     phone.register('myDorm','我的寝室','door',()=>myDorm.open())
+    friends=createRoomFriends({net:team.net,myDorm,notify,phone,scene,walker,hud,peer:team.peer,
+      canPose:()=>mode===0&&!rides.vehicle&&!leap.airborne&&!social.action&&!activity&&!basketball.playing&&!field.gesture&&!phone?.framing})
+    team.attach('friends',friends)
+    league=createFishingClub({net:team.net,phone,notify,fishing})
+    team.attach('angling',league)
   }
   if(clock)syncTime()
   if (campus && params.get('time') === 'night') setNight()
@@ -1663,6 +1733,7 @@ async function start() {
     basketball.cancel()
   })
   function dailyEffort(v){
+    if(activity&&activity===blue)return blue.effort
     if(activity===gymGames)return gymGames.effort
     if(tennis.rally || pingPong.rally)return 1.3
     if(activity)return activity===training && training.exerting ? 1.6 : 0
@@ -1682,6 +1753,7 @@ async function start() {
     const delta = (now - previous) / 1000
     const dt = clamp(delta, 0.001, 0.1)
     previous = now
+    if(!document.hidden)roadRace?.tickNetwork?.()
     if(!document.hidden)voyage?.tick(dt,!!document.querySelector('dialog[open]'))
     if (document.hidden || document.querySelector('dialog[open]')) {
       basketball.cancel()
@@ -1701,6 +1773,7 @@ async function start() {
       syncTime()
       updateNature(scene,elapsed,clock.s,quality)
     }
+    friends?.reset()
     update(dt, elapsed, !hud.inert && !vista && !fishing.active && !tennis.active)
     if(card){
       const v=rides.vehicle
@@ -1709,6 +1782,7 @@ async function start() {
       card.refresh()
     }
     updateCrew(dt)
+    friends?.update(dt,camera)
     if(clock){
       const indoor=activity ? ![voyage,choir,team.carpool].includes(activity) :
         !!(mode!==2 && ((room&&!deck)||below(pos.x,pos.z,pos.y)||mode===1&&driverSeat(rides.vehicle)))
@@ -1783,6 +1857,11 @@ async function start() {
         if(errands&&start==='delivery')errands.orders()
         if(socialCampus&&start==='contacts')socialCampus.open()
         if(myDorm&&start==='myDorm')myDorm.open()
+        if (term&&start==='semester')term.open()
+        if (blue&&Object.hasOwn(blueStations,start)){
+          setPosition(blueStations[start])
+          startActivity({id:start})
+        }
         if (!campus && start==='term') card.open()
         if (!campus && start==='crew') team.net.open()
         if (!campus && (start === 'choir' || start === 'zijin')) startActivity(nearbyActivity())

@@ -6,6 +6,11 @@ import './islandPhone.css'
 const glyph =
   '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M10 18.5h4M11 5h2"/></svg>'
 const marks = {
+  graduate: 'M2 9l10-5 10 5-10 5zM6 11v6q6 5 12 0v-6M22 9v7',
+  chat: 'M21 11a9 8 0 0 1-12 7l-6 2 1-5a9 8 0 1 1 17-4ZM7 10h10M7 13h7',
+  mask: 'M2 8q10-4 20 0v6q-4 6-8 0l-2-3-2 3q-4 6-8 0zM2 8V3M7 17v2q-4 3-5-1',
+  rover: 'M5 7h14v10H5zM9 4h6M2 5v14M22 5v14M8 20h8M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+  catch: 'M3 9q7-8 15 2l4-3v9l-4-3Q10 24 2 12zM7 10v2M11 7q4 6 0 11',
   cash: 'M2 6h19v14H2zM3 6l14-4v4m4 5h-6v4h6',
   tasks: 'M12 6h10m-10 6h10m-10 6h10M2 5l2 2 4-4M2 11l2 2 4-4M2 17l2 2 4-4',
   book: 'M2 4q6-2 10 1 4-3 10-1v16q-5-2-10-1-5-1-10 1zM12 5v14',
@@ -110,7 +115,31 @@ export function createIslandPhone({
     const title = apps.get(next)?.title || '舟山校园'
     let body = ''
     if (next === 'home') {
-      const tiles = [...apps]
+      const first = [
+        'map',
+        'semester',
+        'card',
+        'tasks',
+        'tide',
+        'dive',
+        'rov',
+        'angling',
+        'crew',
+        'friends',
+        'contacts',
+        'myDorm',
+        'life',
+        'personal',
+        'delivery',
+        'garage',
+        'weather',
+        'photo',
+        'album',
+        'wallet',
+      ]
+      const ordered = first.filter((id) => apps.has(id)).concat([...apps.keys()].filter((id) => !first.includes(id)))
+      const tiles = ordered
+        .map((id) => [id, apps.get(id)])
         .map(
           ([id, a], i) =>
             '<button data-app="' +

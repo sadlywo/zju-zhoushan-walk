@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import campus from '../src/osm.json' with { type: 'json' }
 import { roadCourses, createHeat, bestRun, raceClock, pacePlan, raceInputs } from '../src/roadRaceCourse.js'
+import { gridPoint, gridSize } from '../src/roadRaceRoom.js'
 import { driving } from '../src/traffic.js'
 import { buildPortRoad } from '../src/portRoad.js'
 import { buildHarbor } from '../src/harborScene.js'
@@ -34,11 +35,12 @@ function wharf() {
   return kit
 }
 const kit = wharf()
-function grid(road, type = 'm4', assist = true) {
+function grid(road, type = 'm4', assist = true, slot = -1) {
+  const spot = slot < 0 ? road.path[0] : gridPoint(road, slot)
   const model = type === 'm4' ? m4Dimensions : exoticModels[type]
   const car = {
     type,
-    body: { ...road.path[0], w: model.w + 0.14, d: model.d + 0.08 },
+    body: { ...spot, w: model.w + 0.14, d: model.d + 0.08 },
     position: new T.Vector3(),
     model,
     speed: 0,
@@ -47,11 +49,27 @@ function grid(road, type = 'm4', assist = true) {
   }
   const physics = driving(kit, campus, () => 0.075, [car])
   assert(physics.enter(car))
-  const heat = createHeat(road, car, assist)
+  const heat = createHeat(road, car, assist, spot.lane)
   const move = (...args) => physics.drive(car, ...args)
   return { car, move, ...heat }
 }
 for (const road of roadCourses) {
+  test(road.title + ' · 联机排位八车位互不重叠，全部可从南门辅助驾驶到终点', () => {
+    const starts = []
+    for (let slot = 0; slot < gridSize; slot++) {
+      const start = gridPoint(road, slot)
+      assert.ok(starts.every((p) => Math.hypot(p.x - start.x, p.z - start.z) > 2.9))
+      starts.push(start)
+      const race = grid(road, slot % 2 ? 'm4' : 'ombra', true, slot)
+      race.step(3, 1, 0, false, race.move)
+      for (let i = 0; i < 4500 && race.state.stage === 'live'; i++) {
+        const op = race.step(1 / 50, 1, 0, false, race.move)
+        assert.notEqual(op, 'recover', 'slot ' + slot + ' at ' + race.state.here.s)
+      }
+      assert.equal(race.state.stage, 'finish', 'slot ' + slot + ' at ' + race.state.here.s)
+      assert.equal(race.state.crossings.length, road.gates.length)
+    }
+  })
   test(road.title + ' · 从浙大南门通过全部计时门到达码头，真实碰撞与车辆控制无卡点', () => {
     assert(road.length > 1000)
     assert.equal(road.gates.at(-1).name, '惠民桥码头')

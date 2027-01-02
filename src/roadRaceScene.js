@@ -240,6 +240,7 @@ export function roadRaceScene(scene) {
   }
   function render(s) {
     const road = s.road
+    start.group.scale.x = s.lane ? 1.58 : 1
     start.group.visible = s.here.s < 148
     finish.group.visible = road.length - s.here.s < 199
     for (const [i, light] of start.lights.entries()) {
@@ -252,7 +253,8 @@ export function roadRaceScene(scene) {
       locate(obj, road.gates[i])
       obj.scale.x = road.gates[i].width / 8
     }
-    pace?.draw(road, s.rival.progress(s.t), s.here)
+    if (s.lane && pace) pace.root.visible = false
+    else pace?.draw(road, s.rival.progress(s.t), s.here)
   }
   return {
     show,

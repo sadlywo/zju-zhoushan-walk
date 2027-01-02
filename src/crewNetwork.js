@@ -41,7 +41,7 @@ export function createCrewNetwork({ onEvent, onChange, notify = () => {} }) {
       <p id="crewCopied" role="status"></p>
       <div class="crewTop"><b>队伍成员</b><span id="crewCount"></span></div>
       <ul id="crewPeople"></ul>
-      <p class="crewNote">汽车停稳后，队友在车旁按 Y 申请搭乘，司机按 Y 同意或 U 拒绝，乘客按 E 下车。按 M 选体育馆或网球场，两人进入同一球类后点「匹配队友」。去体育场可赛跑、散步和踢球。也能到 23 号码头按 E 登船，各自加入科考，或按 N 同接健身、撸猫主线。房主离开会解散队伍。</p>
+      <p class="crewNote">汽车停稳后，队友在车旁按 Y 申请搭乘，司机按 Y 同意或 U 拒绝，乘客按 E 下车。按 M 选体育馆或网球场，两人进入同一球类后点「匹配队友」。台球与游泳点「联机比赛」，进车按 Q 组队竞速。按回车聊天或邀请好友来寝室，手机可查看垂钓榜。去体育场可赛跑、散步和踢球。也能到 23 号码头按 E 登船，各自加入科考，或按 N 同接健身、撸猫主线。房主离开会解散队伍。</p>
       <button id="crewPlay" class="crewPrimary">回到游戏</button>
     </div>
     <button id="crewLeave" hidden>离开房间</button>
@@ -78,7 +78,9 @@ export function createCrewNetwork({ onEvent, onChange, notify = () => {} }) {
     toggle.title = connected ? '查看队伍 · ' + names.size + ' 人（O）' : '联机组队（O）'
     status.dataset.alert = String(!!problem)
     if (!connected) {
-      status.textContent = pending ? '正在联系房主，请保持页面打开…' : problem || '最多 6 人，共同探索舟山校区。'
+      status.textContent = pending
+        ? '正在联系房主，请保持页面打开…'
+        : problem || '最多 ' + crewLimit + ' 人，共同探索舟山校区。'
       if (problem && !dialog.open) notify(problem)
     } else {
       status.textContent =
@@ -152,7 +154,9 @@ export function createCrewNetwork({ onEvent, onChange, notify = () => {} }) {
     }
   }
   get('#crewCopy').onclick = () => copy(network.code, '房间码')
-  function playingRacket() {
+  function playingSport() {
+    const gym = document.querySelector('#gymGames:not([hidden])')
+    if (gym) return gym.dataset.sport
     if (document.querySelector('#tennisUI:not([hidden])')) return 'tennis'
     if (document.querySelector('#pingPong:not([hidden])')) return 'pingpong'
   }
@@ -160,7 +164,7 @@ export function createCrewNetwork({ onEvent, onChange, notify = () => {} }) {
     const link = new URL(location.protocol === 'file:' ? 'https://sadlywo.github.io/zju-zhoushan-walk/' : location.href)
     const field = document.querySelector('#fieldGames:not([hidden])')
     const current = field?.querySelector('.fgPlay:not([hidden])') && field.dataset.game
-    link.search = '?start=' + (playingRacket() || (field ? 'stadium' : 'harbor'))
+    link.search = '?start=' + (playingSport() || (field ? 'stadium' : 'harbor'))
     link.hash = 'crew=' + network.code + (current ? '&event=' + current : '')
     copy(link.href, '邀请链接')
   }
@@ -179,7 +183,7 @@ export function createCrewNetwork({ onEvent, onChange, notify = () => {} }) {
         !e.ctrlKey &&
         !e.altKey &&
         !e.metaKey &&
-        (!hud.inert || playingRacket() || document.querySelector('#voyage:not([hidden])')) &&
+        (!hud.inert || playingSport() || document.querySelector('#voyage:not([hidden])')) &&
         !document.querySelector('dialog[open]')
       ) {
         e.stopImmediatePropagation()
@@ -193,7 +197,7 @@ export function createCrewNetwork({ onEvent, onChange, notify = () => {} }) {
   if (invite) {
     code.value = invite
     function invitation() {
-      if ((hud.inert && !playingRacket()) || document.querySelector('dialog[open]')) return
+      if ((hud.inert && !playingSport()) || document.querySelector('dialog[open]')) return
       observer.disconnect()
       open()
       status.textContent = '收到了组队邀请。确认房间码后，点击「加入」。'

@@ -8,6 +8,7 @@ import { createGesture } from './gestures.js'
 import { createCyclist, createRiderRig } from './cycling.js'
 import { createPaddler } from './paddling.js'
 import { driverSeat } from './drivetrain.js'
+import { m4Config } from './motorClub.js'
 import { grade } from './garage.js'
 import { worldPoint } from './harbor.js'
 import { cleanName, crewLimit } from './crewLink.js'
@@ -60,6 +61,9 @@ export function crewSnapshot(p) {
     state.steer = limit(p.steer, -1, 1)
     state.effort = limit(p.effort, 0, 1)
     state.paint = Math.round(limit(p.paint, 0, 0xffffff, 0x366996))
+    state.signal = p.signal === 1 || p.signal === -1 ? p.signal : 0
+    state.brake = p.brake === true
+    if (p.ride === 'm4' && Array.isArray(p.upgrades)) state.upgrades = m4Config(p.upgrades)
     if (typeof p.guest === 'string' && p.guest.length > 0 && p.guest.length <= 128) state.guest = p.guest
   } else if (p.mode === 'jump') {
     state.lift = limit(p.lift, 0, 4)
@@ -72,14 +76,16 @@ export function crewSnapshot(p) {
 // Vessel-local metres. The grating is 12.5 cm above the steel working deck.
 // Leave the stairs, the hoist to port, the A-frame and the winch accessible.
 export const crewStations = [
-  [0.53, 1.085, 9.2, -0.25],
-  [-0.53, 1.085, 10.51, 0.44],
-  [0.56, 1.085, 10.51, -0.48],
+  [0, 1.085, 9.2, -0.18],
+  [-0.83, 1.085, 10.51, 0.44],
+  [0.83, 1.085, 10.51, -0.48],
   [-1.08, 0.966, 11.66, 0.95],
   [0, 0.966, 11.66, 0.15],
   [1.15, 0.966, 11.66, -0.95],
+  [0.83, 1.085, 9.2, -0.39],
+  [0, 1.085, 10.51, 0.04],
 ]
-const instructorSeat = [-0.51, 1.085, 9.2, 0.41]
+const instructorSeat = [-0.83, 1.085, 9.2, 0.41]
 const [tx, tz] = worldPoint(-6.5, 0)
 const pier = new T.Vector3(tx, 0.071, tz)
 const instructor = {
@@ -461,6 +467,13 @@ export function createCrewActors({ scene, walker, getOutfit, teacherName = instr
       // A player getting out beside the point of departure may still be
       // looking at two overlapping copies of the same parked sports car.
       const type = p.snapshot.ride
+      // Two players can select the same local parking slot. Drawing both
+      // shells in one spot causes flickering and mixes their paint colours.
+      // Keep each driver's own car until their world positions separate.
+      if(car&&!car.bike&&!car.kayak&&driverSeat({type})&&model.position.distanceToSquared(car.position)<1.8**2){
+        model.visible=false
+        continue
+      }
       if (driverSeat({ type }) && overlaps?.(p.snapshot)) {
         const key = 'traffic/' + (type === 'm4' ? 'M4' : type)
         const parked = scene.children.find(o => o.name === key && o.visible)
@@ -473,5 +486,5 @@ export function createCrewActors({ scene, walker, getOutfit, teacherName = instr
       if (who && (who !== self || driver === id)) show(who, p.snapshot.ride, model.position, model.rotation.y)
     }
   }
-  return { sync, push, update, teacher, pack, vehicle, seats, cabin }
+  return { sync, push, update, teacher, pack, vehicle, seats, cabin, peer:id=>players.get(id) }
 }

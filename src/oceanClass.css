@@ -27,6 +27,132 @@
   max-height: calc(100dvh - 112px);
   overflow-y: auto;
 }
+#shipCrew {
+  background: linear-gradient(145deg, #113c4e, #072237);
+  color: #eaf8ff;
+  border: 1px solid #bff6f84d;
+  border-radius: 18px;
+  width: min(96vw, 520px);
+  max-height: 90dvh;
+  overflow: auto;
+  padding: 18px;
+  box-sizing: border-box;
+  font-size: 14px;
+}
+#shipCrew::backdrop {
+  background: #00142296;
+  backdrop-filter: blur(4px);
+}
+#shipCrew .watchTitle,
+#shipCrew section > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#shipCrew .watchTitle div,
+#shipCrew section > div > div {
+  flex: 1;
+}
+#shipCrew h2 {
+  color: white;
+  margin: 4px 0 0;
+  font-size: 21px;
+}
+#shipCrew p {
+  font-size: 13px;
+  color: #9dffda;
+}
+#shipCrew section > div {
+  background: #ffffff0c;
+  border-radius: 11px;
+  padding: 11px;
+  margin: 7px 0;
+}
+#shipCrew section > div.watchActive {
+  background: #145557;
+}
+#shipCrew b,
+#shipCrew strong {
+  font-size: 14px;
+}
+#shipCrew small {
+  font-size: 12px;
+  color: #c5dce3;
+  line-height: 1.55;
+  display: block;
+}
+#shipCrew .watchNote {
+  margin-top: 16px;
+}
+#shipCrew select,
+#shipCrew button {
+  min-height: 36px;
+  max-width: 34vw;
+  font: inherit;
+  font-size: 13px;
+  color: #fff;
+  background: #274d61;
+  border-radius: 9px;
+  padding: 5px 8px;
+  border: 1px solid #ffffff38;
+  cursor: pointer;
+}
+#shipCrew button:not(:disabled) {
+  background: #93efda;
+  color: #0b3543;
+  font-weight: 600;
+}
+#shipCrew button:disabled {
+  opacity: 0.52;
+  cursor: default;
+}
+.seaDuty {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin: 8px 0;
+  color: var(--gold);
+  font-size: 13px;
+}
+#seaLesson .seaQuiz button.voted {
+  box-shadow: 0 0 0 1px #79edd3 inset;
+}
+#seaRoute footer button {
+  white-space: nowrap;
+}
+#seaLesson header span {
+  flex: 1;
+}
+#seaLesson header button {
+  flex: none;
+}
+@media (max-width: 580px) {
+  #shipCrew {
+    padding: 12px;
+  }
+  #shipCrew section > div {
+    padding: 8px;
+    gap: 6px;
+  }
+  #shipCrew small {
+    font-size: 11px;
+  }
+  #shipCrew select {
+    max-width: 31vw;
+    padding: 3px;
+  }
+  #seaRoute .seaDuty,
+  #seaLesson .seaDuty {
+    font-size: 12px;
+  }
+  #seaRoute footer {
+    flex-wrap: wrap;
+  }
+  #seaRoute:has(.seaDuty) {
+    max-height: 46dvh;
+  }
+}
 #seaRoute b {
   display: block;
   font-size: 16px;

@@ -1,0 +1,335 @@
+#roomFriends {
+  color: #193847;
+  background: #f5f8f4;
+  border: 0;
+  border-radius: 22px;
+  padding: 0 18px 16px;
+  width: min(94vw, 470px);
+  max-height: 92dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  font-family: 'Microsoft YaHei', sans-serif;
+  font-size: 14px;
+  box-shadow: 0 24px 88px #021a3266;
+}
+#roomFriends,
+#roomFriends * {
+  box-sizing: border-box;
+}
+#roomFriends::backdrop {
+  background: #0c274367;
+  backdrop-filter: blur(6px);
+}
+#roomFriends button,
+#roomFriends input {
+  font: inherit;
+  border: 0;
+  padding: 9px 11px;
+  min-height: 38px;
+  border-radius: 11px;
+}
+#roomFriends button {
+  background: #e6efed;
+  color: #224d54;
+  cursor: pointer;
+}
+#roomFriends .rfGo {
+  background: #126563;
+  color: white;
+  font-weight: 600;
+}
+#roomFriends .rfDanger {
+  background: #982e22;
+  color: white;
+}
+#roomFriends button:hover {
+  filter: brightness(0.93);
+}
+#roomFriends button:disabled {
+  filter: grayscale(0.9);
+  opacity: 0.62;
+  cursor: default;
+}
+#roomFriends button:focus-visible,
+#roomFriends input:focus {
+  outline: 2px solid #cc8c35;
+  outline-offset: 1px;
+}
+#roomFriends h2 {
+  font-size: 21px;
+  margin: 5px 0 0;
+  color: inherit;
+}
+#roomFriends h3 {
+  font-size: 15px;
+  margin: 12px 0;
+  color: inherit;
+}
+#roomFriends p {
+  margin: 0;
+  line-height: 1.55;
+}
+#roomFriends small {
+  display: block;
+  font-size: 12px;
+  color: #56737f;
+  line-height: 1.65;
+}
+#roomFriends .rfTop {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background:
+    repeating-radial-gradient(ellipse 270px 140px at 104% -100%, transparent 0 11px, #ffffff0c 11px 12px),
+    linear-gradient(117deg, #0a3544, #166666);
+  color: #fff;
+  margin: 0 -18px 14px;
+  padding: 15px 18px;
+}
+#roomFriends .rfTop div {
+  flex: 1;
+}
+#roomFriends .rfTop button {
+  background: #ffffff1c;
+  color: white;
+  border: 1px solid #ffffff2e;
+  font-size: 13px;
+}
+#roomFriends .rfTop small {
+  color: #cef2ef;
+}
+#roomFriends .rfTabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: #e6efed;
+  border-radius: 13px;
+  padding: 4px;
+}
+#roomFriends .rfTabs [aria-pressed='true'] {
+  background: white;
+  color: #0c5d55;
+  box-shadow: 0 2px 6px #2f534f18;
+  font-weight: 600;
+}
+#roomFriends .rfStatus {
+  color: #326564;
+  margin: 10px 0;
+  font-size: 13px;
+}
+#roomFriends .rfFeed,
+#roomFriends .rfMembers {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+#roomFriends .rfFeed {
+  height: clamp(116px, 36dvh, 324px);
+  padding: 5px;
+  background: #e8efec;
+  border-radius: 14px;
+}
+#roomFriends .rfLine {
+  display: flex;
+  gap: 7px;
+  align-items: flex-start;
+  margin: 7px 4px 14px;
+}
+#roomFriends .rfLine div {
+  max-width: 82%;
+}
+#roomFriends .rfLine p {
+  padding: 9px 12px;
+  margin-top: 3px;
+  background: white;
+  border-radius: 4px 13px 13px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  word-break: break-word;
+  text-align: left;
+}
+#roomFriends .rfLine > b,
+#roomFriends .rfMember > span {
+  display: grid;
+  place-content: center;
+  flex: none;
+  border-radius: 50%;
+  background: #116467;
+  color: white;
+  font-size: 16px;
+  font-weight: 700;
+  width: 36px;
+  height: 36px;
+}
+#roomFriends .rfOwn {
+  flex-direction: row-reverse;
+  text-align: right;
+}
+#roomFriends .rfOwn p {
+  background: #c5e7dc;
+  border-radius: 13px 4px 13px 13px;
+}
+#roomFriends .rfOwn > b {
+  background: #f0cf92;
+  color: #693f13;
+}
+#roomFriends .rfEmpty {
+  text-align: center;
+  max-width: 287px;
+  padding: 18px 7px;
+  color: #396369;
+  margin: auto;
+}
+#roomFriends .rfEmpty button {
+  margin-top: 14px;
+}
+#roomFriends .rfForm {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+#roomFriends .rfForm input {
+  width: 0;
+  flex: 1;
+  font-size: 16px;
+  background: white;
+  border: 1px solid #c3d4d0;
+  color: #183b45;
+}
+#roomFriends .rfForm button {
+  padding: 10px 20px;
+}
+#roomFriends .rfActions {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin: 10px 0;
+}
+#roomFriends .rfActions button {
+  padding: 7px 2px;
+  font-size: 13px;
+  background: white;
+  border: 1px solid #dbe6e1;
+}
+#roomFriends .rfMembers {
+  max-height: 51dvh;
+}
+#roomFriends .rfMember {
+  background: white;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+  padding: 12px;
+  border-radius: 13px;
+  border: 1px solid #dae5e1;
+}
+#roomFriends .rfMember div:first-of-type {
+  flex: 1;
+  min-width: 90px;
+  overflow-wrap: anywhere;
+}
+#roomFriends .rfMember b {
+  font-size: 15px;
+}
+#roomFriends .rfButtons {
+  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+#roomFriends .rfButtons button {
+  font-size: 13px;
+  padding: 6px 9px;
+}
+#roomFriends .rfNote {
+  margin-top: 10px;
+}
+#crewToggle.rfWaiting {
+  position: relative;
+}
+#crewToggle.rfWaiting::after {
+  content: '';
+  position: absolute;
+  top: 1px;
+  right: 0;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #f6a749;
+  border: 1px solid white;
+}
+#crewDialog #crewFriends {
+  width: 100%;
+  margin-bottom: 7px;
+  background: #dfefec;
+  color: #0f615f;
+}
+.rfBubble {
+  position: absolute;
+  z-index: 3;
+  transform: translate(-50%, -100%);
+  pointer-events: none;
+  background: #fff;
+  color: #124358;
+  font-weight: 600;
+  font-size: 14px;
+  line-height: 1.48;
+  max-width: min(210px, 55vw);
+  padding: 8px 13px;
+  border-radius: 13px;
+  box-shadow: 0 3px 12px #0020344d;
+  overflow-wrap: anywhere;
+}
+.rfBubble.rfSelf {
+  background: #d5f7ed;
+  color: #085448;
+}
+.rfBubble::before {
+  position: absolute;
+  content: '';
+  width: 12px;
+  height: 12px;
+  left: 50%;
+  top: 100%;
+  background: inherit;
+  transform: translate(-50%, -60%) rotate(45deg);
+}
+@media (max-width: 440px) {
+  #roomFriends {
+    padding: 0 13px 13px;
+    border-radius: 17px;
+  }
+  #roomFriends .rfTop {
+    margin: 0 -13px 12px;
+    padding: 12px 14px;
+  }
+  #roomFriends .rfActions {
+    gap: 4px;
+  }
+  #roomFriends .rfButtons {
+    margin-left: 0;
+  }
+  #roomFriends .rfMember div:first-of-type {
+    min-width: 130px;
+  }
+}
+@media (max-height: 540px) {
+  #roomFriends .rfTop {
+    padding: 5px 14px;
+    margin-bottom: 5px;
+  }
+  #roomFriends .rfTop small {
+    display: none;
+  }
+  #roomFriends h2 {
+    font-size: 16px;
+    margin: 0;
+  }
+  #roomFriends .rfTabs {
+    margin-top: 8px;
+  }
+  #roomFriends .rfFeed {
+    height: 30dvh;
+  }
+}

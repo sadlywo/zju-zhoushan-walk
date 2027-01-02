@@ -5,6 +5,7 @@ import { createDuels } from './duels.js'
 import { worldPoint } from './harbor.js'
 import { createCarpool } from './carpool.js'
 import './crew.css'
+import './carpool.css'
 
 const shared = { stroke: 'pet', bench: 'fitness', deadlift: 'fitness', row: 'fitness', squat: 'fitness' }
 const titles = { pet: '猫咪的信任', fitness: '力量四项', ocean: '紫金港号科考航次' }
@@ -14,8 +15,9 @@ export function teamPlay({ scene, walker, spawn, map, missions, notify }) {
     jobs = new Map()
   const net = createCrewNetwork({ onEvent, onChange, notify })
   const session = createShipSession(net)
-  const carpool = createCarpool({ net, actors, notify })
+  const carpool = createCarpool({ net, actors, notify, scene })
   const duels = createDuels(net, { notify, getOutfit: () => spawn.outfit })
+  const channels = new Map()
   let field
   let elapsed = 0,
     step = 0
@@ -29,9 +31,11 @@ export function teamPlay({ scene, walker, spawn, map, missions, notify }) {
         jobs.delete(id)
       }
     map.showCrew(positions)
+    for (const client of channels.values()) client.sync?.()
   }
   function onEvent(id, msg) {
     if (!msg || !net.peers.includes(id)) return
+    if (channels.has(msg.kind)) return channels.get(msg.kind).receive?.(id, msg)
     if (msg.kind === 'carpool') return carpool.receive(id, msg)
     if (msg.kind === 'duel') return duels.receive(id, msg)
     if (msg.kind === 'field') return field?.receive(id, msg)
@@ -98,6 +102,9 @@ export function teamPlay({ scene, walker, spawn, map, missions, notify }) {
       steer: vehicle?.steer,
       effort: vehicle?.effort,
       paint: vehicle?.paint,
+      upgrades: vehicle?.upgrades,
+      brake: !!vehicle?.brake,
+      signal: vehicle?.signal,
     })
     if (person) net.send({ kind: 'avatar', person, job: missions.current })
   }
@@ -107,6 +114,10 @@ export function teamPlay({ scene, walker, spawn, map, missions, notify }) {
     update,
     duels,
     carpool,
+    peer: actors.peer,
+    attach(kind, client) {
+      channels.set(kind, client)
+    },
     attachField(games) {
       field = games
     },

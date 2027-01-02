@@ -94,6 +94,28 @@ function harness(t) {
   return { client, channels, peers }
 }
 
+test('Eight members can exchange directed visits without dispatching them to other clients', async (t) => {
+  const { client } = harness(t)
+  const host = client()
+  assert.equal(crewLimit, 8)
+  host.host('船长')
+  const guests = Array.from({ length: 7 }, (_, i) => client(i % 2 === 1))
+  for (const player of guests) player.join(host.code, '新队员')
+  await pause(20)
+  const [a, b, c, ...rest] = guests
+  for (const player of guests) assert.equal(player.peers.length, 7)
+  a.send({ kind: 'friends', to: b.id, op: 'invite' })
+  b.send({ kind: 'friends', to: host.id, op: 'visit' })
+  host.send({ kind: 'friends', to: c.id, op: 'request' })
+  assert.equal(a.send({ kind: 'friends', to: 'missing', op: 'invite' }), false)
+  await pause(15)
+  for (const player of [a, ...rest]) assert.deepEqual(player.events, [])
+  assert.deepEqual(
+    [host, b, c].map((p) => p.events.map((x) => x[1].op)),
+    [['visit'], ['invite'], ['request']],
+  )
+})
+
 test('Invitations accept codes and links, reject invalid input and limit display names', () => {
   const id = makeId()
   assert.equal(parseCode(id), id)

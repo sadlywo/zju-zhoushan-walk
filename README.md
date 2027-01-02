@@ -1,5 +1,7 @@
 # 浙江大学校园漫游 · 之江、舟山、西溪与华家池
 
+**[在线玩舟山 v5.2](https://sadlywo.github.io/zju-zhoushan-walk/?start=south&v=52)　·　[大学生涯](https://sadlywo.github.io/zju-zhoushan-walk/?start=semester&v=52)　·　[海岸调查](https://sadlywo.github.io/zju-zhoushan-walk/?start=tide&v=52)**
+
 **[舟山校区地标与 Blender 工程](docs/zhoushan.md)　·　[之江校区游玩指南与建模依据](docs/zhijiang.md)　·　[西溪与华家池游玩指南](docs/campuses.md)**
 
 在开始界面选择校区，途中按 **C** 或点击左上角校名切换。按 **M** 选地点或找车，**E** 上下车，**B** 找楼宇入口。按 **N** 打开手记，在之江挑战钟楼回响，在西溪收集诗笺、连字成诗，在华家池沿湖寻荷、抓拍蜻蜓。完成三站就能保存校区明信片。
@@ -15,6 +17,42 @@
 西溪图书馆南楼、华家池东西大楼和奋进广场的精细模型仍可游览。之江、西溪与华家池各有六款可驾驶汽车，上车后按 **2** 进入驾驶舱。外观设置可跨校区使用，出生点按校区保存。
 
 ## 舟山校区
+
+### v5.2 游玩入口
+
+[从南门出发](https://sadlywo.github.io/zju-zhoushan-walk/?start=south&v=52)　·　[大学生涯](https://sadlywo.github.io/zju-zhoushan-walk/?start=semester&v=52)　·　[赶海](https://sadlywo.github.io/zju-zhoushan-walk/?start=tide&v=52)　·　[潜水](https://sadlywo.github.io/zju-zhoushan-walk/?start=dive&v=52)　·　[水下机器人](https://sadlywo.github.io/zju-zhoushan-walk/?start=rov&v=52)　·　[创建联机房间](https://sadlywo.github.io/zju-zhoushan-walk/?start=crew&v=52)
+
+进入舟山后，按 **Tab** 或点右上角手机。第一排可以报到、查校园卡和接委托，第二排是海洋调查和垂钓榜。随时可以继续自由漫游。参见[版本说明、操作和实测范围](docs/zhoushan-52.md)。
+
+| 浅海藻林 · 水下摄影 | 沉船礁区 · 采样与回收 |
+| --- | --- |
+| ![潜水](docs/activities/dive52.jpg) | ![水下机器人](docs/activities/rov52.jpg) |
+
+### v5.2 海岸调查
+
+在惠民桥码头的三个调查点按 **E** 或从手机进入。跟随雷达调查 12 项样本。按 **N** 换目标、**C** 对准，靠近后按 **F**。打开展示页可拖动旋转，按 **B** 查看图鉴和切换样线。赶海时按 **T** 试低潮模拟，水下按 **Q / R** 下潜或上浮，**L** 开灯。**H** 查看教学，**E** 先关面板再返回码头。
+
+### v5.1 好友与组队
+
+使用相同版本，按 **O** 建立最多 8 人的房间。回车开聊天，发动作、加好友或邀请参观寝室。体育馆有两人台球和 2 至 8 人分道游泳，驾驶汽车按 **Q** 参加 2 至 8 人码头赛。可以在停稳的车旁搭乘，或分车跟随共享集合点。紫金港号按船长、仪器员、实验员和记录员分工。垂钓榜统计当前房间在线成员的鱼获。
+
+| 校园手机 | 码头竞速 |
+| --- | --- |
+| ![舟山校园手机](docs/activities/phone52.jpg) | ![两人竞速](docs/activities/convoy52.jpg) |
+
+### v5.0 大学生涯
+
+选七天或十五天学期，领取床位、认识室友、激活本期校园卡，从三门课程中选两门。按课表到教学楼上课和考试，图书馆四楼交作业。参加五个社团之一，在东海实验室读温盐剖面，出海完成调查。回寝过夜才推进日期。期末按学业、资产、体能、精神、人际和科研生成结业档案，保留原校园卡的每日积分。
+
+| 龙泉南楼 · 双人寝室 | 东海实验室 · 温盐剖面 |
+| --- | --- |
+| ![寝室与室友](docs/activities/dorm52.jpg) | ![采样与分析](docs/activities/profile52.jpg) |
+
+### v4.8 至 v4.9 校园生活
+
+[通讯录](https://sadlywo.github.io/zju-zhoushan-walk/?start=contacts&v=52)　·　[我的寝室](https://sadlywo.github.io/zju-zhoushan-walk/?start=myDorm&v=52)　·　[去找猫](https://sadlywo.github.io/zju-zhoushan-walk/?start=cats&v=52)　·　[接外卖](https://sadlywo.github.io/zju-zhoushan-walk/?start=delivery&v=52)　·　[改装 M4](https://sadlywo.github.io/zju-zhoushan-walk/?start=garageMod&v=52)
+
+天气、光照、风和湿地表随校园时间变化。手机里可以调整天气、时段、画质和相机。按 **H** 隐藏或恢复界面。在校园里结识有不同作息的同学、和散步三人组交朋友、布置寝室、养猫、骑电瓶车送外卖，用校园卡支付改装和家具。
 
 ### v4.7.0 南门到码头竞速、图书馆东台阶与体育馆新项目
 
@@ -58,7 +96,7 @@
 
 ### v4.5.0 和同学打球、跑步、吃饭与自习
 
-**约同学比赛**　点下表中的链接直接进场。点「联机组队」或按 **O** 创建房间，等跨设备连接就绪后再复制邀请链接。从球馆发出的邀请会带队友进相同项目，在操场比赛中发出的邀请会带队友加入活动。房间最多 6 人，球拍类每场两人。房主请保持网页打开。
+**约同学比赛**　点下表中的链接直接进场。点「联机组队」或按 **O** 创建房间，等跨设备连接就绪后再复制邀请链接。从球馆发出的邀请会带队友进相同项目，在操场比赛中发出的邀请会带队友加入活动。房间最多 8 人，球拍类每场两人。房主请保持网页打开。
 
 | 直接游玩 | 开始与操作 |
 | --- | --- |
@@ -107,9 +145,9 @@
 
 **和同学一起玩**
 
-1. 在舟山校区按 **O** 或点「组队」。房主输入昵称、创建房间，看到「跨设备房间已开启」后复制邀请链接给同学。房间最多容纳 6 人，包含房主。
+1. 在舟山校区按 **O** 或点「组队」。房主输入昵称、创建房间，看到「跨设备房间已开启」后复制邀请链接给同学。房间最多容纳 8 人，包含房主。
 2. 队友打开邀请链接，输入昵称并点「加入」，也能手动输入 12 位房间码。进入后按 **M** 查看队友位置。只把邀请发给可信的人，点对点连接可能向队友暴露网络地址。
-3. 每名队员都到 **23 号惠民桥码头** 按 **E** 登船并加入科考。先登船的人掌舵，可以点「交接船舵」。队友可轮流操作仪器、推进演示和答题，共用同一份航次进度。个人奖励保存在各自浏览器中。
+3. 每名队员都到 **23 号惠民桥码头** 按 **E** 登船并加入科考。先登船的人掌舵，船长可以指定换岗。按屏幕提示布放仪器、推进演示、给出建议和提交答案，共用同一份航次进度。个人奖励保存在各自浏览器中。
 4. 在岸上也可一起按 **N** 接取「力量四项」或「猫咪的信任」，之后完成的对应动作会计入同任务队友的进度。
 
 **联机范围**　[GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages) 提供静态网页。创建或加入房间后，浏览器通过 [PeerJS](https://peerjs.com/client/faq) 公共信令建立 WebRTC 连接，同一浏览器的标签页也可通过 BroadcastChannel 通信。房主负责转发队员状态、模拟船舶和判定实验步骤。房主离开会解散队伍，部分网络环境可能无法连接。路人、普通交通和场景碰撞仍在各自设备上模拟。单人模式不需要连接组队服务。
@@ -314,7 +352,7 @@
 
 ## 直接运行
 
-1. 直接打开[在线版](https://sadlywo.github.io/zju-zhoushan-walk/)，无需登录。需要离线游玩时，下载上面的 `ZJU-Zhoushan.html`。
+1. 直接打开[在线版](https://sadlywo.github.io/zju-zhoushan-walk/)，无需登录。需要 v5.2 离线版时，在本分支运行 `npm ci`、`npm run offline`，打开 `dist/ZJU-Zhoushan.html`。旧版发行附件仍保留原版内容。
 2. 使用支持 WebGL 2 的 Edge 或 Chrome。离线版双击文件即可打开。模型、天空和材质都已打包，可以离线运行。
 3. 先点「清朗」「砚川」「知夏」「沐晴」或「清月」选脸型，再选体型和「晴海」「松风」或「落樱」造型。点「预览走路」可以依次切换走路、跑步和站立。背包图标可取下或背上书包。拖动模型查看侧面，点头像回到近景。选择地图上的锚点，再点出发按钮。
 
@@ -477,7 +515,7 @@ npm run dev
 | `npm run offline` | 重新构建，并生成可直接双击的 `dist/ZJU-Zhoushan.html` |
 | `npm run zhijiang` | 生成常规离线版和根目录的 `浙江大学四校区漫游.html` 之江直达版 |
 
-在线版由 GitHub Pages 发布，使用 `gh-pages` 分支根目录。v4.7 源码在 [codex/zhoushan-campus-47](https://github.com/sadlywo/zju-zhoushan-walk/tree/codex/zhoushan-campus-47)。更新在线版时运行 `npm run build`，用 `dist` 中的静态文件更新发布分支，保留 `.nojekyll` 和 Three.js 许可。离线单文件 `ZJU-Zhoushan.html` 无需复制到发布分支。
+在线版由 GitHub Pages 发布，使用 `gh-pages` 分支根目录。v5.2 源码在 [codex/zhoushan-52](https://github.com/sadlywo/zju-zhoushan-walk/tree/codex/zhoushan-52)。更新在线版时运行 `npm run build`，用 `dist` 中的静态文件更新发布分支，保留 `.nojekyll` 和 Three.js 许可。离线单文件 `ZJU-Zhoushan.html` 无需复制到发布分支。
 
 ## 还原范围
 

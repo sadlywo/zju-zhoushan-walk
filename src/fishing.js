@@ -112,7 +112,7 @@ function makeTank(canvas) {
   }
 }
 
-export function createFishing(scene, move, leave) {
+export function createFishing(scene, move, leave, onCatch) {
   const game = createAngling()
   const { state: s, records }=game
   const rig = fishingRig(scene)
@@ -124,7 +124,7 @@ export function createFishing(scene, move, leave) {
     <div class="fishTop">
       <div class="fishBrand">${icon}<div>启真湖垂钓<small>QIZHEN LAKE</small></div></div>
       <div id="zones" class="fishTabs">${buttons(sites.map(v=>v.zone))}</div>
-      <div class="fishTools"><button id="fishBook"></button><button id="leaveFish">离开 <kbd>E</kbd></button></div>
+      <div class="fishTools"><button id="fishBook"></button><button id="fishRank" hidden>排行榜</button><button id="leaveFish">离开 <kbd>E</kbd></button></div>
     </div>
     <div id="fishCentre"><b id="fishCue"></b><span id="fishRange"></span></div>
     <div class="fishBottom">
@@ -166,7 +166,7 @@ export function createFishing(scene, move, leave) {
                 <div>重量<b id="catchMass"></b></div>
                 <div>抛距<b id="catchRange"></b></div>
               </div>
-              <div id="fishRecord"></div>
+              <div><span id="fishRecord"></span><button id="prizeRank" hidden>查看排名</button></div>
               <button id="nextCast">放流 · 继续垂钓 <kbd>Enter</kbd></button>
             </div>
           </div>
@@ -180,7 +180,7 @@ export function createFishing(scene, move, leave) {
     const target=$(q)
     if (target.textContent!==v) target.textContent=v
   }
-  let tank, site, phase, input, landedFor=0
+  let tank, site, phase, input, openRanking, landedFor=0
   const bookCount = () => Object.keys(records).length + ' / ' + fishSpecies.length
   function info(species, caught) {
     tank ??= makeTank($('#fishTank'))
@@ -209,6 +209,7 @@ export function createFishing(scene, move, leave) {
     modal.classList.toggle('trophy',caught)
     $('#fishKinds').hidden=$('#closeBook').hidden=caught
     $('#catchBadge').hidden=$('#catchStats').hidden=$('#nextCast').hidden=!caught
+    $('#prizeRank').hidden=!openRanking||!caught
     text('#fishTitle', caught ? '本次鱼获' : '鱼类图鉴　'+bookCount())
     if (!caught) {
       $('#fishKinds').replaceChildren(...fishSpecies.map(f=>{
@@ -289,7 +290,7 @@ export function createFishing(scene, move, leave) {
     if (game.select(e.target.textContent)) refreshTabs()
   }
   function keyboard(e) {
-    if (ui.hidden || e.ctrlKey || e.altKey || e.metaKey) return
+    if (ui.hidden || e.ctrlKey || e.altKey || e.metaKey || document.querySelector('#fishingClub[open]')) return
     e.stopImmediatePropagation()
     if (e.code==='Space') e.preventDefault()
     if (s.phase==='caught') {
@@ -321,6 +322,7 @@ export function createFishing(scene, move, leave) {
       ui.dataset.phase=p
       tabs.hidden=$('#fishBait').hidden=!idle(p)
       $('#fishBook').disabled=!idle(p)
+      $('#fishRank').hidden=!openRanking||!idle(p)
       $('#pullBack').hidden=idle(p) || p==='charge'
       $('#fightBars').hidden=!fight
       $('#fishPower').hidden=p!=='charge' && p!=='bite'
@@ -329,6 +331,7 @@ export function createFishing(scene, move, leave) {
         input=null
         landedFor=0
         refreshTabs()
+        onCatch?.(s.fish, site)
       }
       text('#fishCue',fight ? '遛鱼' : p==='bite' ? '黑漂！' : p==='nibble' ? '试探咬饵' : '等候咬口')
     }
@@ -360,6 +363,12 @@ export function createFishing(scene, move, leave) {
   }
   return {
     start, stop,
+    ranking(open) {
+      openRanking=open
+      $('#fishRank').onclick=$('#prizeRank').onclick=()=>openRanking()
+      $('#fishRank').hidden=!openRanking||!idle(s.phase)
+    },
+    get site(){return ui.hidden ? null : site},
     get active() { return !ui.hidden },
     update(dt,time,camera) {
       if (ui.hidden) return

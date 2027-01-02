@@ -94,7 +94,7 @@ export function createVoyage({ scene, wash, onExit, team, missions }) {
     fingers = new Map()
   const drive = { KeyW: 1, KeyA: 1, KeyS: 1, KeyD: 1, ArrowUp: 1, ArrowLeft: 1, ArrowDown: 1, ArrowRight: 1, Space: 1 }
   const { session } = team
-  const ocean = createOceanClass({ scene, root, panel, team, missions, resetInput })
+  const ocean = createOceanClass({ scene, root, panel, team, missions, resetInput, onExit })
   let state = { ...session.state.boat },
     clock = 0,
     bridge = false,

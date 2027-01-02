@@ -1,6 +1,7 @@
 import { roadCourses, raceClock, createHeat, bestRun } from './roadRaceCourse.js'
 import { roadRaceScene } from './roadRaceScene.js'
 import { driving } from './traffic.js'
+import { createRaceRoom, gridPoint, gridSize, ranking, score } from './roadRaceRoom.js'
 import './roadRace.css'
 
 const eligible = (car) => car && !car.kayak && !car.bike && car.type !== 'bus'
@@ -24,7 +25,19 @@ const routeMap = (course) => {
 }
 const entry = (type, text, style = '') => '<button data-race="' + type + '" class="' + style + '">' + text + '</button>'
 
-export function createRoadRace({ scene, hud, rides, notify, pos, setMode, colliders, canOpen, hasPassenger }) {
+export function createRoadRace({
+  scene,
+  hud,
+  rides,
+  notify,
+  pos,
+  setMode,
+  colliders,
+  canOpen,
+  hasPassenger,
+  net,
+  onFinish,
+}) {
   // The normal SAT collision test is also used to keep parked cars clear of
   // the start grid and recovery positions. Track samples all lie on asphalt.
   const { blocked } = driving({ colliders }, { drivable: () => true }, () => 0.075, [])
@@ -48,7 +61,7 @@ export function createRoadRace({ scene, hud, rides, notify, pos, setMode, collid
     entry('recover', '复位 <kbd>R</kbd>') +
     entry('quit', '退赛') +
     entry('pulse', '穿门 <kbd>Q</kbd>') +
-    '</div></section>' +
+    '</div><details class="rrstandings" hidden><summary>车队排名</summary><div class="rrroster"></div></details></section>' +
     '<div class="rrnotice" role="status" aria-live="polite"></div>'
   hud.append(strip)
   const get = (q) => strip.querySelector(q)
@@ -64,6 +77,11 @@ export function createRoadRace({ scene, hud, rides, notify, pos, setMode, collid
   const text = (node, x) => {
     if (node.textContent !== x) node.textContent = x
   }
+  const online = createRaceRoom(net, { notify })
+  let page = '',
+    cache = '',
+    lastBoard = '',
+    scoreId = ''
   let graphics,
     heat,
     car,
@@ -80,9 +98,225 @@ export function createRoadRace({ scene, hud, rides, notify, pos, setMode, collid
     if (!panel.open) panel.showModal()
     panel.scrollTop = 0
   }
+  function teamEntry() {
+    let message,
+      action = 'team',
+      button
+    if (!net?.connected) {
+      action = 'crew'
+      message = '两至八人组队，同步起跑，按修正用时排名。'
+      button = '联机组队'
+    } else if (online.room?.phase === 'race') {
+      action = 'watch'
+      message = '本房间竞速进行中，下一局可以加入。'
+      button = '查看排名'
+    } else if (online.isHost()) {
+      message = '你是房主。队友可驾驶各自的车按 Q 报名。'
+      button = '创建联机赛'
+    } else if (online.room?.phase === 'lobby') {
+      const state = online.room
+      message =
+        roadCourses[state.route].title +
+        '　·　' +
+        (state.assist ? '辅助' : '手动') +
+        '　·　' +
+        state.rows.length +
+        '/' +
+        gridSize +
+        ' 人'
+      button = '加入联机赛'
+    } else {
+      message = '请房主先在码头竞速中选定路线并创建联机赛。'
+      button = '等待房主'
+      action = 'wait'
+    }
+    return '<div class="rronline"><span>' + message + '</span>' + entry(action, button) + '</div>'
+  }
+  function roster(room, ready = false) {
+    const rows = ready ? room.rows : ranking(room.rows)
+    return rows
+      .map((r, i) => {
+        const me = net.id === r.id
+        const what = ready
+          ? i === 0
+            ? '房主'
+            : '就绪'
+          : r.state === 'finished'
+            ? raceClock(score(r))
+            : r.state === 'out'
+              ? '退赛'
+              : r.passed + '/' + roadCourses[room.route].gates.length + ' 门'
+        return (
+          '<div class="rrdriver' +
+          (me ? ' rrself' : '') +
+          '"><b>' +
+          pad(i + 1) +
+          '</b><strong>' +
+          r.name +
+          (me ? ' · 我' : '') +
+          '</strong><small>' +
+          r.car +
+          '</small><em>' +
+          what +
+          '</em></div>'
+        )
+      })
+      .join('')
+  }
+  function lobby() {
+    const room = online.room
+    const host = online.isHost()
+    const road = roadCourses[room.route]
+    const ready = room.rows.length >= 2
+    menu(
+      '<h2>发车区　' +
+        room.rows.length +
+        ' / ' +
+        gridSize +
+        '</h2><p>' +
+        road.title +
+        '　·　' +
+        (room.assist ? '辅助驾驶' : '手动驾驶') +
+        '　·　' +
+        road.gates.length +
+        ' 个检查点</p>' +
+        '<div class="rrroster">' +
+        roster(room, true) +
+        '</div>' +
+        '<p>按顺序过门，完美穿门减 0.8 秒，复位加 3 秒。每车一位驾驶员，赛车之间可穿过。限时 4 分钟，打开菜单仍计时。</p>' +
+        '<div class="rrfoot">' +
+        entry('back', host ? '取消联机赛' : '退出排位') +
+        (host && ready
+          ? entry('go', '全员发车', 'rrprimary')
+          : '<span>' +
+            (host ? '等待队友开车按 Q 加入' : online.mine() ? '已就绪，等待房主发车' : '正在报名…') +
+            '</span>') +
+        '</div>',
+    )
+  }
+  function resultBoard() {
+    const state = online.room
+    const finished = state.phase === 'complete'
+    const me = online.mine()
+    const winner = ranking(state.rows).find((p) => p.state === 'finished')
+    const title = finished ? '联机竞速成绩' : me?.state === 'finished' ? '冲线成功' : '实时排名'
+    const hint = finished
+      ? winner
+        ? '冠军　' + winner.name + '　·　' + raceClock(score(winner))
+        : '本局无人完赛'
+      : me?.state === 'finished'
+        ? '等待其余车手，排名可能变化。'
+        : '以最终修正用时排名。'
+    menu(
+      '<h2>' +
+        title +
+        '</h2><p>' +
+        roadCourses[state.route].title +
+        '　·　' +
+        (state.assist ? '辅助驾驶' : '手动驾驶') +
+        '</p>' +
+        '<div class="rrsummary"><strong>' +
+        hint +
+        '</strong></div><div class="rrroster">' +
+        roster(state) +
+        '</div>' +
+        (me?.state === 'finished'
+          ? '<p>用时 ' + raceClock(me.t) + '　·　完美穿门 ' + me.perfect + ' 次　·　复位 ' + me.resets + ' 次</p>'
+          : '') +
+        '<div class="rrfoot">' +
+        entry('back', '返回漫游') +
+        entry('choose', finished ? '再来一局' : '竞速菜单', 'rrprimary') +
+        '</div>',
+    )
+  }
+  function redraw() {
+    const state = online.room
+    const hash =
+      page === 'pick'
+        ? [net?.connected, net?.hostId, state?.id, state?.phase, state?.rows.length].join('/')
+        : [
+            page,
+            state?.id,
+            state?.phase,
+            state?.rows.map((r) => [r.id, r.state, r.passed].join('-')).join(' '),
+            page === 'score' && state?.phase === 'race'
+              ? ranking(state.rows)
+                  .map((r) => r.id)
+                  .join('/')
+              : '',
+          ].join('|')
+    if (hash === cache) return
+    cache = hash
+    const scroll = panel.scrollTop
+    if (page === 'lobby') lobby()
+    else if (page === 'score') resultBoard()
+    else if (page === 'pick') choose()
+    panel.scrollTop = scroll
+  }
+  function closeMenu() {
+    if (page === 'lobby') online.leave()
+    page = ''
+    panel.close()
+  }
+  function joinTeam() {
+    if (car !== rides.vehicle || hasPassenger()) return closeMenu()
+    const ok = online.isHost() ? online.host(chosen, assist, car.name) : online.join(car.name)
+    if (!ok) return choose()
+    page = 'lobby'
+    redraw()
+  }
+  function tickNetwork() {
+    online.tick()
+    if (!page || page === 'single') return
+    const state = online.room
+    const me = online.mine()
+    if (page === 'lobby' && !panel.open) return closeMenu()
+    if (page === 'lobby' && online.enrolled && state?.phase === 'lobby') return redraw()
+    if (page === 'lobby' && me?.state === 'racing') {
+      chosen = state.route
+      assist = state.assist
+      return start(state.rows.findIndex((p) => p.id === net.id))
+    }
+    if (page === 'race') {
+      if (me?.state === 'racing') return
+      return end('联机竞速已结束 · 退赛或连接中断')
+    }
+    if (page === 'lobby' || (page === 'score' && !state)) {
+      closeMenu()
+      return notify('联机竞速已取消或连接中断')
+    }
+    if (page === 'score' && state.id !== scoreId) {
+      closeMenu()
+      return notify('新一局竞速已开始报名，按 Q 查看')
+    }
+    if (panel.open) redraw()
+    else page = ''
+  }
+  function board() {
+    if (!online.room) return
+    page = 'score'
+    scoreId = online.room.id
+    cache = ''
+    redraw()
+  }
+  function renderBoard() {
+    const state = online.room
+    if (!state) return
+    const rows = ranking(state.rows)
+    const place = rows.findIndex((p) => p.id === net.id) + 1
+    text(delta, '第 ' + place + ' / ' + rows.length)
+    delta.classList.toggle('behind', place > 1)
+    rival.style.left = (rows[0].s / heat.state.road.length) * 100 + '%'
+    const markup = roster(state)
+    if (markup !== lastBoard) {
+      get('.rrroster').innerHTML = markup
+      lastBoard = markup
+    }
+  }
   function choose() {
+    page = 'pick'
     const road = roadCourses[chosen]
-    const record = bestRun(storage, road, car.sport?car.type+'-sport':car.type, assist).best
+    const record = bestRun(storage, road, car.sport ? car.type + '-sport' : car.type, assist).best
     const cards = roadCourses
       .map((r, i) =>
         entry(
@@ -95,7 +329,7 @@ export function createRoadRace({ scene, hud, rides, notify, pos, setMode, collid
     menu(
       '<h2>南门 → 惠民桥码头</h2><p>' +
         car.name +
-        '　·　与领航幻影比拼用时</p><div class="rrroutes">' +
+        '　·　单人挑战或联机竞速</p><div class="rrroutes">' +
         cards +
         '</div><div class="rrlevel">' +
         entry('guided', '辅助驾驶', assist ? 'selected' : '') +
@@ -110,8 +344,9 @@ export function createRoadRace({ scene, hud, rides, notify, pos, setMode, collid
         '<div class="rrfoot"><span>最佳用时<b>' +
         (record ? raceClock(record) : '暂无记录') +
         '</b></span>' +
-        entry('start', '前往起点 · 发车', 'rrprimary') +
-        '</div>',
+        entry('start', '单人发车', 'rrprimary') +
+        '</div>' +
+        teamEntry(),
     )
   }
   function open() {
@@ -121,26 +356,28 @@ export function createRoadRace({ scene, hud, rides, notify, pos, setMode, collid
       return true
     }
     if (hasPassenger()) {
-      notify('码头竞速为单人计时，请先让队友下车')
+      notify('每辆赛车限一位驾驶员，请队友下车后驾驶自己的车加入')
       return true
     }
     car = rides.vehicle
     choose()
     return true
   }
-  function end(message) {
+  function end(message, finished = false) {
+    if (page === 'race' && !finished) online.leave()
+    page = ''
     heat = driver = null
     strip.hidden = true
     hud.classList.remove('racing')
     graphics?.hide()
     if (message) notify(message)
   }
-  function restoreAt(s) {
+  function restoreAt(s, slot = -1) {
     const road = heat.state.road,
       b = driver.body
     const probe = { w: b.w + 0.12, d: b.d + 0.12, y: 0.075 }
     for (const delta of s === 0 ? [0] : [0, -6, 6, -12, 12]) {
-      const p = road.at(s + delta)
+      const p = slot < 0 ? road.at(s + delta) : gridPoint(road, slot)
       // Do not skip a timing gate during recovery.
       if (p.s >= road.gates[heat.state.passed].s - 3) continue
       Object.assign(probe, { x: p.x, z: p.z, rot: p.rot })
@@ -156,15 +393,21 @@ export function createRoadRace({ scene, hud, rides, notify, pos, setMode, collid
     end('赛道被车辆挡住，请换条路线或先移走车辆')
     return false
   }
-  function start() {
+  function start(slot = -1) {
+    page = slot < 0 ? 'single' : 'race'
     panel.close()
-    if (car !== rides.vehicle || !canOpen() || hasPassenger()) return notify('请驾驶汽车单人参赛')
+    if (car !== rides.vehicle || !canOpen() || hasPassenger()) return end('每辆赛车限一位驾驶员')
     // A direct launch also boards the M4. Its normal parking tip would cover
     // the start lights and point back towards the campus.
     document.querySelector('#toast')?.classList.remove('show')
     driver = car
-    heat = createHeat(roadCourses[chosen], driver, assist)
-    if (!restoreAt(0)) return
+    const road = roadCourses[chosen]
+    heat = createHeat(road, driver, assist, slot < 0 ? 0 : gridPoint(road, slot).lane)
+    if (!restoreAt(0, slot)) return
+    get('.rrstandings').hidden = slot < 0
+    get('.rrstandings').open = slot >= 0 && innerWidth > 840 && innerHeight > 640
+    text(get('.rrtop span'), slot < 0 ? '码头竞速' : '联机竞速')
+    if (slot >= 0) heat.state.count = Math.max(0, -online.elapsed())
     graphics ??= roadRaceScene(scene)
     graphics.show(heat.state.road)
     strip.hidden = false
@@ -178,7 +421,19 @@ export function createRoadRace({ scene, hud, rides, notify, pos, setMode, collid
   }
   function finish() {
     const s = heat.state
-    const { best, newBest, saved } = bestRun(storage, s.road, driver.sport?driver.type+'-sport':driver.type, s.assist, s.result)
+    onFinish?.(s.result)
+    if (s.lane) {
+      online.report(s)
+      end('', true)
+      return board()
+    }
+    const { best, newBest, saved } = bestRun(
+      storage,
+      s.road,
+      driver.sport ? driver.type + '-sport' : driver.type,
+      s.assist,
+      s.result,
+    )
     const diff = s.result - s.rival.total
     end()
     menu(
@@ -231,12 +486,15 @@ export function createRoadRace({ scene, hud, rides, notify, pos, setMode, collid
       h = s.here,
       next = r.gates[s.passed]
     graphics.render(s)
-    const gap = s.result - s.rival.elapsed(h.s)
     text(timer, raceClock(s.result))
-    text(delta, (gap <= 0 ? '领先 ' : '落后 ') + Math.abs(gap).toFixed(1) + ' s')
-    delta.classList.toggle('behind', gap > 0)
     progress.style.width = (h.s / r.length) * 100 + '%'
-    rival.style.left = (s.rival.progress(s.t) / r.length) * 100 + '%'
+    if (s.lane) renderBoard()
+    else {
+      const gap = s.result - s.rival.elapsed(h.s)
+      text(delta, (gap <= 0 ? '领先 ' : '落后 ') + Math.abs(gap).toFixed(1) + ' s')
+      delta.classList.toggle('behind', gap > 0)
+      rival.style.left = (s.rival.progress(s.t) / r.length) * 100 + '%'
+    }
     const bend = r.bends.find((b) => b.s > h.s + 1)
     const turn = bend && bend.s - h.s < Math.max(56, Math.abs(driver.speed) * 4.5)
     nav.classList.toggle('bend', !!turn)
@@ -271,6 +529,23 @@ export function createRoadRace({ scene, hud, rides, notify, pos, setMode, collid
   }
   function drive(dt, v, u, brake, people) {
     if (!heat) return false
+    const state = heat.state
+    if (state.lane) {
+      // Clock comes from the agreed start time, not accumulated animation
+      // frames. Opening a map or a slow renderer cannot shorten a race.
+      const t = online.elapsed()
+      if (t <= 0) {
+        state.count = -t
+        render()
+        return true
+      }
+      if (state.stage === 'lights') {
+        state.count = 0
+        heat.step(0, 0, 0, true)
+      }
+      dt = Math.min(dt, t)
+      state.t = t - dt
+    }
     const parts = Math.ceil(dt * 45)
     const move = (t, throttle, steer, b) => rides.drive(t, throttle, steer, b, people)
     for (let i = 0; i < parts; i++) {
@@ -284,7 +559,10 @@ export function createRoadRace({ scene, hud, rides, notify, pos, setMode, collid
         break
       }
     }
-    if (heat) render()
+    if (heat) {
+      if (state.lane) online.report(state)
+      render()
+    }
     return true
   }
   function key(e) {
@@ -299,7 +577,15 @@ export function createRoadRace({ scene, hud, rides, notify, pos, setMode, collid
   function act(e) {
     const op = e.target.closest('button')?.dataset.race
     if (!op) return
-    if (op === 'back') return panel.close()
+    if (op === 'back') return closeMenu()
+    if (op === 'team') return joinTeam()
+    if (op === 'watch') return board()
+    if (op === 'go') return online.start()
+    if (op === 'wait') return
+    if (op === 'crew') {
+      closeMenu()
+      return net?.open?.()
+    }
     if (op === 'start') return start()
     if (op === 'quit') return end('已退出码头竞速')
     if (op === 'pulse') return heat?.pulse()
@@ -308,7 +594,21 @@ export function createRoadRace({ scene, hud, rides, notify, pos, setMode, collid
     if (op === 'guided' || op === 'manual') assist = op === 'guided'
     choose()
   }
+  panel.oncancel = (e) => {
+    e.preventDefault()
+    closeMenu()
+  }
   panel.onclick = strip.onclick = act
   launch.onclick = open
-  return { open, update, drive, key, get active(){return !!heat} }
+  return {
+    open,
+    update,
+    drive,
+    key,
+    tickNetwork,
+    receive: online.receive,
+    get active() {
+      return !!heat
+    },
+  }
 }

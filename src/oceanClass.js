@@ -2,6 +2,7 @@ import * as T from 'three'
 import { worldPoint } from './harbor.js'
 import { faces } from './faces.js'
 import { stations, canDeploy, readLab, stationRadius, stationRange, waterProfile } from './expedition.js'
+import { createShipCrew } from './shipCrewPanel.js'
 import { createOceanLabScene } from './oceanLabScene.js'
 import './oceanClass.css'
 
@@ -162,8 +163,9 @@ function display(s, phase, t, d) {
 const button = (op, text, cls = '') =>
   '<button type="button" class="' + cls + '" data-op="' + op + '">' + text + '</button>'
 
-export function createOceanClass({ scene, root, team, missions, panel, resetInput }) {
+export function createOceanClass({ scene, root, team, missions, panel, resetInput, onExit }) {
   const { session, net } = team
+  const crew = createShipCrew({ session, net, resetInput })
   const lab = createOceanLabScene(scene, root)
   const nav = document.createElement('section')
   nav.id = 'seaRoute'
@@ -189,6 +191,7 @@ export function createOceanClass({ scene, root, team, missions, panel, resetInpu
     submitted = false,
     lastProgress = -1
   function close() {
+    crew.close()
     marker.visible = false
     nav.hidden = lesson.hidden = true
     if (shown) lab.hide()
@@ -219,6 +222,8 @@ export function createOceanClass({ scene, root, team, missions, panel, resetInpu
     }
   }
   function issue(op) {
+    if (op === 'watch') return crew.open()
+    if (op === 'exit') return onExit()
     if (op === 'crew') {
       resetInput()
       net.open()
@@ -231,7 +236,8 @@ export function createOceanClass({ scene, root, team, missions, panel, resetInpu
       return
     }
     if (op === 'deploy' || op === 'assist' || op === 'handover' || op === 'cancel') resetInput()
-    if (op.startsWith('answer')) session.command('answer', Number(op.slice(-1)))
+    if (op.startsWith('answer')) session.command(session.can('answer') ? 'answer' : 'vote', Number(op.slice(-1)))
+    else if (op.startsWith('vote')) session.command('vote', Number(op.slice(-1)))
     else session.command(op)
   }
   nav.onclick = lesson.onclick = (e) => {
@@ -242,7 +248,7 @@ export function createOceanClass({ scene, root, team, missions, panel, resetInpu
     const r = session.state
     let op
     if (r.phase >= 0) {
-      if (e.code === 'Escape' || e.code === 'KeyE') op = 'cancel'
+      if (e.code === 'Escape' || e.code === 'KeyE') op = session.pilot ? 'cancel' : 'exit'
       else if (r.progress === 1 && r.phase < 3 && (e.code === 'Enter' || e.code === 'Space')) op = 'advance'
       else if (r.progress === 1 && r.phase === 3 && /^Digit[1-3]$/.test(e.code))
         op = 'answer' + (Number(e.code.at(-1)) - 1)
@@ -264,14 +270,27 @@ export function createOceanClass({ scene, root, team, missions, panel, resetInpu
     const { phase, progress, wrong } = r
     const step = s.steps[phase],
       done = progress === 1
-    const key = [s.id, phase, done, wrong].join('/')
+    const shared = session.count > 1
+    const writer = session.can('answer')
+    const quiz = done && phase === 3
+    const votes = session.votes
+    const key = [s.id, phase, done, wrong, session.members.join(','), votes.join(',')].join('/')
     if (key !== cardKey) {
       cardKey = key
-      const quiz = done && phase === 3
       const options = s.choices
-        .map((choice, i) => button('answer' + i, i + 1 + '　' + choice, wrong === i ? 'miss' : ''))
+        .map((choice, i) => {
+          const count = votes.filter((v) => v === i).length
+          const own = votes[session.members.indexOf(net.id)] === i
+          const extra = shared && count ? '　' + (own ? '✓ ' : '') + count + ' 票' : ''
+          return button(
+            (writer ? 'answer' : 'vote') + i,
+            i + 1 + '　' + choice + extra,
+            wrong === i ? 'miss' : own ? 'voted' : '',
+          )
+        })
         .join('')
-      lesson.innerHTML = `<header><span>科考航次　/　${pad(r.index + 1)}　${s.name}</span>${button('cancel', '收起 ×')}</header>
+      lesson.innerHTML = `<header><span>科考航次　/　${pad(r.index + 1)}　${s.name}</span>${shared ? button('watch', '分工') : ''}${session.pilot ? button('cancel', '收起 ×') : button('exit', '离船')}</header>
+        ${shared ? '<div class="seaDuty"><small>本步操作</small><span class="seaOwner"></span></div>' : ''}
         <div class="seaSteps">${s.steps.map((_, i) => '<i class="' + (i <= phase ? 'lit' : '') + '"></i>').join('')}</div>
         <section class="seaCopy"><h2>${step[0]}</h2>
         <div class="teacherTalk"><img alt="" src="${faces[1].thumb(1)}"><p><b>林老师</b>${step[2]}</p></div>
@@ -280,15 +299,16 @@ export function createOceanClass({ scene, root, team, missions, panel, resetInpu
         <small>模拟数据 · 动画时间及剖面比例经调整</small>
         ${quiz ? '<div class="seaQuiz"><b>' + s.question + '</b>' + options + (wrong >= 0 ? '<p role="status">再看看上面的读数和老师的提示。</p>' : '') + '</div>' : ''}
         </section>
-        <footer>${done ? button('replay', '重播本步') : '<span class="seaStatus">演示中</span>'}
-        ${done && phase < 3 ? button('advance', s.steps[phase + 1][0] + '　→', 'seaGo') : done ? '<span>请选择答案</span>' : '<progress max="1"></progress>'}</footer>`
-      if (quiz) lesson.querySelector('.seaQuiz').scrollIntoView({ block: 'nearest' })
+        <footer>${done ? (session.can('replay') ? button('replay', '重播本步') : '<span class="seaStatus">共同观测</span>') : '<span class="seaStatus">演示中</span>'}
+        ${done && phase < 3 ? (session.can('advance') ? button('advance', s.steps[phase + 1][0] + '　→', 'seaGo') : '<span>等待队友确认</span>') : done ? (writer ? '<span>请选择答案</span>' : '<span>选一个建议给记录员</span>') : '<progress max="1"></progress>'}</footer>`
+      crew.annotate(lesson)
     } else if (done) return
     const readouts = lesson.querySelectorAll('.scope span')
     display(s, phase, progress, d).forEach((v, i) => (readouts[i].textContent = v))
     const bar = lesson.querySelector('progress')
     if (bar) bar.value = progress
     plot(lesson.querySelector('canvas').getContext('2d'), s, phase, progress, d)
+    if (quiz) lesson.querySelector('.seaQuiz').scrollIntoView({ block: 'end' })
   }
   function drawNav(r, s) {
     const ship = r.boat,
@@ -297,7 +317,7 @@ export function createOceanClass({ scene, root, team, missions, panel, resetInpu
       active = missions.current === 'ocean',
       last = stations[r.index - 1]
     const pilot = session.pilot
-    const captain = net.names?.get(session.captain) ?? '队友'
+    const shared = session.count > 1
     const key = [
       session.waiting,
       r.index,
@@ -306,7 +326,7 @@ export function createOceanClass({ scene, root, team, missions, panel, resetInpu
       inside,
       ready,
       pilot,
-      session.count,
+      session.members.join(','),
       net.connected,
       missions.current,
       logText,
@@ -329,17 +349,21 @@ export function createOceanClass({ scene, root, team, missions, panel, resetInpu
           '</div><em>' +
           logText +
           '</em>' +
-          button('resume', s ? '前往下一站' : '结束复盘', 'seaGo')
+          (pilot ? button('resume', s ? '前往下一站' : '结束复盘', 'seaGo') : '<p>等待船长结束复盘</p>')
       } else if (s) {
         body = '<b>' + pad(r.index + 1) + ' / 04　' + s.name + '</b><div class="seaRange"></div>'
         if (!active && !missions.current) body += button('join', '加入科考主线', 'seaGo')
-        if (ready) body += button('deploy', '开始实验　F', 'seaGo')
+        if (ready)
+          body += session.can('deploy') ? button('deploy', '开始实验　F', 'seaGo') : '<p>等待仪器员布放设备</p>'
         else if (pilot) body += button('assist', r.auto ? '接管方向　F' : inside ? '辅助停船　F' : '辅助航行　F')
-        else body += '<p>掌舵员正在航行，到站后你也可以布放仪器。</p>'
+        else body += session.can('deploy') ? '<p>船长正在航行，停稳后由你布放。</p>' : '<p>船长正在航行，等待到站。</p>'
       } else if (r.index === 4) body = '<b>四站观测完成</b><p>可自由航行或返港下船。</p>'
       else if (!missions.current) body = button('join', '科考主线　F', 'seaGo')
       else if (!active) body = '<p>结束当前委托后可接取海上科考。</p>'
-      const role = net.connected ? (pilot ? '掌舵员' : '随船 · <span class="pilotName"></span> 掌舵') : '单人航行'
+      const role = shared ? button('watch', '船上分工') : net.connected ? '船长' : '单人航行'
+      if (shared && (s || r.report))
+        body +=
+          '<div class="seaDuty"><small>' + (r.report ? '复盘' : '布放') + '</small><span class="seaOwner"></span></div>'
       const pass = pilot && session.count > 1 ? button('handover', '交接船舵') : ''
       nav.innerHTML =
         body +
@@ -349,8 +373,7 @@ export function createOceanClass({ scene, root, team, missions, panel, resetInpu
         pass +
         button('crew', net.connected ? '船上 ' + session.count + ' 人' : '组队') +
         '</footer>'
-      const name = nav.querySelector('.pilotName')
-      if (name) name.textContent = captain
+      crew.annotate(nav)
     }
     const range = nav.querySelector('.seaRange')
     if (range) {

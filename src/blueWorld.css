@@ -1,0 +1,533 @@
+#blueWorld {
+  --gutter: clamp(12px, 2.25vw, 32px);
+  --pale: #aff6e7;
+  --amber: #ffe19a;
+  z-index: 79;
+  position: fixed;
+  inset: 0;
+  touch-action: none;
+  user-select: none;
+  color: #f3ffff;
+  font:
+    500 14px/1.45 system-ui,
+    'Microsoft YaHei',
+    sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  background: radial-gradient(ellipse at 50% 45%, transparent 52%, rgba(0, 23, 27, 0.19));
+}
+#blueWorld[hidden],
+#blueWorld [hidden],
+#blueWorld.bwOpen .bwTop,
+#blueWorld.bwOpen .bwActions,
+#blueWorld.bwReport .bwActions,
+#blueWorld.bwReport .bwTop {
+  display: none !important;
+}
+#blueWorld .bwGlass,
+#blueWorld button {
+  border: 1px solid rgba(207, 247, 244, 0.28);
+  background: linear-gradient(128deg, rgba(6, 46, 54, 0.95), rgba(6, 29, 45, 0.91));
+  box-shadow: 0 4px 20px rgba(0, 20, 33, 0.21);
+  border-radius: 17px;
+  backdrop-filter: blur(12px);
+}
+#blueWorld button {
+  color: #fff;
+  padding: 10px 15px;
+  font:
+    600 13px/1.25 system-ui,
+    'Microsoft YaHei',
+    sans-serif;
+  min-height: 40px;
+  border-radius: 22px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+#blueWorld button:hover,
+#blueWorld button:focus-visible {
+  border-color: var(--pale);
+}
+#blueWorld button:active {
+  transform: scale(0.98);
+}
+#blueWorld .bwBright {
+  color: #162f3c;
+  background: var(--amber);
+  border-color: transparent;
+}
+#blueWorld .bwMeter {
+  padding: 14px 20px;
+  display: grid;
+  gap: 4px;
+  min-width: 200px;
+}
+#blueWorld .bwMeter strong {
+  font-size: 20px;
+  letter-spacing: 0.035em;
+}
+#blueWorld .bwMeter small {
+  font-size: 13px;
+  color: #dcf4fd;
+}
+#blueWorld .bwMeter progress {
+  height: 6px;
+  accent-color: var(--pale);
+  width: 100%;
+}
+#blueWorld .bwEyebrow {
+  color: var(--pale);
+  letter-spacing: 0.12em;
+  font-size: 12px;
+  font-weight: 700;
+}
+#blueWorld .bwTop {
+  position: absolute;
+  top: max(var(--gutter), env(safe-area-inset-top));
+  left: var(--gutter);
+  right: var(--gutter);
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  pointer-events: none;
+}
+#blueWorld .bwBtns {
+  display: flex;
+  gap: 7px;
+  pointer-events: auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+#blueWorld .bwActions {
+  position: absolute;
+  bottom: max(var(--gutter), env(safe-area-inset-bottom));
+  left: var(--gutter);
+  right: var(--gutter);
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  pointer-events: none;
+}
+#blueWorld .bwActions button,
+#blueWorld .bwStick {
+  pointer-events: auto;
+}
+#blueWorld kbd {
+  font: 500 11px system-ui;
+  background: #c3fbff1a;
+  border: 1px solid rgba(229, 251, 253, 0.28);
+  border-radius: 5px;
+  padding: 2px 5px;
+  margin-left: 4px;
+}
+#blueWorld .bwCompass {
+  text-align: center;
+  padding: 9px;
+}
+#blueWorld .bwCompass canvas {
+  display: block;
+  position: static;
+  width: 128px;
+  height: 128px;
+  border: 0;
+  background: none;
+}
+#blueWorld .bwCompass button {
+  background: #c1f5f710;
+  border-radius: 10px;
+  width: 100%;
+  margin-top: 4px;
+}
+#blueWorld .bwTools {
+  display: grid;
+  gap: 8px;
+  justify-items: stretch;
+}
+#blueWorld .bwDepth {
+  display: flex;
+  gap: 7px;
+}
+#blueWorld .bwDepth button {
+  min-height: 49px;
+  touch-action: none;
+}
+#blueWorld .bwStick {
+  display: none;
+}
+#blueWorld .bwCard {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(360px, 42vw);
+  padding: 15px 19px;
+  border-radius: 20px;
+  box-sizing: border-box;
+}
+#blueWorld .bwTitle,
+#blueWorld .bwMenuHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+#blueWorld .bwTitle b {
+  color: var(--pale);
+  font-size: 12px;
+}
+#blueWorld .bwTitle span {
+  font-size: 18px;
+  font-weight: 700;
+}
+#blueWorld .bwGuide {
+  font-size: 13px;
+  color: var(--amber);
+  margin-top: 2px;
+}
+#blueWorld .bwPrimary,
+#blueWorld .bwRoutes {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+#blueWorld .bwPrimary button,
+#blueWorld .bwRoutes button {
+  flex: 1;
+  min-width: 0;
+}
+#blueWorld .bwPrimary button:last-child {
+  flex: 1.4;
+}
+#blueWorld .bwProgress {
+  height: 3px;
+  background: #b1fafc2e;
+  border-radius: 9px;
+  margin: 8px auto 12px;
+}
+#blueWorld .bwProgress i {
+  display: block;
+  background: var(--amber);
+  width: 100%;
+  height: 100%;
+  transform: scaleX(0);
+  transform-origin: left;
+}
+#blueWorld .bwNotice {
+  position: absolute;
+  top: 21%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 11px 19px;
+  max-width: 640px;
+  width: max-content;
+  box-sizing: border-box;
+  color: #f3ffff;
+  text-align: center;
+  pointer-events: none;
+}
+#blueWorld .bwMenu,
+#blueWorld .bwSample {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(510px, 92vw);
+  max-height: 86vh;
+  overflow: auto;
+  background: linear-gradient(124deg, #052935f7, #092f47f8);
+  padding: 24px 27px;
+  box-sizing: border-box;
+  scrollbar-width: thin;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+}
+#blueWorld.bwOpen {
+  background: rgba(4, 16, 25, 0.54);
+}
+#blueWorld .bwSample {
+  left: auto;
+  right: 5.4vw;
+  width: min(402px, 42vw);
+  transform: translateY(-50%);
+}
+#blueWorld .bwMenuHead {
+  font-weight: 700;
+  color: var(--pale);
+  font-size: 13px;
+}
+#blueWorld .bwMenuHead button {
+  min-height: 34px;
+  padding: 7px 13px;
+}
+#blueWorld h2 {
+  font-size: clamp(22px, 2.8vw, 31px);
+  margin: 11px 0 6px;
+  font-weight: 700;
+}
+#blueWorld h3 {
+  font-size: 15px;
+  line-height: 1.45;
+  margin: 21px 0 9px;
+  color: var(--amber);
+}
+#blueWorld p {
+  font-size: 14px;
+  line-height: 1.77;
+  color: #ebfcff;
+  margin: 11px auto;
+}
+#blueWorld .bwCaption {
+  color: #bde6ed;
+  font-size: 13px;
+  margin: 2px auto 14px;
+}
+#blueWorld .bwTip {
+  font-size: 12px;
+  color: var(--pale);
+}
+#blueWorld .bwReadings {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 13px;
+  border-radius: 10px;
+  background: rgba(132, 244, 242, 0.096);
+}
+#blueWorld .bwReadings span {
+  display: grid;
+  gap: 3px;
+  font-size: 11px;
+  color: #b6dbdc;
+}
+#blueWorld .bwReadings b {
+  font-size: 16px;
+  color: #fff;
+  font-weight: 700;
+}
+#blueWorld .bwEntry {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+#blueWorld .bwEntry > span,
+#blueWorld .bwEntry button {
+  display: grid;
+  text-align: left;
+  font-size: 13px;
+  align-content: center;
+  padding: 9px 8px;
+  gap: 4px;
+  box-shadow: none;
+  border-radius: 11px;
+}
+#blueWorld .bwEntry > span {
+  background: #a3d4e311;
+  color: #c6d5dd;
+}
+#blueWorld .bwEntry button {
+  background: #09978333;
+  border-color: #75eecc8a;
+}
+#blueWorld .bwEntry small {
+  display: block;
+  font-size: 11px;
+  font-weight: 500;
+}
+@media (pointer: coarse), (max-width: 820px) {
+  #blueWorld kbd {
+    display: none;
+  }
+  #blueWorld .bwStick {
+    display: grid;
+    border-radius: 100%;
+    border: 1px solid #c3fff9a3;
+    background: #0726358a;
+    width: 101px;
+    height: 101px;
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    touch-action: none;
+    place-items: center;
+  }
+  #blueWorld .bwStick i {
+    width: 39%;
+    height: 39%;
+    background: #c8fef7e0;
+    border-radius: 50%;
+    box-shadow: 0 3px 8px #0002;
+    pointer-events: none;
+  }
+  #blueWorld .bwCompass {
+    margin-bottom: 119px;
+    padding: 5px;
+  }
+  #blueWorld .bwCompass canvas {
+    width: 82px;
+    height: 82px;
+  }
+  #blueWorld .bwCard {
+    width: min(358px, 43vw);
+    padding: 11px 12px;
+  }
+  #blueWorld .bwTitle span {
+    font-size: 16px;
+  }
+  #blueWorld .bwPrimary button {
+    font-size: 13px;
+  }
+}
+@media (max-aspect-ratio: 95/100) {
+  #blueWorld {
+    --gutter: 11px;
+  }
+  #blueWorld button {
+    font-size: 12px;
+    min-height: 36px;
+    padding: 8px 12px;
+  }
+  #blueWorld .bwTop {
+    gap: 5px;
+  }
+  #blueWorld .bwMeter {
+    min-width: 147px;
+    gap: 3px;
+    padding: 11px 12px;
+  }
+  #blueWorld .bwMeter small {
+    font-size: 11px;
+  }
+  #blueWorld .bwEyebrow {
+    font-size: 10.5px;
+  }
+  #blueWorld .bwMeter strong {
+    font-size: 16px;
+  }
+  #blueWorld .bwBtns {
+    display: grid;
+    grid-template-columns: auto auto;
+    gap: 5px;
+  }
+  #blueWorld .bwNotice {
+    top: max(120px, 15%);
+    font-size: 12px;
+    max-width: 85vw;
+  }
+  #blueWorld .bwCard {
+    width: 100%;
+    padding: 11px 15px;
+  }
+  #blueWorld .bwStick,
+  #blueWorld .bwTools {
+    bottom: 131px;
+  }
+  #blueWorld .bwTools {
+    position: absolute;
+    right: 0;
+    gap: 5px;
+  }
+  #blueWorld .bwDepth button {
+    min-height: 43px;
+  }
+  #blueWorld .bwCompass {
+    position: absolute;
+    top: auto;
+    bottom: 244px;
+    margin: 0;
+  }
+  #blueWorld .bwCompass canvas {
+    width: 72px;
+    height: 72px;
+  }
+  #blueWorld .bwCompass button {
+    font-size: 11px;
+    padding: 5px;
+    min-height: 32px;
+  }
+  #blueWorld .bwSample {
+    transform: none;
+    top: auto;
+    bottom: 11px;
+    max-height: 50vh;
+    width: calc(100% - 22px);
+    right: 11px;
+    padding: 16px 19px;
+  }
+  #blueWorld h2 {
+    margin: 5px 0;
+  }
+  #blueWorld p {
+    font-size: 13px;
+    line-height: 1.64;
+    margin: 6px auto;
+  }
+  #blueWorld .bwCaption {
+    margin-bottom: 9px;
+  }
+  #blueWorld .bwReadings {
+    padding: 9px;
+  }
+  #blueWorld .bwMenu {
+    padding: 16px;
+    max-height: 93dvh;
+  }
+  #blueWorld .bwMenu h3 {
+    margin: 13px 0 5px;
+  }
+  #blueWorld .bwEntry button,
+  #blueWorld .bwEntry > span {
+    padding: 7px;
+    gap: 1px;
+  }
+  #blueWorld .bwEntry {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  #blueWorld .bwRoutes button {
+    padding: 8px 5px;
+  }
+}
+@media (max-height: 525px) and (orientation: landscape) {
+  #blueWorld .bwNotice {
+    top: 29%;
+    font-size: 12px;
+    max-width: 62vw;
+  }
+  #blueWorld .bwMeter {
+    padding: 8px 13px;
+    gap: 1px;
+    min-width: 150px;
+  }
+  #blueWorld .bwMeter strong {
+    font-size: 15px;
+  }
+  #blueWorld .bwMeter small {
+    font-size: 11px;
+  }
+  #blueWorld .bwCompass {
+    margin-left: 112px;
+    margin-bottom: 0;
+    padding: 5px;
+  }
+  #blueWorld .bwCompass canvas {
+    display: none;
+  }
+  #blueWorld .bwCard {
+    padding: 8px 12px;
+    width: 36vw;
+  }
+  #blueWorld .bwSample {
+    padding: 15px;
+  }
+  #blueWorld .bwCard {
+    width: min(35vw, 326px);
+  }
+  #blueWorld .bwCompass {
+    margin-left: 103px;
+  }
+  #blueWorld .bwCompass button {
+    padding-inline: 7px;
+  }
+  #blueWorld p {
+    font-size: 12px;
+  }
+}

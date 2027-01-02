@@ -46,6 +46,7 @@ export const starts = {
   pingpong: '体育馆', fitness: '体育馆', bench: '体育馆', deadlift: '体育馆', row: '体育馆',
   choir: CHOIR.name, snake: '启真湖钓台', pet: '教育超市',
   squat: '体育馆', harbor: harbor[0], zijin: harbor[0],
+  semester:'南门广场',tide:harbor[0],dive:harbor[0],rov:harbor[0],
   expedition: harbor[0], crew: harbor[0],
   football: '体育场', race:'体育场', walk:'体育场', seafood:'知味馆', coffee:'教育超市',
   billiards:'体育馆', swim:'体育馆', lobby:'图书馆', study4:'图书馆', makers:'图书馆', maxwell:'图书馆', eastSteps:'图书馆', zhihaiEast:'图书馆',
