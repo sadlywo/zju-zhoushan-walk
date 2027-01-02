@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { careBook } from './catCare.js'
 import { pointAt } from './rooms.js'
 import { dormDesk, dormRooms, dormRoomAt } from './dorms.js'
 import { keepsakes, lifeKey, createLifeSave, approachable } from './keepsakes.js'
@@ -22,6 +23,7 @@ export function createCampusLife({
   pos,
   entries,
   makeCat,
+  student,
   setPosition,
   visit,
   notify,
@@ -39,7 +41,10 @@ export function createCampusLife({
     (v) => localStorage.setItem(lifeKey, v),
     notify,
   )
-  const pet = createPetView(scene, camera, hud, save, onPet)
+  let storage
+  try{storage=localStorage}catch{}
+  const care=careBook(colony.cats,student,storage)
+  const pet = createPetView(scene, camera, hud, save, onPet,care)
   const toggle = button(hud, 'lifeToggle')
   toggle.innerHTML = glyph('book') + '<b>生活手账</b><kbd>I</kbd>'
   toggle.title = '宿舍入住、藏品册和校园猫（I）'

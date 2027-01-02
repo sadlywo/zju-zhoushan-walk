@@ -49,6 +49,7 @@ export const starts = {
   expedition: harbor[0], crew: harbor[0],
   football: '体育场', race:'体育场', walk:'体育场', seafood:'知味馆', coffee:'教育超市',
   billiards:'体育馆', swim:'体育馆', lobby:'图书馆', study4:'图书馆', makers:'图书馆', maxwell:'图书馆', eastSteps:'图书馆', zhihaiEast:'图书馆',
+  garageMod:'南门广场',delivery:'南门广场',myDorm:'学生宿舍', contacts:'南门广场',
   books:'图书馆', quiet:'东海实验室', shop:'教育超市', term:'南门广场',
   parcel:'菜鸟驿站', laundry:'自助洗衣房', study:'东海实验室', twin:'遵义南楼', twinNorth:'遵义北楼',
 }

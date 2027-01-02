@@ -57,8 +57,8 @@ export function createDisplay(canvas, pace) {
     }
     frames = seconds = 0
   }
-  function render() {
-    renderer.render(scene, camera)
+  function render(world=scene, view=camera) {
+    renderer.render(world, view)
   }
   function quality(n,sun){
     tier=n

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { petControls } from './catCare.js'
 import { breeds, builds, coats } from './catModel.js'
 import { pointAt } from './rooms.js'
 import { glyph, kitten } from './lifeIcons.js'
@@ -181,7 +182,7 @@ function purr() {
   }
 }
 
-export function createPetView(scene, camera, hud, save, onPet) {
+export function createPetView(scene, camera, hud, save, onPet, care) {
   const view = document.createElement('section')
   view.id = 'petView'
   view.hidden = true
@@ -231,8 +232,10 @@ export function createPetView(scene, camera, hud, save, onPet) {
       '</em></b>' +
       words[n]
   }
+  const careUI=petControls(view,care,save,view.querySelector('.pet-title b'),response)
   function open(target) {
     cat = target
+    careUI.show(cat)
     cat.portrait?.(true)
     progress.hidden = true
     hideAt = 0
@@ -254,6 +257,7 @@ export function createPetView(scene, camera, hud, save, onPet) {
   }
   function close() {
     if (!cat) return
+    careUI.hide()
     cat.portrait?.(false)
     cat = null
     sound?.stop()
@@ -272,7 +276,7 @@ export function createPetView(scene, camera, hud, save, onPet) {
     touch = Math.max(touch, 0.94)
   }
   view.onpointerdown = (e) => {
-    if (e.target.closest('.pet-exit')) return
+    if (e.target.closest('.pet-exit,.careControls')) return
     view.setPointerCapture(e.pointerId)
     press()
   }
@@ -299,6 +303,7 @@ export function createPetView(scene, camera, hud, save, onPet) {
   function frame(dt) {
     if (!cat) return
     time += dt
+    careUI.update(dt)
     if (time >= hideAt) progress.hidden = true
     touch -= dt
     const stroking = held || touch > 0

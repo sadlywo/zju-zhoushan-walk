@@ -82,7 +82,7 @@ export function createRoadRace({ scene, hud, rides, notify, pos, setMode, collid
   }
   function choose() {
     const road = roadCourses[chosen]
-    const record = bestRun(storage, road, car.type, assist).best
+    const record = bestRun(storage, road, car.sport?car.type+'-sport':car.type, assist).best
     const cards = roadCourses
       .map((r, i) =>
         entry(
@@ -178,7 +178,7 @@ export function createRoadRace({ scene, hud, rides, notify, pos, setMode, collid
   }
   function finish() {
     const s = heat.state
-    const { best, newBest, saved } = bestRun(storage, s.road, driver.type, s.assist, s.result)
+    const { best, newBest, saved } = bestRun(storage, s.road, driver.sport?driver.type+'-sport':driver.type, s.assist, s.result)
     const diff = s.result - s.rival.total
     end()
     menu(
@@ -310,5 +310,5 @@ export function createRoadRace({ scene, hud, rides, notify, pos, setMode, collid
   }
   panel.onclick = strip.onclick = act
   launch.onclick = open
-  return { open, update, drive, key }
+  return { open, update, drive, key, get active(){return !!heat} }
 }

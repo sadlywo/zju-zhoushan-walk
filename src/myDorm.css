@@ -1,0 +1,305 @@
+#myDorm {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  color: #133e3b;
+  line-height: 1.5;
+  font-size: 14px;
+  --sea: #12665e;
+  --paper: #fffdf4;
+  --mist: #e9eeea;
+}
+#myDorm[hidden] {
+  display: none;
+}
+#myDorm * {
+  box-sizing: border-box;
+}
+#myDorm .dormSurface {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+  user-select: none;
+}
+#myDorm aside {
+  position: absolute;
+  top: 50%;
+  right: max(22px, env(safe-area-inset-right));
+  transform: translateY(-50%);
+  width: clamp(313px, 26vw, 356px);
+  padding: 20px;
+  border-radius: 22px;
+  box-shadow:
+    0 14px 42px #0d27384d,
+    inset 0 1px 1px #fff;
+  background: var(--paper);
+  max-height: 94dvh;
+  overscroll-behavior: contain;
+  overflow: auto;
+}
+#myDorm header,
+#myDorm .dormRow,
+#myDorm .dormMoves {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+#myDorm header {
+  position: static;
+  font-size: 12px;
+  font-weight: 650;
+  color: #486b68;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #d4dbd5;
+}
+#myDorm header b {
+  margin-left: auto;
+  color: #924e26;
+}
+#myDorm header button {
+  font-size: 12px;
+  min-height: 32px;
+  border-radius: 40px;
+}
+#myDorm button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  background: var(--mist);
+  color: #174946;
+  border: 1px solid transparent;
+  box-shadow: none;
+  border-radius: 11px;
+  cursor: pointer;
+  padding: 4px 10px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 640;
+  text-align: center;
+  white-space: nowrap;
+  touch-action: manipulation;
+}
+#myDorm button:hover,
+#myDorm button:focus-visible,
+#myDorm button.picked {
+  border-color: var(--sea);
+  background: #d9ede2;
+}
+#myDorm button:focus-visible {
+  outline: 2px solid #edd095;
+}
+#myDorm button:active {
+  transform: scale(0.97);
+}
+#myDorm button.primary {
+  background: var(--sea);
+  color: white;
+}
+#myDorm button.primary:hover {
+  background: #0b504f;
+}
+#myDorm .wide {
+  grid-column: 1/-1;
+  width: 100%;
+}
+#myDorm h2 {
+  font-size: 23px;
+  margin: 14px 0 6px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+#myDorm h3 {
+  font-size: 15px;
+  margin: 19px 0 6px;
+}
+#myDorm p {
+  margin: 8px 0 16px;
+  color: #4d605b;
+}
+#myDorm strong {
+  display: block;
+  font-size: 24px;
+  font-variant-numeric: tabular-nums;
+}
+#myDorm .dormCaption {
+  margin: 2px 0 12px;
+  color: #4d605b;
+  font-size: 13px;
+}
+#myDorm .dormHint {
+  font-size: 13px;
+  min-height: 3em;
+  margin: 10px 0;
+}
+#myDorm small {
+  display: block;
+  font-size: 12px;
+  color: #536c66;
+  letter-spacing: 0;
+}
+#myDorm .dormGrid,
+#myDorm .dormList {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+#myDorm .dormList {
+  margin-top: 15px;
+}
+#myDorm .dormList button {
+  justify-content: space-between;
+  font-size: 13px;
+  padding: 5px 8px;
+}
+#myDorm .dormList small {
+  font-weight: 500;
+  font-size: 11px;
+}
+#myDorm .dormList button.picked small {
+  color: var(--sea);
+}
+#myDorm .dormMoves,
+#myDorm .dormRow {
+  margin-top: 11px;
+}
+#myDorm .dormRow button,
+#myDorm .dormMoves button {
+  flex: 1;
+}
+#myDorm .dormMoves button:not(:last-child) {
+  font-size: 20px;
+  padding: 4px;
+}
+#myDorm .dormRow .primary {
+  flex: 2;
+}
+#myDorm .dormMates {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0 12px;
+  color: #52716a;
+  font-size: 13px;
+}
+#myDorm .dormMates b {
+  color: #1d4745;
+}
+#myDorm aside > .wide + button {
+  width: 100%;
+  margin-top: 8px;
+}
+#myDorm progress {
+  margin: 10px 0;
+  width: 100%;
+  accent-color: var(--sea);
+}
+#myDorm .dormMeter {
+  position: relative;
+  height: 17px;
+  margin: 20px 4px;
+  border-radius: 10px;
+  background: #bfd5d6;
+}
+#myDorm .dormMeter > * {
+  display: block;
+  position: absolute;
+  top: 0;
+  height: 100%;
+  border-radius: inherit;
+}
+#myDorm .dormMeter i {
+  background: #14836a;
+  width: 25.4%;
+}
+#myDorm .dormMeter b {
+  background: #ffae42;
+  outline: 2px solid white;
+  width: 17px;
+  transform: translateX(-50%);
+  box-shadow: 0 1px 4px #0003;
+}
+@media (max-width: 599px), (max-aspect-ratio: 94/100) {
+  #myDorm aside {
+    transform: none;
+    inset: auto 9px max(9px, env(safe-area-inset-bottom)) 9px;
+    margin: auto;
+    width: auto;
+    max-width: 460px;
+    max-height: 46dvh;
+    padding: 12px 14px;
+    border-radius: 19px;
+  }
+  #myDorm header {
+    padding-bottom: 5px;
+  }
+  #myDorm h2 {
+    font-size: 18px;
+    margin: 6px 0;
+  }
+  #myDorm h3 {
+    font-size: 13px;
+    margin: 9px 0 4px;
+  }
+  #myDorm .dormCaption {
+    margin: 0 0 8px;
+  }
+  #myDorm .dormGrid,
+  #myDorm .dormList {
+    gap: 5px;
+  }
+  #myDorm .dormList {
+    margin-top: 4px;
+  }
+  #myDorm .dormMates {
+    gap: 1px;
+    margin: 4px 0;
+  }
+  #myDorm .dormHint {
+    min-height: auto;
+    margin: 6px 0;
+    font-size: 12px;
+  }
+  #myDorm .dormMoves,
+  #myDorm .dormRow {
+    margin-top: 6px;
+  }
+  #myDorm button {
+    min-height: 37px;
+    font-size: 13px;
+  }
+  #myDorm .dormMoves button:not(:last-child) {
+    padding: 1px;
+    font-size: 18px;
+  }
+  #myDorm .dormList button {
+    min-height: 35px;
+  }
+}
+@media (max-height: 520px) and (max-width: 599px) and (orientation: landscape) {
+  #myDorm aside {
+    max-height: 50dvh;
+  }
+}
+@media (min-width: 600px) and (max-width: 895px) and (orientation: landscape) {
+  #myDorm aside {
+    right: 9px;
+    padding: 12px;
+    width: 288px;
+  }
+  #myDorm .dormList button {
+    font-size: 12px;
+    padding: 3px 5px;
+    min-height: 32px;
+  }
+  #myDorm header {
+    padding: 0;
+  }
+  #myDorm h2 {
+    margin: 6px 0 3px;
+    font-size: 17px;
+  }
+  #myDorm button {
+    min-height: 35px;
+    font-size: 13px;
+  }
+}

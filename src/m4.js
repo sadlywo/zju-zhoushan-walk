@@ -1,3 +1,4 @@
+import { makeWorkshop } from './motorClub.js'
 import { grade } from './garage.js'
 import { gearFor, tune } from './drivetrain.js'
 import * as T from 'three'
@@ -892,6 +893,7 @@ export function createM4(scene, kit, car) {
   const driver = seatedDriver(b, m)
   root.add(wheel, driver)
   const updateScreen = signage(root)
+  car.workshop=makeWorkshop(root,car,m,wheels)
   return (time, camera) => {
     const cockpit = car.body.driven && camera?.position?.distanceToSquared(car.position) < 2.25
     driver.visible = !!car.body.driven && !cockpit

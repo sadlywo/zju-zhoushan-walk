@@ -1,0 +1,227 @@
+.careControls {
+  position: absolute;
+  top: calc(var(--edge) + 95px);
+  left: var(--edge);
+  display: flex;
+  gap: 7px;
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+#petView .careControls button {
+  background: #124a49;
+  font-weight: 600;
+  border-radius: 20px;
+  font-size: 13px;
+  padding: 10px 15px;
+}
+.careControls small {
+  color: white;
+  background: #091e34db;
+  padding: 7px 12px;
+  border-radius: 22px;
+}
+.careControls small:empty {
+  display: none;
+}
+.careName {
+  background: #f9f3e7;
+  border: none;
+  border-radius: 22px;
+  color: #283b45;
+  padding: 22px;
+}
+.careName input {
+  display: block;
+  margin: 15px 0;
+  background: white;
+  border: 1px solid #bfd5d2;
+  color: #153e42;
+  border-radius: 10px;
+  padding: 14px;
+  font: inherit;
+}
+.careName button {
+  background: #206051;
+  color: white;
+  border-radius: 12px;
+  padding: 12px 20px;
+  margin-right: 10px;
+}
+#islandShop {
+  background: none;
+  max-height: none;
+  max-width: none;
+  inset: 0;
+  box-sizing: border-box;
+  margin: 0;
+  border: none;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  color: #153749;
+  font:
+    14px/1.48 system-ui,
+    sans-serif;
+}
+#islandShop.modShop::backdrop {
+  background: none;
+  backdrop-filter: none;
+}
+body:has(#islandShop.modShop[open]) #hud {
+  visibility: hidden;
+}
+#islandShop.takeout::backdrop {
+  background: #0416248f;
+  backdrop-filter: blur(4px);
+}
+#islandShop[open] {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+}
+#islandShop.takeout[open] {
+  justify-content: center;
+}
+#islandShop section {
+  width: min(340px, 94vw);
+  max-height: 93dvh;
+  overflow: auto;
+  background: #f4f3ec;
+  padding: 22px;
+  border-radius: 21px;
+  margin: 0 22px;
+  box-shadow: 0 18px 70px #001d2e3d;
+}
+#islandShop button {
+  color: inherit;
+  background: #e1e7e3;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  cursor: pointer;
+  font: inherit;
+  padding: 10px;
+  border-radius: 11px;
+  white-space: nowrap;
+}
+#islandShop small {
+  display: block;
+  font-size: 12px;
+  opacity: 0.84;
+}
+#islandShop button:hover {
+  filter: brightness(0.95);
+}
+#islandShop button[aria-pressed='true'] {
+  color: white;
+  background: #115862;
+}
+#islandShop .shopTitle,
+#islandShop footer,
+#islandShop .shopTab {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+#islandShop .shopTitle b {
+  font-size: 20px;
+}
+#islandShop .shopTab {
+  margin: 20px 0 12px;
+}
+#islandShop .shopTab button {
+  flex: 1;
+  font-size: 13px;
+  padding: 8px 4px;
+}
+#islandShop .shopParts {
+  display: grid;
+  gap: 7px;
+  text-align: left;
+}
+#islandShop .shopParts button {
+  justify-content: flex-start;
+  padding: 12px;
+  text-align: left;
+}
+#islandShop .shopParts i {
+  border-radius: 50%;
+  width: 20px;
+  height: 20px;
+  border: 1px solid #fff6;
+  margin-right: 10px;
+}
+#islandShop .shopParts span {
+  margin-left: auto;
+}
+#islandShop p {
+  font-size: 13px;
+  line-height: 1.7;
+  margin: 13px 0;
+}
+#islandShop footer {
+  margin: 12px 0 0;
+}
+#islandShop footer button {
+  flex: 1;
+}
+#riderGuide {
+  position: absolute;
+  left: 50%;
+  top: 104px;
+  transform: translateX(-50%);
+  padding: 8px 14px;
+  display: flex;
+  gap: 13px;
+  border-radius: 16px;
+  color: white;
+  align-items: center;
+  pointer-events: auto;
+}
+#riderGuide i {
+  font: 26px system-ui;
+  color: #ffc76d;
+}
+#riderGuide small {
+  display: block;
+  color: #ffdb9f;
+}
+@media (max-width: 779px) {
+  #islandShop.modShop[open] {
+    align-items: flex-end;
+    justify-content: center;
+  }
+  #islandShop.modShop section {
+    margin: 0;
+    width: 100%;
+    border-radius: 20px 20px 0 0;
+    height: 47dvh;
+    padding: 13px 16px 21px;
+  }
+  #islandShop .shopParts {
+    grid-template-columns: 1fr 1fr;
+  }
+  #islandShop.takeout .shopParts {
+    grid-template-columns: 1fr;
+  }
+  #islandShop .shopTab {
+    margin: 9px 0;
+  }
+  #islandShop section {
+    margin: 0 8px;
+  }
+  #islandShop .shopParts button {
+    font-size: 13px;
+    padding: 9px;
+  }
+  #islandShop .shopParts i {
+    margin-right: 5px;
+    width: 14px;
+    height: 14px;
+  }
+  #riderGuide {
+    top: 28%;
+    white-space: nowrap;
+  }
+}

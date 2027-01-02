@@ -44,13 +44,14 @@ export function gearFor(car) {
 export function accelerate(car, dt, input, brake, ramp) {
   const v = car.speed, speed = Math.abs(v)
   const { limit, thrust, brake: stopping } = tune(car.type)
-  const max = ramp ? 12 : limit / 3.6
+  const sport=car.type==='m4'&&car.sport&&!ramp
+  const max = ramp ? 12 : limit / 3.6 * (sport?1.08:1)
   const target = brake ? 0 : Math.max(-1, Math.min(1, input)) * (input < 0 ? 5.5 : max)
   const decel = brake || v * target < 0 || (input !== 0 && speed > Math.abs(target))
-  const power = decel ? stopping + 0.14 * speed
+  const power = decel ? stopping * (sport?1.1:1) + 0.14 * speed
     : target === 0 ? 2.5 + 0.08 * speed
     : target < 0 ? 5
-    : thrust * (1 - 0.34 * (v / (limit / 3.6)) ** 2)
+    : thrust * (sport?1.17:1) * (1 - 0.34 * (v / (limit / 3.6)) ** 2)
   car.speed = v + Math.max(-power * dt, Math.min(power * dt, target - v))
   car.brake = decel
 }

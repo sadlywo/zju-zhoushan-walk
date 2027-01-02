@@ -180,6 +180,18 @@ export function studentLife(storage, onUnlock = () => {}, onNotice = () => {}) {
     s.history.length = Math.min(s.history.length, 10)
     save()
   }
+  // Campus shops receive prices in yuan. Persist the balance, day totals and
+  // statement together in the existing card, including purchases from a second tab.
+  function transfer(title, amount, dir) {
+    sync()
+    const value=Math.round(amount*100)
+    if(!Number.isSafeInteger(value)||value<=0||typeof title!=='string'||!title.trim())return false
+    if(dir<0 && value>s.cash){onNotice('余额不足 · 按 Z 找勤工助学');return false}
+    if(!Number.isSafeInteger(s.cash+dir*value))return false
+    if(dir>0)grant('first')
+    transact(title.slice(0,34),dir*value)
+    return true
+  }
   function mission(job) {
     sync()
     const pay = wage(job)
@@ -319,6 +331,9 @@ export function studentLife(storage, onUnlock = () => {}, onNotice = () => {}) {
   return {
     s,
     sync,
+    pay:(name,price)=>transfer(name,price,-1),
+    reward:(name,price)=>transfer(name,price,1),
+    adjust,
     mission,
     shelve,
     purchase,

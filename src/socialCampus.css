@@ -1,0 +1,309 @@
+#socialCampus {
+  box-sizing: border-box;
+  width: min(499px, 95vw);
+  max-height: 91dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 0;
+  border-radius: 22px;
+  background: #f6f8f6;
+  color: #1a3341;
+  padding: 0 21px 18px;
+  font-size: 14px;
+  box-shadow: 0 20px 82px #00162566;
+  scrollbar-width: thin;
+  font-family: 'Microsoft YaHei', sans-serif;
+}
+#socialCampus::backdrop {
+  background: #08253c77;
+  backdrop-filter: blur(6px);
+}
+#socialCampus * {
+  box-sizing: border-box;
+}
+#socialCampus button {
+  border: 0;
+  cursor: pointer;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  min-height: 36px;
+  line-height: 1.4;
+  padding: 6px 10px;
+  border-radius: 11px;
+  transition: background 0.13s;
+}
+#socialCampus button:hover {
+  background: #e0ece9;
+}
+#socialCampus button:focus-visible {
+  outline: 2px solid #d29138;
+  outline-offset: 1px;
+}
+#socialCampus h2 {
+  margin: 6px 0 0;
+  font-size: 22px;
+  font-weight: bold;
+  color: inherit;
+}
+#socialCampus .sfHead {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 18px 17px;
+  margin: 0 -21px 15px;
+  background:
+    repeating-radial-gradient(ellipse 270px 140px at 104% -100%, transparent 0 11px, #ffffff0c 11px 12px),
+    linear-gradient(117deg, #0a3544, #166666);
+  color: white;
+}
+#socialCampus .sfHead button {
+  background: #ffffff1a;
+  font-size: 13px;
+  border: 1px solid #ffffff30;
+}
+#socialCampus .sfHead span {
+  color: #ffdf9c;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+#socialCampus .sfHead small {
+  color: #d1f4ed;
+}
+#socialCampus .sfTabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 3px;
+  background: #e5ece8;
+  padding: 4px;
+  border-radius: 14px;
+  margin: 0 0 13px;
+}
+#socialCampus .selected {
+  background: white;
+  color: #075a57;
+  font-weight: 700;
+  box-shadow: 0 2px 5px #0e5a4d11;
+}
+#socialCampus img {
+  height: 51px;
+  width: 51px;
+  border-radius: 50%;
+  object-fit: cover;
+  box-shadow: 0 0 0 2px #e0e9e8;
+  flex: none;
+}
+#socialCampus .sfList {
+  display: grid;
+  gap: 8px;
+}
+#socialCampus .sfRow,
+#socialCampus .sfBio {
+  width: 100%;
+  display: flex;
+  text-align: left;
+  gap: 12px;
+  align-items: center;
+}
+#socialCampus .sfRow {
+  border: 1px solid #dee8e6;
+  background: #fff;
+  padding: 12px;
+}
+#socialCampus .sfRow span,
+#socialCampus .sfBio span {
+  flex: 1;
+  min-width: 0;
+}
+#socialCampus b {
+  display: block;
+  font-size: 16px;
+  line-height: 1.5;
+  font-weight: 700;
+}
+#socialCampus small,
+#socialCampus footer {
+  display: block;
+  font-size: 12px;
+  color: #57717b;
+  line-height: 1.65;
+}
+#socialCampus footer {
+  margin-top: 16px;
+}
+#socialCampus em {
+  font-size: 12px;
+  font-weight: 600;
+  font-style: normal;
+  background: #f7edda;
+  color: #835117;
+  display: inline-block;
+  padding: 5px 7px;
+  border-radius: 7px;
+}
+#socialCampus i {
+  font-size: 22px;
+  color: #59898a;
+  font-style: normal;
+}
+#socialCampus .sfBio b em {
+  margin-left: 5px;
+}
+#socialCampus .sfBio img {
+  width: 61px;
+  height: 61px;
+}
+#socialCampus .sfBio > .sfHere {
+  flex: none;
+  color: #126b5b;
+  font-size: 13px;
+  font-weight: 600;
+}
+#socialCampus .sfPlace {
+  font-size: 13px;
+  color: #156669;
+  line-height: 1.6;
+  margin: 11px 0;
+}
+#socialCampus .sfPlan {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  background: #eef2ef;
+  padding: 8px;
+  border-radius: 12px;
+  gap: 3px;
+  font-size: 12px;
+}
+#socialCampus .sfPlan span {
+  padding: 4px;
+  white-space: nowrap;
+}
+#socialCampus time {
+  margin-right: 7px;
+  font-variant-numeric: tabular-nums;
+}
+#socialCampus .sfNow {
+  color: white;
+  background: #19685d;
+  border-radius: 5px;
+}
+#socialCampus .sfQuest {
+  background: #f9eed8;
+  border: 1px solid #e8d5ac;
+  padding: 14px;
+  border-radius: 15px;
+}
+#socialCampus .sfQuest p {
+  color: #664f33;
+  line-height: 1.55;
+  font-size: 13px;
+  margin: 8px 0;
+}
+#socialCampus .sfQuest b {
+  display: inline;
+}
+#socialCampus .sfQuest em {
+  float: right;
+  background: white;
+}
+#socialCampus .sfQuest > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+#socialCampus .sfQuest small {
+  color: #775013;
+}
+#socialCampus progress {
+  display: block;
+  width: 100%;
+  margin: 8px 0;
+  height: 10px;
+  accent-color: #187067;
+}
+#socialCampus .sfGo {
+  background: #126662;
+  color: white;
+  font-weight: 600;
+}
+#socialCampus .sfGo:hover {
+  background: #074e50;
+}
+#socialCampus .sfLight {
+  background: white;
+  color: #815524;
+  font-size: 13px;
+}
+#socialCampus .sfChat,
+#socialCampus .sfAnswer:not(:empty) {
+  padding: 13px 14px;
+  line-height: 1.64;
+  background: #fff;
+  border: 1px solid #deebe8;
+  margin: 16px 0 7px;
+  border-radius: 4px 13px 13px;
+}
+#socialCampus .sfAnswer:not(:empty) {
+  color: #784714;
+  background: #fff8e9;
+}
+#socialCampus .sfReply {
+  display: block;
+  max-width: 92%;
+  margin: 7px 0 0 auto;
+  background: #d9eee6;
+  color: #0a5249;
+  text-align: left;
+  border-radius: 13px 4px 13px 13px;
+}
+#socialCampus .sfReply:hover {
+  background: #badfd3;
+}
+#classmateTag {
+  position: absolute;
+  pointer-events: none;
+  transform: translate(-50%, -100%);
+  z-index: 3;
+  background: #073c46e6;
+  box-shadow: 0 3px 10px #021e2933;
+  color: white;
+  font-size: 12px;
+  line-height: 1.4;
+  padding: 6px 12px;
+  border: 1px solid #add9d96b;
+  border-radius: 12px;
+}
+@media (max-width: 480px) {
+  #socialCampus {
+    padding: 0 14px 15px;
+    border-radius: 17px;
+  }
+  #socialCampus .sfHead {
+    padding: 13px 14px;
+    margin: 0 -14px 14px;
+  }
+  #socialCampus .sfBio img {
+    height: 52px;
+    width: 52px;
+  }
+  #socialCampus .sfRow {
+    padding: 10px;
+  }
+  #socialCampus .sfRow,
+  #socialCampus .sfBio {
+    gap: 8px;
+  }
+  #socialCampus .sfPlan {
+    font-size: 11px;
+  }
+  #socialCampus .sfQuest {
+    padding: 12px;
+  }
+  #socialCampus .sfRow i {
+    display: none;
+  }
+}
